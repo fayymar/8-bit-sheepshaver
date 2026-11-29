@@ -459,6 +459,7 @@ const srnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 // ---------- материалы и примитивы ----------
 const _m = {};
 const mat = hex => _m[hex] || (_m[hex] = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) }));
+const wmat = hex => _m['w' + hex] || (_m['w' + hex] = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), emissive: new THREE.Color(hex).multiplyScalar(0.25) }));
 const flat = hex => _m['f' + hex] || (_m['f' + hex] = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex) }));
 const decal = (hex, n = 1) => _m['d' + hex + n] || (_m['d' + hex + n] =
   new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n }));
@@ -594,7 +595,7 @@ function makeDog() {
 }
 function makeSheepMesh() {
   const g = new THREE.Group();
-  const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0);
+  const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0, wmat(C.white));
   box(g, 0.3, 0.3, 0.32, C.dgrey, 0.6, 0.82, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, -0.1);
   box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, 0.2); box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, -0.2);
   for (const [x, z] of [[0.3, 0.2], [0.3, -0.2], [-0.3, 0.2], [-0.3, -0.2]]) box(g, 0.13, 0.4, 0.13, C.night, x, 0.2, z);
@@ -604,7 +605,7 @@ function makeSheepMesh() {
 }
 function applyLook(s) {
   const w = s.mesh.userData.wool, shorn = !s.ready;
-  w.material = mat(shorn ? C.skin : s.golden ? C.yellow : C.white);
+  w.material = shorn ? mat(C.skin) : wmat(s.golden ? C.yellow : C.white);
   w.scale.set(shorn ? 0.82 : 0.95, shorn ? 0.46 : 0.62, shorn ? 0.5 : 0.66);
   w.position.y = shorn ? 0.58 : 0.68;
 }
@@ -626,7 +627,7 @@ function makeVoxSheep(golden) {
     if (e >= 0.5 && e <= 1 && y > -a.y * 0.55) pts.push({ x, y: y + cy, z });
   }
   const N = pts.length;
-  const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
+  const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x383838 }), N);
   inst.frustumCulled = false;
   const base = new THREE.Color(golden ? C.yellow : C.white), alt = new THREE.Color(golden ? C.orange : C.lgrey);
   const hp0 = CFG.CELL_HP * WOOL_TOTAL / N * 0.6;   // в 3D целиться сложнее, поэтому чуть быстрее, чем в 2D
