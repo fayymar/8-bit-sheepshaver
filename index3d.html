@@ -385,7 +385,7 @@ const C = {
   skin: '#ff9fc0', cyan: '#7df9ff',
 };
 const FONT = '8px "Press Start 2P", "Courier New", monospace';
-const TABLE_TOP = 1.04;           // высота поворотного стола
+const TABLE_TOP = 0.8;           // высота поворотного стола
 const WOOL_TOTAL = 36;            // шерсти с одной овцы (как в 2D-версии)
 
 const $ = id => document.getElementById(id);
@@ -680,11 +680,11 @@ function buildStations() {
   for (let i = 0; i < 4; i++) {
     const x = 3.4 * i, z = -6;
     const t = new THREE.Group(); t.position.set(x, 0, z); scene.add(t);
-    for (const sx of [-0.85, 0.85]) for (const sz of [-0.5, 0.5]) box(t, 0.14, 0.88, 0.14, C.wood, sx, 0.44, sz);
-    box(t, 2.0, 0.14, 1.2, C.woodL, 0, 0.93, 0); box(t, 2.0, 0.05, 0.05, C.brown, 0, 0.86, 0.6);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 14), mat(C.lgrey)); disc.position.y = 1.0; t.add(disc);
+    for (const sx of [-0.85, 0.85]) for (const sz of [-0.5, 0.5]) box(t, 0.14, 0.66, 0.14, C.wood, sx, 0.33, sz);
+    box(t, 2.0, 0.14, 1.2, C.woodL, 0, 0.71, 0); box(t, 2.0, 0.05, 0.05, C.brown, 0, 0.64, 0.6);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 14), mat(C.lgrey)); disc.position.y = 0.765; t.add(disc);
     const ghost = new THREE.Mesh(UNIT, new THREE.MeshBasicMaterial({ color: 0xfff1e8, transparent: true, opacity: 0.12, depthWrite: false }));
-    ghost.scale.set(2, 1.1, 1.2); ghost.position.y = 0.55; ghost.position.x = x; ghost.position.z = z; scene.add(ghost);
+    ghost.scale.set(2, 0.85, 1.2); ghost.position.y = 0.42; ghost.position.x = x; ghost.position.z = z; scene.add(ghost);
     stations.push({ x, z, i, table: t, ghost, sheep: null, incoming: null, vox: null, work: 0, col: null });
   }
 }
