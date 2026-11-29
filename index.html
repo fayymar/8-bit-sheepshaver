@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Стригаль 8-бит</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="st"><small>МОНЕТЫ</small><b id="h-coins">0</b></div>
+    <div class="st"><small>МЕШОК</small><b id="h-bag">0/60</b></div>
+    <div class="st"><small>ОВЦЫ</small><b id="h-leash">0/1</b></div>
+    <div class="st"><small>ГОТОВО</small><b id="h-ready">0</b></div>
+    <div class="st"><small>ОСТРИЖЕНО</small><b id="h-sheared">0</b></div>
+    <div class="st"><small>ИНСТР.</small><b id="h-tool"></b></div>
+    <div class="st" id="h-happy-wrap" style="display:none"><small>ПЁС</small><div id="h-happy-bar"><div id="h-happy"></div></div></div>
+    <div class="st" id="h-auto" style="display:none">АВТОФЕРМА</div>
+    <div class="sp"></div>
+    <button id="btn-shop">УЛУЧШЕНИЯ [U]</button>
+    <button id="btn-sound">ЗВУК: ВКЛ</button>
+  </div>
+  <div id="stage">
+    <canvas id="c" width="320" height="180"></canvas>
+    <div id="toast"></div>
+
+    <div id="shop" class="overlay hidden">
+      <div id="shop-head"><h3>ЛАВКА УЛУЧШЕНИЙ</h3><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
+      <div id="shop-tabs"></div>
+      <div id="shop-list"></div>
+      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="reset">СБРОС ПРОГРЕССА</button></div>
+    </div>
+
+    <div id="modal" class="overlay hidden"><div><h3 id="modal-title"></h3><div id="modal-body"></div><button id="modal-ok">ОК</button></div></div>
+
+    <div id="title" class="overlay">
+      <h1>СТРИГАЛЬ</h1>
+      <h2>8-БИТНАЯ ФЕРМА ШЕРСТИ</h2>
+      <div class="keys">
+        <b>WASD / СТРЕЛКИ</b> — ходить<br>
+        <b>E</b> — взять овцу · поставить на станцию · продать шерсть · лавка<br>
+        <b>МЫШЬ (зажать)</b> — стричь овцу на станции<br>
+        <b>F</b> — погладить пса &nbsp; <b>Q</b> — отпустить овец<br>
+        <b>U</b> — улучшения &nbsp; <b>M</b> — звук
+      </div>
+      <div id="title-start">НАЖМИТЕ ЛЮБУЮ КЛАВИШУ ИЛИ КЛИК</div>
+    </div>
+  </div>
+</div>
+<script src="js/config.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
