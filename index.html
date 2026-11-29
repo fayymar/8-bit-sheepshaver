@@ -129,6 +129,7 @@ const CFG = {
   PEN_STEP: 6,         // +овец за уровень «Расширения загона»
   REGROW_BASE: 45,     // секунд, пока у остриженной овцы отрастёт шерсть
   CELL_WOOL: 1,        // шерсти с одной «клетки» овцы
+  CELL_HP: 4,          // «прочность» клетки: во столько раз дольше стрижка (меньше — быстрее)
   GOLD_MULT: 10,       // во сколько раз золотая овца богаче
 };
 
@@ -617,7 +618,7 @@ function update(dt) {
       const c = slotCenter(sh.st);
       if (stepToward(sh, c.x - 6, c.y - 4, 48, dt)) {
         sh.state = 'station'; sh.st.sheep = sh; sh.st.incoming = null;
-        sh.cells = Array.from({ length: COLS * ROWS }, (_, i) => (isCorner(i % COLS, (i / COLS) | 0) ? 0 : 1));
+        sh.cells = Array.from({ length: COLS * ROWS }, (_, i) => (isCorner(i % COLS, (i / COLS) | 0) ? 0 : CFG.CELL_HP));
       }
     } else if (sh.state === 'leave') {
       if (stepToward(sh, sh.tx, sh.ty, 50, dt)) {
@@ -696,7 +697,7 @@ function shearByMouse(dt) {
   if (blocked && !cut && timers.hint <= 0) { timers.hint = 2; toast('МЕШОК ПОЛОН — ОТНЕСИТЕ ШЕРСТЬ НА РЫНОК!'); Sound.error(); }
 }
 function autoShear(dt) {
-  let budget = ST.helpers * ST.helperRate * dt;
+  let budget = ST.helpers * ST.helperRate * CFG.CELL_HP * dt;
   for (let k = 0; k < ST.stations && budget > 0; k++) {
     const st = stations[k], sh = st.sheep; if (!sh) continue;
     for (let i = 0; i < sh.cells.length && budget > 0; i++) {
@@ -803,7 +804,7 @@ function drawStationSheep(st) {
     ctx.fillStyle = C.pink; ctx.fillRect(x, y, CELL, CELL);
     ctx.fillStyle = '#e0508a'; ctx.fillRect(x, y + 3, CELL, 1);
     if (w > 0) {
-      const inset = w > 0.66 ? 0 : w > 0.33 ? 1 : 2, n = CELL - inset * 2;
+      const inset = w > CFG.CELL_HP * 0.5 ? 0 : 1, n = CELL - inset * 2;
       ctx.fillStyle = gold ? C.yellow : C.white; ctx.fillRect(x + inset, y + inset, n, n);
       ctx.fillStyle = gold ? C.orange : C.lgrey; ctx.fillRect(x + inset, y + inset + n - 1, n, 1); ctx.fillRect(x + inset + n - 1, y + inset, 1, n);
     }
@@ -929,7 +930,9 @@ function renderShop() {
       <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'}>${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost)}</button>
     </div>`;
   }).join('');
-  $('shop-tabs').innerHTML = tabs; $('shop-list').innerHTML = list;
+  const tEl = $('shop-tabs'), lEl = $('shop-list');
+  if (tEl._h !== tabs) { tEl.innerHTML = tabs; tEl._h = tabs; }
+  if (lEl._h !== list) { const sc = lEl.scrollTop; lEl.innerHTML = list; lEl._h = list; lEl.scrollTop = sc; }
   $('shop-coins').textContent = fmt(S.coins);
 }
 $('shop').addEventListener('click', e => {
