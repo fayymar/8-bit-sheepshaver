@@ -629,7 +629,7 @@ function makeVoxSheep(golden) {
   const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff }), N);
   inst.frustumCulled = false;
   const base = new THREE.Color(golden ? C.yellow : C.white), alt = new THREE.Color(golden ? C.orange : C.lgrey);
-  const hp0 = CFG.CELL_HP * WOOL_TOTAL / N;
+  const hp0 = CFG.CELL_HP * WOOL_TOTAL / N * 0.6;   // в 3D целиться сложнее, поэтому чуть быстрее, чем в 2D
   const v = { ts: new Float32Array(N), g, inst, N, pts, hp0, hp: new Float32Array(N).fill(hp0), by: new Uint8Array(N), alive: N, a, cy, cube, step, golden, order: [], ptr: 0, manual: 0, dirty: true };
   const dummy = new THREE.Object3D();
   for (let i = 0; i < N; i++) {
