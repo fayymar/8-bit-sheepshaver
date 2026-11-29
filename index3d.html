@@ -420,7 +420,7 @@ function calcStats() {
   const auto = lvl('auto') > 0;
   ST = {
     rpx: t.r * (1 + 0.12 * lvl('wide')),
-    r: (0.07 + t.r * 0.0145) * (1 + 0.12 * lvl('wide')),   // радиус стрижки в метрах
+    r: (0.09 + t.r * 0.018) * (1 + 0.12 * lvl('wide')),   // радиус стрижки в метрах
     speed: t.s * (1 + 0.15 * lvl('sharp')),
     move: 4.2,
     cap: 60 + 40 * lvl('str') + CARTS[lvl('cart')].b,
@@ -903,7 +903,7 @@ function manualShear(dt) {
     if (vx * vx + vy * vy + vz * vz - t * t > r2) continue;
     v.ts[i] = t; if (t < tmin) tmin = t;
   }
-  const tmax = tmin + 0.11, tskin = h.ts === null ? 1e9 : h.ts + 0.05;
+  const tmax = tmin + 0.15, tskin = h.ts === null ? 1e9 : h.ts + 0.05;
   for (let i = 0; i < v.N; i++) {
     const t = v.ts[i]; if (t < 0 || t > tmax || t > tskin) continue;
     if (S.wool >= ST.cap) { blocked = true; continue; }
