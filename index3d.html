@@ -532,13 +532,20 @@ function calcStats() {
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
-function fmt(n) {
-  n = Math.floor(n);
+// Единый формат чисел во всём интерфейсе: 3M, 3.25M, 3.5M, 30.75M, 12.3K.
+// Баланс и награды отбрасывают остаток (floor), цены округляются вверх (up=true). Поэтому, если денег не хватает,
+// показанный баланс всегда строго меньше показанной цены (2 999 999 больше не выглядит как «3M»).
+const FMT_UNITS = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+function fmt(n, up) {
+  n = up ? Math.ceil(n - 1e-9) : Math.floor(n + 1e-9);
   if (n < 10000) return String(n);
-  const u = ['', 'K', 'M', 'B', 'T']; let i = 0, x = n;
-  while (x >= 1000 && i < 4) { x /= 1000; i++; }
-  return (x >= 100 ? x.toFixed(0) : x.toFixed(1)).replace(/\.0$/, '') + u[i];
+  let ui = FMT_UNITS.findIndex(u => n >= u[0]), dec = FMT_UNITS[ui][1] === 'K' ? 1 : 2, f = 10 ** dec;
+  let x = (up ? Math.ceil(n / FMT_UNITS[ui][0] * f - 1e-9) : Math.floor(n / FMT_UNITS[ui][0] * f + 1e-9)) / f;
+  if (x >= 1000 && ui > 0) { ui--; x = x / 1000; dec = 2; }            // 1000K -> 1M
+  return x.toFixed(dec).replace(/\.?0+$/, '') + FMT_UNITS[ui][1];
 }
+// Точная сумма с пробелами: 3 250 000 (для подсказок при наведении)
+const exact = n => String(Math.floor(n + 1e-9)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
 function angLerp(a, b, k) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; }
 function angStep(a, b, maxStep) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + clamp(d, -maxStep, maxStep); }
 let seed = 777;
@@ -1558,12 +1565,12 @@ function renderPanel() {
         <div class="ih"><span class="nm">${it.name}</span><span class="pips">${pips}</span></div>
         <div class="now">СЕЙЧАС: ${it.now(l)}</div>
         ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}
-        <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'}>${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost)}</button>
+        <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'} title="${maxed ? '' : 'Цена: ' + exact(cost) + ' · у вас: ' + exact(S.coins)}">${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost, true) + (can ? '' : ' · ЕЩЁ ' + fmt(cost - S.coins, true))}</button>
       </div></div>`;
   }).join('');
   const lEl = $('shop-list');
   if (lEl._h !== list) { const sc = lEl.scrollTop; lEl.innerHTML = list; lEl._h = list; lEl.scrollTop = sc; }
-  $('shop-coins').textContent = fmt(S.coins);
+  $('shop-coins').textContent = fmt(S.coins); $('shop-coins').title = 'Точно: ' + exact(S.coins);
 }
 $('shop').addEventListener('click', e => {
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
@@ -1575,7 +1582,7 @@ $('btn-sound').addEventListener('click', () => { Sound.toggle(); S.muted = Sound
 let hudT = 0;
 function updateHUD(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
-  $('h-coins').textContent = fmt(S.coins);
+  $('h-coins').textContent = fmt(S.coins); $('h-coins').title = 'Точно: ' + exact(S.coins);
   $('h-bag').textContent = `${fmt(S.wool)}/${fmt(ST.cap)}` + (S.stock > 0 ? ` +${fmt(S.stock)}` : '');
   $('h-bag').parentElement.classList.toggle('full', S.wool >= ST.cap);
   $('h-leash').textContent = `${leash.length}/${ST.leash}`;
