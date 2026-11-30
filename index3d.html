@@ -1460,7 +1460,7 @@ function updateVisuals(dt, now) {
     if (!markers[id]) { const m = box(scene, 0.28, 0.28, 0.28, C.lime, 0, 0, 0, id === 'mail' ? markMail : markMat); m.rotation.set(0.6, 0, 0.78); m.visible = false; markers[id] = m; }
     const on = id === 'mail' ? unread() > 0 : !!aff[id];
     const m = markers[id]; m.visible = on;
-    if (on) { OBJ[id].root.getWorldPosition(_wp); m.position.set(_wp.x, OBJ[id].y + Math.sin(now / 200 + id.length) * 0.12, _wp.z); m.rotation.y = now / 350; }
+    if (on) { OBJ[id].root.getWorldPosition(_wp); m.position.set(_wp.x, OBJ[id].y + 0.6 + Math.sin(now / 200 + id.length) * 0.12, _wp.z); m.rotation.y = now / 350; }
   }
   clouds.forEach((cl, i) => { cl.position.x += dt * (0.5 + i * 0.05); if (cl.position.x > 80) cl.position.x = -80; });
 }
