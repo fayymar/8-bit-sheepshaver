@@ -99,6 +99,7 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 .item { flex-direction:row; gap:10px; align-items:stretch; }
 .item .body { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
 .item.can .ic { border-color:var(--lime); }
+.item .info { color:var(--lgrey); font-size:8px; line-height:1.6; border-left:2px solid #3b4573; padding-left:6px; }
 .buy { margin-top:2px; }
 #mail { z-index:5; }
 #mail-box { width:min(78%,640px); max-height:90%; display:flex; flex-direction:column; background:var(--night); border:4px solid var(--yellow); padding:14px 18px; gap:10px; }
@@ -252,8 +253,9 @@ const ITEMS = [
   { id: 'sharp', name: 'Острые лезвия', max: 8, cost: geo(100, 1.6), icon: 'sharp',
     now: l => `Скорость стрижки +${15 * l}%`, next: () => 'Шерсть срезается на 15% быстрее' },
   { id: 'rhythm', name: 'Ритм', max: 5, cost: geo(300, 1.8), icon: 'rhythm',
-    now: l => `Комбо до ×${(2 + 0.4 * l).toFixed(1)}, окно ${(1.5 + 0.25 * l).toFixed(2)} с`,
-    next: l => `Комбо до ×${(2.4 + 0.4 * l).toFixed(1)}, окно ${(1.75 + 0.25 * l).toFixed(2)} с` },
+    info: 'Пока вы стрижёте без пауз, цена срезанной шерсти растёт: от ×1 до потолка серии. Потолок набирается примерно за 30 единиц шерсти (меньше одной овцы). Пауза дольше допустимой обнуляет серию. Работает только при ручной стрижке.',
+    now: l => `Потолок серии ×${(2 + 0.4 * l).toFixed(1)}, пауза не дольше ${(1.5 + 0.25 * l).toFixed(2)} с`,
+    next: l => `Потолок серии ×${(2.4 + 0.4 * l).toFixed(1)}, пауза не дольше ${(1.75 + 0.25 * l).toFixed(2)} с` },
 
   // ===== МЕШОК =====
   { id: 'str', name: 'Сила', max: 12, cost: geo(40, 1.55), icon: 'str',
@@ -275,7 +277,8 @@ const ITEMS = [
   { id: 'nose', name: 'Нюх на золото', max: 5, cost: geo(700, 1.9), req: needDog, icon: 'nose',
     now: l => `Шанс золотой овцы +${1.5 * l}%`, next: () => 'Шанс золотой овцы +1,5%' },
   { id: 'treats', name: 'Лакомства', max: 3, cost: arr([800, 7000, 60000]), req: needDog, icon: 'treats',
-    now: l => `Счастливый пёс: цена +${10 + 10 * l}%`, next: l => `Счастливый пёс: цена +${20 + 10 * l}%, дольше радуется` },
+    info: 'Только про пса. Пока пёс счастлив (шкала «ПЁС» вверху не пуста), цена шерсти выше. Лакомства поднимают этот бонус и замедляют падение шкалы. Гладьте пса [F], чтобы шкала не опустела.',
+    now: l => `Пока пёс счастлив: цена шерсти +${10 + 10 * l}%, шкала падает на ${25 * l}% медленнее`, next: l => `Пока пёс счастлив: цена шерсти +${20 + 10 * l}%, шкала падает на ${25 * (l + 1)}% медленнее` },
 
   // ===== ЗАГОН =====
   { id: 'breed', name: 'Порода', max: 4, cost: arr([400, 5000, 80000, 1500000]),
@@ -299,7 +302,8 @@ const ITEMS = [
   { id: 'stall', name: 'Прилавок', max: 4, cost: arr([500, 8000, 150000, 3000000]), icon: 'stall',
     now: l => `${STALLS[l].n}: цена ×${STALLS[l].m}`, next: l => `${STALLS[l + 1].n}: цена ×${STALLS[l + 1].m}` },
   { id: 'shop', name: 'Мастерская', max: 4, cost: arr([1500, 25000, 400000, 8000000]), icon: 'shop',
-    now: l => `${SHOPS[l].n}: цена ×${SHOPS[l].m}`, next: l => `${SHOPS[l + 1].n}: цена ×${SHOPS[l + 1].m}` },
+    info: 'Перерабатывает шерсть в более дорогие товары: пряжу, ткань, одежду, бутик. Постоянно умножает цену ВСЕЙ проданной шерсти (и вашей, и помощников). Складывается с породой и прилавком. Не связана с питомцем.',
+    now: l => `${SHOPS[l].n}: цена шерсти ×${SHOPS[l].m}`, next: l => `${SHOPS[l + 1].n}: цена шерсти ×${SHOPS[l + 1].m} (сейчас ×${SHOPS[l].m})` },
   { id: 'seller', name: 'Продавец', max: 2, cost: arr([5000, 80000]), icon: 'seller',
     req: () => (lvl('helper') < 1 ? 'Сначала наймите подмастерье' : null),
     now: l => ['Нет', 'Сам продаёт склад', 'Склад + курьер забирает мешок'][l],
@@ -1605,6 +1609,7 @@ function renderPanel() {
       <img class="ic" src="${ic}">
       <div class="body">
         <div class="ih"><span class="nm">${it.name}</span><span class="pips">${pips}</span></div>
+        ${it.info ? `<div class="info">${it.info}</div>` : ''}
         <div class="now">СЕЙЧАС: ${it.now(l)}</div>
         ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}
         <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'} title="${maxed ? '' : 'Цена: ' + exact(cost) + ' · у вас: ' + exact(S.coins)}">${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost, true) + (can ? '' : ' · ЕЩЁ ' + fmt(cost - S.coins, true))}</button>
