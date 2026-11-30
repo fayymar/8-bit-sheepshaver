@@ -18,6 +18,26 @@ Infer the repo from `git remote -v`; `gh` does this automatically when run insid
 
 File issues only into the user's own repo. Never file into `mattpocock/skills` (the repo these skills come from) unless the user owns it. In a fork, `gh` can default to the upstream parent, so before the first `gh issue create` of a session, check the target with `gh repo view --json nameWithOwner` and confirm it with the user if it is not their repo.
 
+## Fallback: REST via `gh api`
+
+Use this when the `gh issue` / `gh pr` / `gh repo view` commands above fail. Typical case: a cloud or sandboxed Claude Code session where GitHub **GraphQL is blocked** (those commands use GraphQL) but **REST works**. `gh api` talks REST and `{owner}` / `{repo}` are filled in from the `git remote` of the current directory. Everything below uses REST only. The read-only calls were checked against this repo.
+
+- **Check the target repo** (instead of `gh repo view`): `gh api repos/{owner}/{repo} --jq .full_name`. Same rule as above: confirm it is the user's own repo before the first write of a session.
+- **Create an issue**: `gh api repos/{owner}/{repo}/issues -f title="..." -F body=@- -f 'labels[]=needs-triage' <<'EOF'` followed by the body and a line with `EOF` (`-F body=@-` reads the body from stdin, so multi-line text and quotes are safe). Add more `-f 'labels[]=...'` for more labels. The response includes `number` and `id` (the database id, needed for sub-issues and blocking).
+- **Read an issue**: `gh api repos/{owner}/{repo}/issues/<number>` for the body, labels and state, and `gh api --paginate repos/{owner}/{repo}/issues/<number>/comments --jq '.[] | {user: .user.login, body}'` for the comments.
+- **List issues**: `gh api -X GET --paginate repos/{owner}/{repo}/issues -f state=open -f labels=<label>[,<label>] --jq '[.[] | select(.pull_request | not) | {number, title, labels: [.labels[].name]}]'`. This endpoint also returns PRs, hence the `select(.pull_request | not)`. Drop `-f labels=...` to list all; use `-f state=all` or `closed` for other states.
+- **Comment on an issue**: `gh api repos/{owner}/{repo}/issues/<number>/comments -F body=@-` with the text on stdin (or `-f body="..."` for one line).
+- **Apply a label**: `gh api repos/{owner}/{repo}/issues/<number>/labels -f 'labels[]=<label>'`.
+- **Remove a label**: `gh api -X DELETE repos/{owner}/{repo}/issues/<number>/labels/<label>` (URL-encode the label if it contains spaces or `:`; a 404 means the label was not on the issue).
+- **Close**: post the explanation first (see **Comment on an issue**), then `gh api -X PATCH repos/{owner}/{repo}/issues/<number> -f state=closed -f state_reason=completed` (use `not_planned` for won't-fix). Reopen with `-f state=open`.
+- **Assign**: `gh api repos/{owner}/{repo}/issues/<number>/assignees -f 'assignees[]=<login>'`. `@me` is not understood by the API; get your login with `gh api user --jq .login`.
+- **Sub-issue**: `gh api --method POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child-db-id>`. List a parent's children with `gh api --paginate repos/{owner}/{repo}/issues/<parent>/sub_issues`.
+- **Blocking**: `gh api --method POST repos/{owner}/{repo}/issues/<child>/dependencies/blocked_by -F issue_id=<blocker-db-id>`. Count open blockers with `gh api repos/{owner}/{repo}/issues/<n> --jq .issue_dependencies_summary.blocked_by`. Get a database id with `gh api repos/{owner}/{repo}/issues/<n> --jq .id` (not `#number` and not `node_id`).
+- **Create a label** (if missing): `gh api repos/{owner}/{repo}/labels -f name=<label> -f color=<hex> -f description="..."` (or `gh label create`, which is also REST). List labels with `gh api --paginate repos/{owner}/{repo}/labels --jq '.[].name'`.
+- **Read a PR** (only if the PR flag below is `yes`): `gh api repos/{owner}/{repo}/pulls/<number>`, its comments `gh api --paginate repos/{owner}/{repo}/issues/<number>/comments`, review comments `gh api --paginate repos/{owner}/{repo}/pulls/<number>/comments`, the diff `gh api repos/{owner}/{repo}/pulls/<number> -H 'Accept: application/vnd.github.diff'`.
+
+If both GraphQL and REST are unavailable (`gh` not found or not authenticated), do not look for another route to the GitHub API: tell the user and fall back to writing the issue text for them to file by hand.
+
 ## Pull requests as a triage surface
 
 **PRs as a request surface: no.** _(Set to `yes` if this repo treats external PRs as feature requests; `/triage` reads this flag.)_
