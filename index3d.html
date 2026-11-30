@@ -89,6 +89,32 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 @keyframes flt { 0%{opacity:0;margin-top:0} 10%{opacity:1} 100%{opacity:0;margin-top:-46px} }
 #lockhint { z-index:4; background:rgba(11,13,23,.55); cursor:pointer; }
 #lockhint div { background:var(--night); border:3px solid var(--yellow); padding:12px 18px; color:var(--yellow); }
+#title .keys { max-width:88%; font-size:9px; line-height:2.1; }
+#hud #btn-letters { background:var(--pink); box-shadow:0 3px 0 var(--plum); }
+#hud #btn-letters.blink { animation:blink .6s steps(2) infinite; }
+.ic { width:44px; height:44px; image-rendering:pixelated; image-rendering:crisp-edges; background:#12183a; border:2px solid #3b4573; padding:3px; flex:none; align-self:flex-start; }
+.ic.big { width:52px; height:52px; border-color:var(--yellow); }
+#shop-head > div { flex:1; } #shop-sub { color:var(--lgrey); font-size:8px; margin-top:6px; }
+#shop-list { grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); }
+.item { flex-direction:row; gap:10px; align-items:stretch; }
+.item .body { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
+.item.can .ic { border-color:var(--lime); }
+.buy { margin-top:2px; }
+#mail { z-index:5; }
+#mail-box { width:min(78%,640px); max-height:90%; display:flex; flex-direction:column; background:var(--night); border:4px solid var(--yellow); padding:14px 18px; gap:10px; }
+#mail-head { display:flex; align-items:center; gap:12px; } #mail-head h3 { margin:0; flex:1; font-size:12px; color:var(--yellow); }
+#mail-head button { font:inherit; font-size:9px; background:var(--red); color:#fff; border:0; padding:6px 8px; cursor:pointer; }
+#mail-body { overflow:auto; display:flex; flex-direction:column; gap:8px; }
+.mail-hint, .mail-empty { color:var(--lgrey); font-size:9px; line-height:1.8; }
+.env { display:flex; align-items:center; gap:10px; text-align:left; font:inherit; font-size:9px; color:var(--white); background:#222a4d; border:2px solid #3b4573; padding:8px 10px; cursor:pointer; }
+.env img { width:34px; height:34px; image-rendering:pixelated; }
+.env small { color:var(--lgrey); font-size:8px; }
+.env.new { border-color:var(--yellow); } .env.new small { color:var(--yellow); animation:blink .8s steps(2) infinite; }
+.env:hover { background:#2c3560; }
+.paper { background:#fff1e8; color:#1d2b53; padding:16px 18px; border:3px solid #c9a04a; box-shadow:4px 4px 0 #000; line-height:1.9; font-size:10px; animation:unfold .25s ease-out; }
+.paper .from { color:#7e2553; margin-bottom:10px; } .paper .txt { min-height:120px; }
+.paper button { margin-top:12px; font:inherit; font-size:9px; background:#1d2b53; color:#fff1e8; border:0; padding:7px 10px; cursor:pointer; }
+@keyframes unfold { from { transform:scaleY(.2); opacity:0 } to { transform:scaleY(1); opacity:1 } }
 </style>
 </head>
 <body>
@@ -104,22 +130,24 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
     <div class="st" id="h-auto" style="display:none">АВТОФЕРМА</div>
     <div class="sp"></div>
     <div class="st"><small>КОМБО</small><b id="h-combo">×1.0</b></div>
-    <button id="btn-letters">ПИСЬМА 0</button>
-    <button id="btn-shop">ЛАВКА [U]</button>
+    <button id="btn-letters">ПОЧТА</button>
     <button id="btn-sound">ЗВУК: ВКЛ</button>
   </div>
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
-    <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ</div></div>
     <div id="toast"></div>
 
     <div id="shop" class="overlay hidden">
-      <div id="shop-head"><h3>ЛАВКА УЛУЧШЕНИЙ</h3><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
-      <div id="shop-tabs"></div>
+      <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
       <div id="shop-list"></div>
       <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="reset">СБРОС ПРОГРЕССА</button></div>
     </div>
+
+    <div id="mail" class="overlay hidden"><div id="mail-box">
+      <div id="mail-head"><h3 id="mail-title">ПОЧТОВЫЙ ЯЩИК</h3><button id="mail-close">ЗАКРЫТЬ [ESC]</button></div>
+      <div id="mail-body"></div>
+    </div></div>
 
     <div id="modal" class="overlay hidden"><div><h3 id="modal-title"></h3><div id="modal-body"></div><button id="modal-ok">ОК</button></div></div>
 
@@ -127,158 +155,211 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
       <h1>СТРИГАЛЬ</h1>
       <h2>3D-ФЕРМА ШЕРСТИ ОТ ПЕРВОГО ЛИЦА</h2>
       <div class="keys">
-        <b>WASD</b> — ходить, <b>МЫШЬ</b> — осматриваться, <b>SHIFT</b> — бежать<br>
-        <b>E</b> — взять овцу · поставить на стол · продать шерсть · лавка<br>
-        <b>ЛЕВАЯ КНОПКА (держать)</b> — стричь; не отпускайте — растёт комбо<br>
-        <b>Z / X / КОЛЁСИКО</b> — повернуть овцу на столе<br>
-        <b>F</b> — погладить пса &nbsp; <b>G</b> — отпустить овец<br>
-        <b>U</b> — улучшения &nbsp; <b>L</b> — письма &nbsp; <b>M</b> — звук
+        <b>WASD</b> ходить · <b>SHIFT</b> бежать · <b>МЫШЬ</b> осматриваться · <b>ПРОБЕЛ</b> прыжок (купить в мешке)<br>
+        <b>E</b> взять овцу · поставить на стол · продать шерсть · открыть улучшения<br>
+        <b>ЛЕВАЯ КНОПКА (держать)</b> стричь; не отпускайте, растёт комбо<br>
+        <b>Z / X / КОЛЁСИКО</b> повернуть овцу на столе<br>
+        <b>F</b> погладить пса · <b>G</b> отпустить овец · <b>L</b> почта · <b>M</b> звук<br>
+        <b>УЛУЧШЕНИЯ — У ОБЪЕКТОВ В МИРЕ:</b> верстак в сарае, мешок, будка, ворота загона, столы, рынок, доска найма. Нажмите E или кликните по объекту. Зелёная стрелка над объектом значит, что можно купить.
       </div>
       <div id="title-start">КЛИКНИТЕ ИЛИ НАЖМИТЕ ЛЮБУЮ КЛАВИШУ</div>
     </div>
+    <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ</div></div>
   </div>
 </div>
 <script>
 'use strict';
 /* ============================================================
-   СТРИГАЛЬ 8-BIT — баланс и прогрессия.
-   Всё, что хочется подкрутить (цены, лимиты, размер стада), — здесь.
+   СТРИГАЛЬ 3D — баланс, прогрессия и иконки.
+   Всё, что хочется подкрутить (цены, интервалы, размеры), — здесь.
    ============================================================ */
 
 const CFG = {
   FLOCK_TOTAL: 1000,   // размер всего стада (цель «остричь всех»)
-  PEN_START: 20,       // сколько овец видно в загоне в начале
+  PEN_START: 20,       // сколько овец в загоне в начале
   PEN_STEP: 6,         // +овец за уровень «Расширения загона»
   REGROW_BASE: 45,     // секунд, пока у остриженной овцы отрастёт шерсть
-  CELL_WOOL: 1,        // шерсти с одной «клетки» овцы
-  CELL_HP: 4,          // «прочность» клетки: во столько раз дольше стрижка (меньше — быстрее)
   GOLD_MULT: 10,       // во сколько раз золотая овца богаче
+  CELL_HP: 4,          // «прочность» шерсти: больше = дольше стрижка
 };
 
-// Инструменты: r — радиус «кисти» (px), s — скорость стрижки (клеток/сек)
+// Инструменты. w, h — полуразмеры области стрижки в метрах (ширина, высота), s — скорость
 const TOOLS = [
-  { n: 'Ножницы',            r: 3,  s: 3 },
-  { n: 'Нож цирюльника',     r: 5,  s: 5,  cost: 80 },
-  { n: 'Бритвенный станок',  r: 7,  s: 8,  cost: 350 },
-  { n: 'Электромашинка',     r: 10, s: 14, cost: 2500 },
-  { n: 'Проф. оборудование', r: 14, s: 26, cost: 20000 },
-  { n: 'Ионный триммер',     r: 20, s: 55, cost: 250000 },
+  { n: 'Ножницы',            w: 0.09, h: 0.09, s: 3 },
+  { n: 'Нож цирюльника',     w: 0.13, h: 0.07, s: 5,  cost: 80 },
+  { n: 'Бритвенный станок',  w: 0.20, h: 0.09, s: 8,  cost: 350 },
+  { n: 'Электромашинка',     w: 0.27, h: 0.13, s: 14, cost: 2500 },
+  { n: 'Проф. оборудование', w: 0.37, h: 0.18, s: 26, cost: 20000 },
+  { n: 'Ионный триммер',     w: 0.50, h: 0.30, s: 55, cost: 250000 },
 ];
-
 const BREEDS = [
-  { n: 'Дворовая',        m: 1 },
-  { n: 'Меринос',         m: 1.5 },
-  { n: 'Ангора',          m: 2.5 },
-  { n: 'Розовая шерсть',  m: 5 },
-  { n: 'Золотое руно',    m: 10 },
+  { n: 'Дворовая', m: 1 }, { n: 'Меринос', m: 1.5 }, { n: 'Ангора', m: 2.5 }, { n: 'Розовая шерсть', m: 5 }, { n: 'Золотое руно', m: 10 },
 ];
 const CARTS = [
-  { n: 'Мешок',   b: 0 },
-  { n: 'Тачка',   b: 150 },
-  { n: 'Тележка', b: 500 },
-  { n: 'Повозка', b: 1500 },
-  { n: 'Фургон',  b: 5000 },
+  { n: 'Мешок', b: 0 }, { n: 'Тачка', b: 150 }, { n: 'Тележка', b: 500 }, { n: 'Повозка', b: 1500 }, { n: 'Фургон', b: 5000 },
 ];
 const STALLS = [
-  { n: 'Коврик на земле', m: 1 },
-  { n: 'Прилавок',        m: 1.25 },
-  { n: 'Лавка',           m: 1.6 },
-  { n: 'Магазин',         m: 2.2 },
-  { n: 'Торговый дом',    m: 3.5 },
+  { n: 'Коврик на земле', m: 1 }, { n: 'Прилавок', m: 1.25 }, { n: 'Лавка', m: 1.6 }, { n: 'Магазин', m: 2.2 }, { n: 'Торговый дом', m: 3.5 },
 ];
 const SHOPS = [
-  { n: 'Сырая шерсть',          m: 1 },
-  { n: 'Прялка (пряжа)',        m: 1.5 },
-  { n: 'Ткацкий станок (ткань)', m: 2.5 },
-  { n: 'Швейная (одежда)',      m: 5 },
-  { n: 'Бутик',                 m: 10 },
+  { n: 'Сырая шерсть', m: 1 }, { n: 'Прялка (пряжа)', m: 1.5 }, { n: 'Ткацкий станок (ткань)', m: 2.5 }, { n: 'Швейная (одежда)', m: 5 }, { n: 'Бутик', m: 10 },
 ];
-
-const DROVER_INT = [10, 5, 2.5];   // сек между подачей овцы (Погонщик 1..3)
-const DOG_INT    = [14, 8, 4];     // то же для пса-пастуха
+// Загон -> конвейер: int — секунд между автоматической подачей овцы на стол
+const CONV = [
+  { n: 'Нет',          int: 0,  d: 'Овец берёте на поводок вручную' },
+  { n: 'Лоток',        int: 24, d: 'Овцы сами скатываются к столам, редко' },
+  { n: 'Рампа',        int: 12, d: 'Подача вдвое чаще, овцы идут по рампе' },
+  { n: 'Конвейер',     int: 6,  d: 'Движущаяся лента от ворот к столам' },
+  { n: 'Автоконвейер', int: 3,  d: 'Столы заправляются сразу, золотые овцы идут первыми' },
+];
+// Столы: rot — скорость поворота овцы, speed — бонус к скорости стрижки, thr — доля шерсти, после которой овца считается остриженной
+const TABLES = [
+  { n: 'Колода',               rot: 1,   speed: 1,    thr: 0.04, d: 'Овцу поворачиваете вручную (Z/X, колёсико)' },
+  { n: 'Поворотный круг',      rot: 2.4, speed: 1,    thr: 0.04, d: 'Овца вращается в 2,4 раза быстрее' },
+  { n: 'Стол с подсветкой',    rot: 2.4, speed: 1,    thr: 0.04, d: 'Последняя шерсть (меньше 18%) мигает оранжевым' },
+  { n: 'Авто-поворот',         rot: 2.4, speed: 1,    thr: 0.04, d: 'Стол сам поворачивает овцу непостриженной стороной к вам' },
+  { n: 'Роботизированный стол', rot: 3.5, speed: 1.25, thr: 0.12, d: 'Стрижка на 25% быстрее, остаток до 12% срезается сам' },
+];
+const JUMPS = [0, 0.7, 1.2, 1.8];       // высота прыжка по уровням (м)
+const DOG_INT = [14, 8, 4];             // сек между подачей овцы псом (Пастушья выучка 1..3)
 
 const geo = (b, g) => l => Math.round(b * Math.pow(g, l));
 const arr = a => l => a[l];
+const cm = m => Math.round(m * 200);    // полуразмер (м) -> поперечник (см)
+const needDog = () => (lvl('dog') < 1 ? 'Сначала купите щенка' : null);
 
-const CATS = [
-  { id: 'tools',   label: 'ИНСТРУМЕНТ' },
-  { id: 'skills',  label: 'УМЕНИЯ' },
-  { id: 'flock',   label: 'СТАДО' },
-  { id: 'farm',    label: 'ХОЗЯЙСТВО' },
-  { id: 'workers', label: 'ПОМОЩНИКИ' },
-  { id: 'pet',     label: 'ПИТОМЕЦ' },
-];
+// ---------- панели (у каждого объекта в мире своя) ----------
+const PANELS = {
+  bench:   { title: 'ВЕРСТАК',      sub: 'Инструмент и техника стрижки', icon: 'tool0',    items: ['tool', 'wide', 'sharp', 'rhythm'] },
+  bag:     { title: 'МЕШОК',        sub: 'Снаряжение стригаля',          icon: 'bag',      items: ['str', 'cart', 'herd', 'jump'] },
+  kennel:  { title: 'БУДКА',        sub: 'Питомец',                      icon: 'dog',      items: ['dog', 'shepherd', 'nose', 'treats'] },
+  pen:     { title: 'ЗАГОН',        sub: 'Стадо и конвейер',             icon: 'pen',      items: ['breed', 'pasture', 'pen', 'conv'] },
+  tables:  { title: 'СТОЛЫ',        sub: 'Станции стрижки',              icon: 'stations', items: ['stations', 'tabletier'] },
+  market:  { title: 'РЫНОК',        sub: 'Торговля и продавцы',          icon: 'stall',    items: ['stall', 'shop', 'seller'] },
+  board:   { title: 'ДОСКА НАЙМА',  sub: 'Помощники и автоферма',        icon: 'helper',   items: ['helper', 'auto'] },
+};
 
-// req() возвращает строку-причину, если пункт закрыт. lvl(id) — из game.js
-const needDog = () => (lvl('dog') < 1 ? 'Сначала возьмите щенка' : null);
-
+// ---------- улучшения ----------
+// icon(l) -> ключ иконки или [ключ, {палитра}]; l — текущий уровень
 const ITEMS = [
-  // ---------- ИНСТРУМЕНТ ----------
-  { id: 'tool', cat: 'tools', name: 'Инструмент', max: 5,
-    cost: l => TOOLS[l + 1].cost,
-    now:  l => `${TOOLS[l].n}: радиус ${TOOLS[l].r}, скорость ${TOOLS[l].s}`,
-    next: l => `${TOOLS[l + 1].n}: радиус ${TOOLS[l + 1].r}, скорость ${TOOLS[l + 1].s}` },
-
-  // ---------- УМЕНИЯ ----------
-  { id: 'str', cat: 'skills', name: 'Сила', max: 12, cost: geo(40, 1.55),
-    now: l => `Мешок: +${40 * l} шерсти`, next: () => '+40 к вместимости мешка' },
-  { id: 'rhythm', cat: 'skills', name: 'Ритм', max: 5, cost: geo(300, 1.8),
+  // ===== ВЕРСТАК =====
+  { id: 'tool', name: 'Инструмент', max: 5, cost: l => TOOLS[l + 1].cost,
+    icon: l => 'tool' + Math.min(l + 1, 5),
+    now:  l => `${TOOLS[l].n}: захват ${cm(TOOLS[l].w)}×${cm(TOOLS[l].h)} см, скорость ${TOOLS[l].s}`,
+    next: l => `${TOOLS[l + 1].n}: захват ${cm(TOOLS[l + 1].w)}×${cm(TOOLS[l + 1].h)} см, скорость ${TOOLS[l + 1].s}` },
+  { id: 'wide', name: 'Ширина захвата', max: 8, cost: geo(80, 1.6), icon: 'wide',
+    now: l => `Ширина захвата +${12 * l}%`, next: () => 'Захват инструмента шире на 12%' },
+  { id: 'sharp', name: 'Острые лезвия', max: 8, cost: geo(100, 1.6), icon: 'sharp',
+    now: l => `Скорость стрижки +${15 * l}%`, next: () => 'Шерсть срезается на 15% быстрее' },
+  { id: 'rhythm', name: 'Ритм', max: 5, cost: geo(300, 1.8), icon: 'rhythm',
     now: l => `Комбо до ×${(2 + 0.4 * l).toFixed(1)}, окно ${(1.5 + 0.25 * l).toFixed(2)} с`,
     next: l => `Комбо до ×${(2.4 + 0.4 * l).toFixed(1)}, окно ${(1.75 + 0.25 * l).toFixed(2)} с` },
-  { id: 'wide', cat: 'skills', name: 'Широкая полоса', max: 10, cost: geo(80, 1.6),
-    now: l => `Радиус +${12 * l}%`, next: () => 'Радиус стрижки +12%' },
-  { id: 'sharp', cat: 'skills', name: 'Острые лезвия', max: 10, cost: geo(100, 1.6),
-    now: l => `Скорость +${15 * l}%`, next: () => 'Скорость стрижки +15%' },
-  { id: 'herd', cat: 'skills', name: 'Поводок', max: 5, cost: arr([120, 700, 4500, 28000, 150000]),
-    now: l => `Овец за раз: ${1 + l}`, next: l => `Овец за раз: ${2 + l}` },
 
-  // ---------- СТАДО ----------
-  { id: 'breed', cat: 'flock', name: 'Порода', max: 4, cost: arr([400, 5000, 80000, 1500000]),
-    now: l => `${BREEDS[l].n}: шерсть ×${BREEDS[l].m}`, next: l => `${BREEDS[l + 1].n}: шерсть ×${BREEDS[l + 1].m}` },
-  { id: 'pasture', cat: 'flock', name: 'Пастбище', max: 8, cost: geo(200, 1.7),
-    now: l => `Отрастание быстрее на ${30 * l}%`, next: () => 'Шерсть отрастает на 30% быстрее' },
-  { id: 'pen', cat: 'flock', name: 'Расширение загона', max: 6, cost: geo(300, 1.8),
-    now: l => `Овец в загоне: ${CFG.PEN_START + CFG.PEN_STEP * l}`, next: () => `+${CFG.PEN_STEP} овец в загоне` },
-
-  // ---------- ХОЗЯЙСТВО ----------
-  { id: 'stations', cat: 'farm', name: 'Станции стрижки', max: 3, cost: arr([250, 4000, 60000]),
-    now: l => `Станций: ${1 + l}`, next: l => `Станций: ${2 + l}` },
-  { id: 'cart', cat: 'farm', name: 'Транспорт', max: 4, cost: arr([200, 2500, 30000, 400000]),
+  // ===== МЕШОК =====
+  { id: 'str', name: 'Сила', max: 12, cost: geo(40, 1.55), icon: 'str',
+    now: l => `Мешок вмещает +${40 * l} шерсти`, next: () => '+40 к вместимости мешка' },
+  { id: 'cart', name: 'Транспорт', max: 4, cost: arr([200, 2500, 30000, 400000]), icon: 'cart',
     now: l => `${CARTS[l].n}: +${CARTS[l].b} к мешку`, next: l => `${CARTS[l + 1].n}: +${CARTS[l + 1].b} к мешку` },
-  { id: 'stall', cat: 'farm', name: 'Рынок', max: 4, cost: arr([500, 8000, 150000, 3000000]),
-    now: l => `${STALLS[l].n}: цена ×${STALLS[l].m}`, next: l => `${STALLS[l + 1].n}: цена ×${STALLS[l + 1].m}` },
-  { id: 'shop', cat: 'farm', name: 'Мастерская', max: 4, cost: arr([1500, 25000, 400000, 8000000]),
-    now: l => `${SHOPS[l].n}: цена ×${SHOPS[l].m}`, next: l => `${SHOPS[l + 1].n}: цена ×${SHOPS[l + 1].m}` },
+  { id: 'herd', name: 'Поводок', max: 5, cost: arr([120, 700, 4500, 28000, 150000]), icon: 'herd',
+    now: l => `Овец за раз: ${1 + l}`, next: l => `Овец за раз: ${2 + l}` },
+  { id: 'jump', name: 'Прыжок', max: 3, cost: arr([150, 2500, 40000]), icon: 'jump',
+    now: l => l ? `Пробел: прыжок на ${JUMPS[l]} м` : 'Прыгать пока не умеете',
+    next: l => l ? `Прыжок на ${JUMPS[l + 1]} м: можно запрыгнуть на стол` : 'Пробел: прыжок на 0,7 м' },
 
-  // ---------- ПОМОЩНИКИ ----------
-  { id: 'helper', cat: 'workers', name: 'Подмастерье', max: 5, cost: arr([4000, 25000, 150000, 1000000, 6000000]),
-    req: () => (lvl('tool') < 2 ? 'Сначала бритвенный станок' : null),
-    now: l => `Стригут сами (медленнее вас): ${l}`, next: () => 'Ещё один стрижёт сам, но без комбо и бонусов' },
-  { id: 'drover', cat: 'workers', name: 'Погонщик', max: 3, cost: arr([6000, 40000, 300000]),
-    req: () => (lvl('helper') < 1 ? 'Сначала наймите подмастерье' : null),
-    now: l => l ? `Овца на станцию каждые ${DROVER_INT[l - 1]} с` : 'Нет',
-    next: l => `Овца на станцию каждые ${DROVER_INT[l]} с` },
-  { id: 'seller', cat: 'workers', name: 'Продавец', max: 2, cost: arr([5000, 80000]),
+  // ===== БУДКА =====
+  { id: 'dog', name: 'Щенок', max: 1, cost: () => 500, icon: 'dog',
+    now: () => 'Будка пока пуста', next: () => 'Пёс ходит за вами. Гладьте его [F]: он принесёт удачу' },
+  { id: 'shepherd', name: 'Пастушья выучка', max: 3, cost: arr([900, 8000, 70000]), req: needDog, icon: 'shepherd',
+    now: l => l ? `Пёс гонит овцу на стол каждые ${DOG_INT[l - 1]} с` : 'Не обучен',
+    next: l => `Пёс гонит овцу на стол каждые ${DOG_INT[l]} с` },
+  { id: 'nose', name: 'Нюх на золото', max: 5, cost: geo(700, 1.9), req: needDog, icon: 'nose',
+    now: l => `Шанс золотой овцы +${1.5 * l}%`, next: () => 'Шанс золотой овцы +1,5%' },
+  { id: 'treats', name: 'Лакомства', max: 3, cost: arr([800, 7000, 60000]), req: needDog, icon: 'treats',
+    now: l => `Счастливый пёс: цена +${10 + 10 * l}%`, next: l => `Счастливый пёс: цена +${20 + 10 * l}%, дольше радуется` },
+
+  // ===== ЗАГОН =====
+  { id: 'breed', name: 'Порода', max: 4, cost: arr([400, 5000, 80000, 1500000]),
+    icon: l => ['sheep', { w: ['#fff1e8', '#f3e2bd', '#e8d8ff', '#ff9fc0', '#ffec27'][Math.min(l + 1, 4)] }],
+    now: l => `${BREEDS[l].n}: шерсть ×${BREEDS[l].m}`, next: l => `${BREEDS[l + 1].n}: шерсть ×${BREEDS[l + 1].m}` },
+  { id: 'pasture', name: 'Пастбище', max: 8, cost: geo(200, 1.7), icon: 'pasture',
+    now: l => `Шерсть отрастает быстрее на ${30 * l}%`, next: () => 'Шерсть отрастает на 30% быстрее' },
+  { id: 'pen', name: 'Расширение загона', max: 6, cost: geo(300, 1.8), icon: 'pen',
+    now: l => `Овец в загоне: ${CFG.PEN_START + CFG.PEN_STEP * l}`, next: () => `+${CFG.PEN_STEP} овец в загоне` },
+  { id: 'conv', name: 'Конвейер', max: 4, cost: arr([1500, 12000, 120000, 1500000]), icon: 'conv',
+    now: l => `${CONV[l].n}${CONV[l].int ? ': подача каждые ' + CONV[l].int + ' с' : ''}. ${CONV[l].d}`,
+    next: l => `${CONV[l + 1].n}: подача каждые ${CONV[l + 1].int} с. ${CONV[l + 1].d}` },
+
+  // ===== СТОЛЫ =====
+  { id: 'stations', name: 'Станции стрижки', max: 3, cost: arr([250, 4000, 60000]), icon: 'stations',
+    now: l => `Столов: ${1 + l}`, next: l => `Столов: ${2 + l}` },
+  { id: 'tabletier', name: 'Модель стола', max: 4, cost: arr([600, 6000, 60000, 600000]), icon: 'tabletier',
+    now: l => `${TABLES[l].n}. ${TABLES[l].d}`, next: l => `${TABLES[l + 1].n}. ${TABLES[l + 1].d}` },
+
+  // ===== РЫНОК =====
+  { id: 'stall', name: 'Прилавок', max: 4, cost: arr([500, 8000, 150000, 3000000]), icon: 'stall',
+    now: l => `${STALLS[l].n}: цена ×${STALLS[l].m}`, next: l => `${STALLS[l + 1].n}: цена ×${STALLS[l + 1].m}` },
+  { id: 'shop', name: 'Мастерская', max: 4, cost: arr([1500, 25000, 400000, 8000000]), icon: 'shop',
+    now: l => `${SHOPS[l].n}: цена ×${SHOPS[l].m}`, next: l => `${SHOPS[l + 1].n}: цена ×${SHOPS[l + 1].m}` },
+  { id: 'seller', name: 'Продавец', max: 2, cost: arr([5000, 80000]), icon: 'seller',
     req: () => (lvl('helper') < 1 ? 'Сначала наймите подмастерье' : null),
     now: l => ['Нет', 'Сам продаёт склад', 'Склад + курьер забирает мешок'][l],
     next: l => ['Сам продаёт шерсть со склада', 'Курьер забирает и мешок'][l] },
-  { id: 'auto', cat: 'workers', name: 'АВТОФЕРМА', max: 1, cost: () => 30000000,
-    req: () => (lvl('helper') < 5 || lvl('drover') < 3 || lvl('seller') < 2)
-      ? 'Нужны: подмастерья 5, погонщик 3, продавец 2' : null,
-    now: () => 'Не запущена',
-    next: () => 'Всё работает само: помощники ×2, овцы ×2 быстрее, цена +25%' },
 
-  // ---------- ПИТОМЕЦ ----------
-  { id: 'dog', cat: 'pet', name: 'Щенок', max: 1, cost: () => 500,
-    now: () => 'Пока нет питомца', next: () => 'Пёс ходит за вами. Гладьте его [F] — он принесёт удачу' },
-  { id: 'shepherd', cat: 'pet', name: 'Пастушья выучка', max: 3, cost: arr([900, 8000, 70000]), req: needDog,
-    now: l => l ? `Пёс гонит овцу каждые ${DOG_INT[l - 1]} с` : 'Не обучен',
-    next: l => `Пёс гонит овцу на станцию каждые ${DOG_INT[l]} с` },
-  { id: 'nose', cat: 'pet', name: 'Нюх на золото', max: 5, cost: geo(700, 1.9), req: needDog,
-    now: l => `Шанс золотой овцы +${1.5 * l}%`, next: () => 'Шанс золотой овцы +1.5%' },
-  { id: 'treats', cat: 'pet', name: 'Лакомства', max: 3, cost: arr([800, 7000, 60000]), req: needDog,
-    now: l => `Счастливый пёс: цена +${10 + 10 * l}%`, next: l => `Счастливый пёс: цена +${20 + 10 * l}%, дольше радуется` },
+  // ===== ДОСКА НАЙМА =====
+  { id: 'helper', name: 'Подмастерье', max: 5, cost: arr([4000, 25000, 150000, 1000000, 6000000]), icon: 'helper',
+    req: () => (lvl('tool') < 2 ? 'Сначала бритвенный станок' : null),
+    now: l => `Стригут сами (медленнее вас): ${l}`, next: () => 'Ещё один стрижёт сам, но без комбо и бонусов' },
+  { id: 'auto', name: 'АВТОФЕРМА', max: 1, cost: () => 30000000, icon: 'auto',
+    req: () => (lvl('helper') < 5 || lvl('conv') < 4 || lvl('seller') < 2) ? 'Нужны: подмастерья 5, автоконвейер, продавец 2' : null,
+    now: () => 'Не запущена', next: () => 'Всё работает само: помощники ×2, конвейер ×2 чаще, цена +25%' },
 ];
+
+// ---------- иконки 10×10 (пиксель-арт) ----------
+const ICON_PAL = { k: '#1d2b53', w: '#fff1e8', g: '#c2c3c7', d: '#5f574f', r: '#ff004d', o: '#ffa300', y: '#ffec27', l: '#00e436', e: '#008751',
+  b: '#29adff', p: '#ff77a8', n: '#ab5236', t: '#c97a4a', c: '#7df9ff', v: '#7e2553', a: '#ffccaa', s: '#83769c' };
+const ICONS = {
+  tool0: ['.g......g.', '.gg....gg.', '..gg..gg..', '...gggg...', '....gg....', '...gggg...', '..gg..gg..', '.ooo..ooo.', '.o.o..o.o.', '.ooo..ooo.'],
+  tool1: ['........gw', '.......gw.', '......gw..', '.....gw...', '....gw....', '...nn.....', '..ntn.....', '.ntn......', '.nn.......'],
+  tool2: ['..gggggg..', '..gwwwwg..', '..dddddd..', '....nn....', '....nn....', '....nn....', '....nn....', '....nn....', '....kk....'],
+  tool3: ['...bbbb...', '..bbbbbb..', '..bbwwbb..', '..bbbbbb..', '..bbbbbb..', '..bbbbbb..', '..kkkkkk..', '.gggggggg.', '.g.g.g.gg.', '.k.k.k.kk.'],
+  tool4: ['..dddddd..', '.dkkkkkkd.', '.dkooookd.', '.dkkkkkkd.', '.dkkkkkkd.', '.dkkkkkkd.', '.dddddddd.', '.gggggggg.', '.wgwgwgwg.', '.k.k.k.k..'],
+  tool5: ['..vvvvvv..', '.vvccccvv.', '.vvccccvv.', '.vvvvvvvv.', '.vvvvvvvv.', '.vvvvvvvv.', '..cccccc..', '.cwcwcwcw.', '.wcwcwcwc.'],
+  wide:  ['..........', '..y....y..', '.yy....yy.', 'yyyyyyyyyy', 'yyyyyyyyyy', '.yy....yy.', '..y....y..', '..........', '.k......k.', '.k......k.'],
+  sharp: ['.......y..', '......yyy.', '.......y..', '.....gg...', '....ggw...', '...ggw....', '..ggw.....', '.ggw..y...', '.nn..yyy..', 'nn....y...'],
+  rhythm: ['...pppppp.', '...p....p.', '...p....p.', '...p....p.', '...p....p.', '.ppp..ppp.', 'pppp.pppp.', '.pp...pp..'],
+  str:   ['..........', '.kk....kk.', 'kddk..kddk', 'kddkkkkddk', 'kddggggddk', 'kddkkkkddk', 'kddk..kddk', '.kk....kk.'],
+  cart:  ['..........', '..tttttt..', '.tttttttt.', '.tnnnnnnt.', '..nnnnnn..', 'nn.nnnnn..', 'nn...kk...', '.....kdk..', '.....kk...'],
+  herd:  ['..wwww....', '.wwwwwwdd.', 'wwwwwwwddr', 'wwwwwwwdrr', '.wwwwww.r.', '..k.k.k.r.', '..k.k.k.rr', '.......r..'],
+  jump:  ['....yy....', '...yyyy...', '..yyyyyy..', '....yy....', '....yy....', '.nnnnn....', '.nnnnnn...', '.nnnnnnnn.', '.kkkkkkkk.'],
+  dog:   ['nn......nn', 'nnn....nnn', '.nnnnnnnn.', '.nwknnkwn.', '.nnnnnnnn.', '..nnaaan..', '..naakaan.', '...naaan..', '....nnn...'],
+  shepherd: ['..........', '.ggggggg..', 'gwwwwwwgg.', 'gwkkkkwgo.', 'gwwwwwwgo.', '.ggggggg.o', '.........o'],
+  nose:  ['.aa..aa...', '.aa..aa...', '..........', 'aa.aaaa.aa', 'aa.aaaa.aa', '..aaaaaa.y', '..aaaaaayy', '...aaaa..y'],
+  treats: ['..........', '.ww....ww.', 'wwwwwwwwww', 'wwwwwwwwww', '.ww....ww.'],
+  sheep: ['..........', '..wwww....', '.wwwwwwdd.', 'wwwwwwwddd', 'wwwwwwwdd.', '.wwwwww...', '..k.k.k...', '..k.k.k...'],
+  pasture: ['..e..e..e.', '..e.ee.ee.', '.ee.ee.ee.', '.eeeleeeee', 'eeeeeeeeee', 'nnnnnnnnnn', 'nnnnnnnnnn'],
+  pen:   ['..........', '.n..n..n..', '.n..n..n..', 'nnnnnnnnnn', '.n..n..n..', '.n..n..n..', 'nnnnnnnnnn', '.n..n..n..', '.n..n..n..', '.k..k..k..'],
+  conv:  ['..........', '....y.....', '....yy....', 'yyyyyyy...', '....yy....', '....y.....', '.kkkkkkkkk', 'kdgdgdgdgd', '.kkkkkkkkk'],
+  stations: ['..........', '..........', '..........', 'tttttttttt', 'tnnnnnnnnt', '.n......n.', '.n......n.', '.n......n.', '.n......n.', '.k......k.'],
+  tabletier: ['....gg....', '.g.gggg.g.', '.gggddggg.', '..gd..dg..', 'ggdd..ddgg', 'ggdd..ddgg', '..gd..dg..', '.gggddggg.', '.g.gggg.g.', '....gg....'],
+  stall: ['rrwwrrwwrr', 'rrwwrrwwrr', '.rwwrrwwr.', '..........', '.n......n.', '.n.wwww.n.', '.nttttttn.', '.nttttttn.', '.n......n.', '.k......k.'],
+  shop:  ['..gggggg..', '..gwwwwg..', '...pppp...', '..pppppp..', '..pppppp..', '..pppppp..', '...pppp...', '..gwwwwg..', '..gggggg..'],
+  seller: ['...yyyy...', '..yyyyyy..', '.yyooooyy.', '.yyoyyyyy.', '.yyooooyy.', '.yyyyyoyy.', '.yyooooyy.', '..yyyyyy..', '...yyyy...'],
+  helper: ['...oooo...', '..oooooo..', '...aaaa...', '...akak...', '...aaaa...', '..llllll..', '.allllllla', '..llllll..', '..vv..vv..', '..kk..kk..'],
+  auto:  ['....yy....', '....kk....', '.gggggggg.', '.gcwggwcg.', '.gggggggg.', '.gkkkkkkg.', '.gggggggg.', '..gggggg..', '.gg....gg.', '.kk....kk.'],
+  bag:   ['...nnnn...', '..nnttnn..', '...nnnn...', '..nnnnnn..', '.nnttttnn.', '.nnttttnn.', '.nnttttnn.', '..nnnnnn..'],
+  mail:  ['..........', '.wwwwwwww.', '.wkwwwwkw.', '.wwkwwkww.', '.wwwkkwww.', '.wwwwwwww.', '.wwwwwwww.'],
+};
+const _iconCache = {};
+function iconURL(spec) {
+  const key = Array.isArray(spec) ? spec[0] : spec, ov = Array.isArray(spec) ? spec[1] : null;
+  const ck = key + (ov ? JSON.stringify(ov) : '');
+  if (_iconCache[ck]) return _iconCache[ck];
+  const pal = Object.assign({}, ICON_PAL, ov || {}), rows = ICONS[key] || [];
+  const c = document.createElement('canvas'); c.width = 10; c.height = 10;
+  const g = c.getContext('2d');
+  rows.forEach((r, y) => [...r].slice(0, 10).forEach((ch, x) => { if (pal[ch]) { g.fillStyle = pal[ch]; g.fillRect(x, y, 1, 1); } }));
+  return (_iconCache[ck] = c.toDataURL());
+}
 </script>
 <script>
 'use strict';
@@ -347,6 +428,8 @@ const Sound = (() => {
     toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; return muted; },
     setMuted(m) { muted = m; if (master) master.gain.value = muted ? 0 : 0.5; },
     snip(c = 0) { const k = Math.min(c, 30); noise(0.05, 0.4, 0, 4000); tone(1500 + k * 45 + Math.random() * 300, 0.05, 'square', 0.1); tone(200 + k * 6, 0.06, 'triangle', 0.25); },
+    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
+    ding()  { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.35, i * 0.12)); },
     done()  { [659, 880, 1175, 1568].forEach((f, i) => tone(f, 0.09, 'square', 0.22, i * 0.05)); noise(0.12, 0.25, 0.1, 2000); },
     letter() { [784, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, 'triangle', 0.4, i * 0.1)); },
     coin()  { tone(988, 0.07, 'square', 0.25); tone(1319, 0.18, 'square', 0.25, 0.07); },
@@ -374,8 +457,10 @@ const Sound = (() => {
 'use strict';
 /* ============================================================
    СТРИГАЛЬ 3D — вид от первого лица, пиксельный стиль
-   (рендер в низком разрешении + масштабирование без сглаживания)
+   Улучшения живут в мире: верстак в сарае, мешок у двери, будка,
+   ворота загона, столы, рынок, доска найма, почтовый ящик.
    ============================================================ */
+const $ = id => document.getElementById(id);
 const RW = 480, RH = 270;
 const C = {
   night: '#1d2b53', plum: '#7e2553', green: '#008751', brown: '#ab5236', dgrey: '#5f574f',
@@ -385,13 +470,12 @@ const C = {
   skin: '#ff9fc0', cyan: '#7df9ff',
 };
 const FONT = '8px "Press Start 2P", "Courier New", monospace';
-const TABLE_TOP = 0.8;           // высота поворотного стола
-const WOOL_TOTAL = 36;            // шерсти с одной овцы (как в 2D-версии)
-
-const $ = id => document.getElementById(id);
+const TABLE_TOP = 0.8;            // высота поворотного стола
+const WOOL_TOTAL = 36;            // шерсти с одной овцы
+const GRAV = 18;
 
 // ---------- three: рендерер, сцена, камера ----------
-const cv = document.getElementById('c');
+const cv = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1); renderer.setSize(RW, RH, false);
 const scene = new THREE.Scene();
@@ -406,35 +490,37 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0 };
-function load() { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {} }
+const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {} };
+function load() { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {} if (!S.readL) S.readL = {}; }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 const lvl = id => S.levels[id] || 0;
 
 // ---------- статистика ----------
 let ST = {};
 function calcStats() {
-  const t = TOOLS[lvl('tool')];
+  const t = TOOLS[lvl('tool')], tab = TABLES[lvl('tabletier')];
   const dog = lvl('dog') > 0;
   const happyBonus = dog && S.happy > 0 ? 0.1 + 0.1 * lvl('treats') : 0;
   const auto = lvl('auto') > 0;
+  const w = t.w * (1 + 0.12 * lvl('wide'));
   ST = {
-    rpx: t.r * (1 + 0.12 * lvl('wide')),
-    r: (0.09 + t.r * 0.018) * (1 + 0.12 * lvl('wide')),   // радиус стрижки в метрах
-    speed: t.s * (1 + 0.15 * lvl('sharp')),
+    w, h: t.h, rx: w + 0.03, ry: t.h + 0.03,                       // область стрижки (полуразмеры, м)
+    speed: t.s * (1 + 0.15 * lvl('sharp')) * tab.speed,
     move: 4.2,
     cap: 60 + 40 * lvl('str') + CARTS[lvl('cart')].b,
+    jump: JUMPS[lvl('jump')],
     comboMax: 2 + 0.4 * lvl('rhythm'),
     comboWin: 1.5 + 0.25 * lvl('rhythm'),
     leash: 1 + lvl('herd'),
     stations: 1 + lvl('stations'),
+    tier: lvl('tabletier'), tabRot: tab.rot, finishThr: tab.thr,
     price: BREEDS[lvl('breed')].m * STALLS[lvl('stall')].m * SHOPS[lvl('shop')].m * (1 + happyBonus) * (auto ? 1.25 : 1),
     regrow: CFG.REGROW_BASE / (1 + 0.3 * lvl('pasture')),
     penSize: CFG.PEN_START + CFG.PEN_STEP * lvl('pen'),
     golden: 0.02 + 0.015 * lvl('nose'),
     helpers: lvl('helper'),
-    helperRate: (1.5 + 0.6 * lvl('tool')) * (auto ? 2 : 1),
-    droverInt: lvl('drover') ? DROVER_INT[lvl('drover') - 1] * (auto ? 0.5 : 1) : 0,
+    helperRate: (0.27 + 0.15 * lvl('tool')) * (auto ? 2 : 1),      // ≈ (0,45 + 0,25·ур.инструмента) шерсти/с на подмастерье
+    conv: lvl('conv'), convInt: CONV[lvl('conv')].int * (auto ? 0.5 : 1),
     dogInt: lvl('shepherd') ? DOG_INT[lvl('shepherd') - 1] : 0,
     seller: lvl('seller'),
     dog, auto,
@@ -452,9 +538,11 @@ function fmt(n) {
   while (x >= 1000 && i < 4) { x /= 1000; i++; }
   return (x >= 100 ? x.toFixed(0) : x.toFixed(1)).replace(/\.0$/, '') + u[i];
 }
-function angLerp(a, b, k) { let d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; }
+function angLerp(a, b, k) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; }
+function angStep(a, b, maxStep) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + clamp(d, -maxStep, maxStep); }
 let seed = 777;
 const srnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+const rnd0 = (a, b) => a + srnd() * (b - a);
 
 // ---------- материалы и примитивы ----------
 const _m = {};
@@ -468,9 +556,9 @@ function box(parent, w, h, d, color, x, y, z, m) {
   const o = new THREE.Mesh(UNIT, m || mat(color)); o.scale.set(w, h, d); o.position.set(x, y, z);
   if (parent) parent.add(o); return o;
 }
-function flatPlane(w, d, hex, x, z, n = 1) {
+function flatPlane(w, d, hex, x, z, n = 1, y = 0.01) {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), decal(hex, n));
-  o.rotation.x = -Math.PI / 2; o.position.set(x, 0.01, z); scene.add(o); return o;
+  o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); scene.add(o); return o;
 }
 const signs = [];
 function makeSign(text, w, h, bg, fg, parent, x, y, z, rotY = 0) {
@@ -479,7 +567,7 @@ function makeSign(text, w, h, bg, fg, parent, x, y, z, rotY = 0) {
   const draw = () => {
     const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
     g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(2, 2, c.width - 4, c.height - 4);
-    g.fillStyle = fg; g.font = FONT.replace('8px', '14px'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = fg; g.font = FONT.replace('8px', text.length > 6 ? '11px' : '14px'); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, c.width / 2, c.height / 2 + 1); tex.needsUpdate = true;
   };
   draw(); signs.push(draw);
@@ -490,12 +578,15 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => sign
 
 // ---------- мир ----------
 const colliders = [];
-const solid = (x1, z1, x2, z2) => colliders.push({ x1, z1, x2, z2 });
+const solid = (x1, z1, x2, z2, h = 9) => colliders.push({ x1, z1, x2, z2, h });
 const BOUNDS = { x1: -34, x2: 34, z1: -26, z2: 24 };
 const PEN = { x1: -21, x2: -9, z1: -7, z2: 7 };
-const GATE = { x: -7.2, z: 0 };
 const MARKET = { x: 19.5, z: 2.0 };
-const BARN = { x: 19, z: -4.6 };
+const BELT_A = { x: -7.6, z: 0 }, BELT_B = { x: -1.8, z: -4.4 };   // лента конвейера: от ворот к столам
+const OBJ = {}, OBJ_ROOTS = [];
+function reg(id, root, y, opts) { root.userData.obj = id; if (!OBJ[id]) OBJ[id] = Object.assign({ id, root, y }, opts || {}); OBJ_ROOTS.push(root); }
+const clouds = [];
+let mailFlag = null, convParts = { chute: [], rail: [], belt: [], lamp: [] }, beltTex = null;
 
 function buildWorld() {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), mat(C.green));
@@ -505,73 +596,172 @@ function buildWorld() {
   for (let i = 0; i < 160; i++) {
     const x = rnd0(-40, 40), z = rnd0(-30, 30);
     if (x > -23 && x < -7 && z > -9 && z < 9) continue;
-    const f = box(scene, 0.12, 0.14, 0.12, fcols[(srnd() * 4) | 0], x, 0.07, z);
+    if (x > 12 && x < 26 && z > -19 && z < -5) continue;
+    box(scene, 0.12, 0.14, 0.12, fcols[(srnd() * 4) | 0], x, 0.07, z);
   }
-  // тропинки и загон
   flatPlane(34, 3.2, C.dirt, 8, 0, 2);
   flatPlane(15, 3.2, C.dirt, 5, -3.6, 2);
   flatPlane(3.4, 7, C.dirt, 19, -2.5, 2);
   flatPlane(14.6, 16.6, C.hay, -15, 0, 2);
   for (let i = 0; i < 90; i++) flatPlane(rnd0(0.3, 0.9), rnd0(0.2, 0.5), srnd() < 0.5 ? C.hay2 : C.dirt, rnd0(-21, -9), rnd0(-7.5, 7.5), 3);
 
-  // забор
+  // забор загона
   const fence = (x1, z1, x2, z2) => {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 2));
     for (let i = 0; i <= n; i++) box(scene, 0.26, 1.25, 0.26, C.wood, x1 + (x2 - x1) * i / n, 0.62, z1 + (z2 - z1) * i / n);
     const alongX = Math.abs(z2 - z1) < 0.01, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
     [0.45, 0.95].forEach(y => box(scene, alongX ? len : 0.1, 0.14, alongX ? 0.1 : len, C.brown, cx, y, cz));
-    solid(Math.min(x1, x2) - 0.2, Math.min(z1, z2) - 0.2, Math.max(x1, x2) + 0.2, Math.max(z1, z2) + 0.2);
+    solid(Math.min(x1, x2) - 0.2, Math.min(z1, z2) - 0.2, Math.max(x1, x2) + 0.2, Math.max(z1, z2) + 0.2, 1.25);
   };
   fence(-22, -8, -8, -8); fence(-22, 8, -8, 8); fence(-22, -8, -22, 8);
   fence(-8, -8, -8, -1.7); fence(-8, 1.7, -8, 8);
-  // ворота
   box(scene, 0.35, 1.7, 0.35, C.woodL, -8, 0.85, -1.7); box(scene, 0.35, 1.7, 0.35, C.woodL, -8, 0.85, 1.7);
 
-  // амбар (лавка улучшений)
-  const barn = new THREE.Group(); barn.position.set(19, 0, -12); scene.add(barn);
-  box(barn, 12, 5, 12, C.red, 0, 2.5, 0);
-  for (let x = -5.5; x <= 5.5; x += 1) box(barn, 0.07, 5, 0.04, '#c0003c', x, 2.5, 6.02);
-  for (let k = 0; k < 6; k++) { const w = 12 * (1 - (0.5 * k + 0.25) / 3); box(barn, w, 0.5, 12, C.red, 0, 5.25 + 0.5 * k, 0); }
-  const r1 = box(barn, 6.9, 0.35, 12.8, C.night, -3.05, 6.55, 0); r1.rotation.z = 0.45;
-  const r2 = box(barn, 6.9, 0.35, 12.8, C.night, 3.05, 6.55, 0); r2.rotation.z = -0.45;
-  box(barn, 4.4, 4.1, 0.25, C.white, 0, 2.05, 6.06); box(barn, 3.8, 3.7, 0.3, C.brown, 0, 1.95, 6.1);
-  const x1 = box(barn, 0.18, 5.0, 0.1, C.white, 0, 1.95, 6.28); x1.rotation.z = 0.7;
-  const x2 = box(barn, 0.18, 5.0, 0.1, C.white, 0, 1.95, 6.28); x2.rotation.z = -0.7;
-  box(barn, 3.8, 0.2, 0.12, C.white, 0, 1.95, 6.3);
-  makeSign('ЛАВКА', 4.6, 1.15, C.night, C.yellow, barn, 0, 4.7, 6.1);
-  solid(13, -18, 25, -6);
+  buildBarn(); buildMarket(); buildProps(); buildConveyor();
 
-  // рынок
-  const mk = new THREE.Group(); mk.position.set(19.5, 0, 3.5); scene.add(mk);
-  box(mk, 4, 1.05, 1.2, C.woodL, 0, 0.52, 0); box(mk, 4.1, 0.12, 1.3, C.wood, 0, 1.08, 0);
-  for (const sx of [-1.9, 1.9]) for (const sz of [-0.55, 0.55]) box(mk, 0.14, 2.8, 0.14, C.wood, sx, 1.4, sz);
-  for (let i = 0; i < 8; i++) { const s = box(mk, 0.55, 0.1, 1.9, i % 2 ? C.white : C.red, -1.93 + i * 0.55, 2.85, -0.1); s.rotation.x = 0.12; }
-  box(mk, 4.4, 0.4, 0.1, C.red, 0, 2.7, -1.15);
-  box(mk, 0.7, 0.45, 0.5, C.white, -1.2, 1.38, 0); box(mk, 0.6, 0.35, 0.45, C.lgrey, -0.5, 1.33, 0.1); box(mk, 0.8, 0.5, 0.5, C.white, 0.5, 1.42, 0); box(mk, 0.5, 0.3, 0.4, C.pink, 1.3, 1.3, 0);
-  makeSign('РЫНОК', 3.2, 0.8, C.night, C.yellow, mk, 0, 2.2, -0.68, Math.PI);
-  solid(17.5, 2.9, 21.5, 4.1);
-
-  // деревья и кусты по краям
+  // деревья, кусты, облака
   for (let i = 0; i < 70; i++) {
     const x = rnd0(-60, 60), z = rnd0(-50, 40);
     if (x > -28 && x < 32 && z > -22 && z < 20) continue;
     const t = new THREE.Group(); t.position.set(x, 0, z); scene.add(t);
     const h = rnd0(1.6, 2.8);
-    box(t, 0.5, h, 0.5, C.wood, 0, h / 2, 0);
-    box(t, 2.2, 1.4, 2.2, C.grass2, 0, h + 0.5, 0); box(t, 1.5, 1.2, 1.5, C.green, 0, h + 1.5, 0);
+    box(t, 0.5, h, 0.5, C.wood, 0, h / 2, 0); box(t, 2.2, 1.4, 2.2, C.grass2, 0, h + 0.5, 0); box(t, 1.5, 1.2, 1.5, C.green, 0, h + 1.5, 0);
   }
-  for (const [x, z] of [[24, 12], [-26, 12], [30, -3], [-28, -12], [8, 16], [-6, 14], [26, 8]]) {
+  for (const [x, z] of [[24, 12], [-26, 12], [30, 5], [-28, -12], [8, 16], [-6, 14], [26, 8]]) {
     box(scene, 1.5, 0.8, 1.2, C.grass2, x, 0.4, z); box(scene, 0.12, 0.12, 0.12, C.red, x + 0.4, 0.6, z + 0.62); box(scene, 0.12, 0.12, 0.12, C.red, x - 0.3, 0.5, z + 0.62);
   }
-  // облака
   for (let i = 0; i < 9; i++) {
     const c = new THREE.Group(); c.position.set(rnd0(-70, 70), rnd0(26, 36), rnd0(-60, 20)); scene.add(c);
     box(c, 7, 1.4, 3, C.white, 0, 0, 0, flat(C.white)); box(c, 4, 1.4, 2.5, C.white, 1.5, 1.2, 0.3, flat(C.white));
     clouds.push(c);
   }
 }
-const clouds = [];
-function rnd0(a, b) { return a + srnd() * (b - a); }
+
+// Сарай: открытый с фасада, внутри верстак с ножницами
+function buildBarn() {
+  const g = new THREE.Group(); g.position.set(19, 0, -12); scene.add(g);
+  box(g, 11.8, 0.06, 11.8, C.woodL, 0, 0.03, 0);
+  for (let x = -5.5; x <= 5.5; x += 1.1) box(g, 0.05, 0.02, 11.8, C.brown, x, 0.07, 0);
+  box(g, 12, 5, 0.3, C.red, 0, 2.5, -5.85);                                  // задняя стена
+  box(g, 0.3, 5, 12, C.red, -5.85, 2.5, 0); box(g, 0.3, 5, 12, C.red, 5.85, 2.5, 0);  // боковые
+  box(g, 3.5, 5, 0.3, C.red, -4.25, 2.5, 5.85); box(g, 3.5, 5, 0.3, C.red, 4.25, 2.5, 5.85);   // фасад по краям
+  box(g, 5, 1.4, 0.3, C.red, 0, 4.3, 5.85);                                  // над проёмом
+  for (let x = -5.5; x <= 5.5; x += 1) { box(g, 0.07, 5, 0.04, '#c0003c', x, 2.5, -5.68); if (Math.abs(x) > 2.6) box(g, 0.07, 5, 0.04, '#c0003c', x, 2.5, 6.02); }
+  for (let k = 0; k < 6; k++) { const w = 12 * (1 - (0.5 * k + 0.25) / 3); box(g, w, 0.5, 11.9, C.red, 0, 5.25 + 0.5 * k, 0); }
+  const r1 = box(g, 6.9, 0.35, 12.8, C.night, -3.05, 6.55, 0); r1.rotation.z = 0.45;
+  const r2 = box(g, 6.9, 0.35, 12.8, C.night, 3.05, 6.55, 0); r2.rotation.z = -0.45;
+  makeSign('САРАЙ', 3.6, 0.9, C.night, C.yellow, g, 0, 4.4, 6.03);
+  solid(13, -18.2, 25, -17.8, 5); solid(12.8, -18, 13.2, -6, 5); solid(24.8, -18, 25.2, -6, 5);
+  solid(13, -6.2, 16.5, -5.8, 5); solid(21.5, -6.2, 25, -5.8, 5);
+  // декор: тюки, бочки, фонарь
+  box(g, 1.2, 0.7, 1.0, C.hay, -4.6, 0.4, -4.4); box(g, 1.2, 0.7, 1.0, C.hay2, -4.6, 1.1, -4.4); box(g, 1.2, 0.7, 1.0, C.hay, -3.2, 0.4, -4.8);
+  box(g, 0.7, 0.9, 0.7, C.wood, 4.8, 0.45, -4.6); box(g, 0.7, 0.9, 0.7, C.woodL, 4.2, 0.45, -3.6); box(g, 0.7, 0.9, 0.7, C.wood, 4.9, 0.45, -3.5);
+  solid(13.6, -17.5, 16.4, -15.5, 1.2); solid(22.8, -17, 24.8, -14.8, 0.9);
+  box(g, 0.08, 1.2, 0.08, C.dgrey, 0, 4.4, -2); box(g, 0.4, 0.5, 0.4, C.yellow, 0, 3.6, -2, flat(C.yellow));
+
+  // ВЕРСТАК с ножницами
+  const bench = new THREE.Group(); bench.position.set(0, 0, -4.7); g.add(bench);
+  for (const sx of [-1.8, 1.8]) for (const sz of [-0.45, 0.45]) box(bench, 0.16, 0.95, 0.16, C.wood, sx, 0.475, sz);
+  box(bench, 4.1, 0.14, 1.2, C.woodL, 0, 1.0, 0); box(bench, 4.1, 0.1, 0.1, C.brown, 0, 0.55, 0.55);
+  box(bench, 4.1, 1.4, 0.1, C.brown, 0, 1.9, -0.7);                           // задняя панель
+  for (let i = 0; i < 6; i++) box(bench, 0.1, 0.5, 0.06, [C.lgrey, C.orange, C.blue][i % 3], -1.5 + i * 0.6, 2.05, -0.62);  // инструменты на панели
+  box(bench, 0.3, 0.2, 0.3, C.dgrey, -1.6, 1.17, -0.2);                       // точильный камень
+  box(bench, 0.5, 0.06, 0.5, C.dirt, 1.5, 1.07, 0.1);
+  const sc = buildToolModel(0); sc.scale.setScalar(3.6); sc.position.set(0, 1.1, 0.1); sc.rotation.y = 0.5; bench.add(sc);
+  solid(17, -17.4, 21, -16.2, 1.05);
+  reg('bench', bench, 2.9);
+  makeSign('ВЕРСТАК', 2.0, 0.5, C.night, C.yellow, g, 0, 3.35, -5.66);
+
+  // МЕШОК у двери (слева)
+  const bag = new THREE.Group(); bag.position.set(14.6, 0, -4.4); scene.add(bag);
+  box(bag, 0.9, 1.05, 0.65, C.hay, 0, 0.52, 0); box(bag, 0.7, 0.25, 0.5, C.hay2, 0, 1.15, 0); box(bag, 0.5, 0.12, 0.12, C.brown, 0, 1.0, 0.33);
+  box(bag, 0.12, 0.5, 0.06, C.brown, -0.25, 0.6, 0.34); box(bag, 0.12, 0.5, 0.06, C.brown, 0.25, 0.6, 0.34);
+  solid(14.1, -4.8, 15.1, -4.0, 1.2);
+  reg('bag', bag, 1.9);
+  makeSign('МЕШОК', 1.4, 0.4, C.night, C.yellow, bag, 0, 1.7, 0.1);
+
+  // ДОСКА НАЙМА (справа)
+  const board = new THREE.Group(); board.position.set(23.5, 0, -4.4); scene.add(board);
+  box(board, 0.16, 2.2, 0.16, C.wood, -0.8, 1.1, 0); box(board, 0.16, 2.2, 0.16, C.wood, 0.8, 1.1, 0);
+  box(board, 1.9, 1.3, 0.1, C.woodL, 0, 1.55, 0.06);
+  box(board, 0.5, 0.6, 0.02, C.white, -0.4, 1.6, 0.13); box(board, 0.45, 0.5, 0.02, C.yellow, 0.2, 1.7, 0.13); box(board, 0.4, 0.45, 0.02, C.pink, 0.5, 1.4, 0.13);
+  makeSign('НАЙМ', 1.5, 0.4, C.night, C.yellow, board, 0, 2.45, 0.1);
+  solid(22.6, -4.7, 24.4, -4.1, 2);
+  reg('board', board, 3.0);
+}
+
+function buildMarket() {
+  const mk = new THREE.Group(); mk.position.set(19.5, 0, 3.5); scene.add(mk);
+  box(mk, 4, 1.05, 1.2, C.woodL, 0, 0.52, 0); box(mk, 4.1, 0.12, 1.3, C.wood, 0, 1.08, 0);
+  for (const sx of [-1.9, 1.9]) for (const sz of [-0.55, 0.55]) box(mk, 0.14, 2.8, 0.14, C.wood, sx, 1.4, sz);
+  for (let i = 0; i < 8; i++) { const s = box(mk, 0.55, 0.1, 1.9, i % 2 ? C.white : C.red, -1.93 + i * 0.55, 2.85, -0.1); s.rotation.x = 0.12; }
+  box(mk, 4.4, 0.4, 0.1, C.red, 0, 2.7, -1.15);
+  box(mk, 0.7, 0.45, 0.5, C.white, -1.2, 1.38, 0); box(mk, 0.6, 0.35, 0.45, C.lgrey, -0.5, 1.33, 0.1); box(mk, 0.8, 0.5, 0.5, C.white, 0.5, 1.42, 0); box(mk, 0.5, 0.3, 0.4, C.pink, 1.3, 1.3, 0);
+  const sign = makeSign('РЫНОК', 3.2, 0.8, C.night, C.yellow, mk, 0, 2.2, -0.68, Math.PI);
+  solid(17.5, 2.9, 21.5, 4.1, 1.1);
+  reg('market', sign, 0.9);
+}
+
+function buildProps() {
+  // БУДКА (справа от дорожки)
+  const k = new THREE.Group(); k.position.set(25.4, 0, -0.6); scene.add(k);
+  box(k, 1.6, 1.0, 1.5, C.woodL, 0, 0.5, 0); box(k, 0.7, 0.75, 0.05, C.night, -0.82, 0.4, 0);
+  const a = box(k, 1.1, 0.12, 1.8, C.red, -0.45, 1.3, 0); a.rotation.z = 0.7; const b2 = box(k, 1.1, 0.12, 1.8, C.red, 0.45, 1.3, 0); b2.rotation.z = -0.7;
+  box(k, 0.5, 0.12, 0.5, C.lgrey, -1.4, 0.06, 0.9); box(k, 0.4, 0.04, 0.4, C.brown, -1.4, 0.13, 0.9);
+  makeSign('ПЁС', 1.0, 0.35, C.night, C.yellow, k, -0.84, 1.05, 0, -Math.PI / 2);
+  solid(24.6, -1.4, 26.2, 0.2, 1.3);
+  reg('kennel', k, 2.6);
+
+  // ПОЧТОВЫЙ ЯЩИК у дорожки
+  const m = new THREE.Group(); m.position.set(6.4, 0, 2.9); scene.add(m);
+  box(m, 0.14, 1.2, 0.14, C.wood, 0, 0.6, 0); box(m, 0.55, 0.42, 0.95, C.blue, 0, 1.4, 0); box(m, 0.55, 0.12, 0.95, C.night, 0, 1.66, 0);
+  box(m, 0.4, 0.28, 0.05, C.night, 0, 1.4, 0.49);
+  mailFlag = new THREE.Group(); mailFlag.position.set(0.3, 1.45, 0.1); m.add(mailFlag);
+  box(mailFlag, 0.04, 0.4, 0.04, C.dgrey, 0, 0.2, 0); box(mailFlag, 0.2, 0.13, 0.03, C.red, 0.1, 0.36, 0);
+  solid(6.1, 2.6, 6.7, 3.2, 1.2);
+  reg('mail', m, 2.3);
+
+  // ЗАГОН: вывеска у ворот
+  const p = new THREE.Group(); p.position.set(-6.2, 0, -2.6); scene.add(p);
+  box(p, 0.14, 1.6, 0.14, C.wood, 0, 0.8, -0.55); box(p, 0.14, 1.6, 0.14, C.wood, 0, 0.8, 0.55);
+  makeSign('ЗАГОН', 1.4, 0.55, C.night, C.yellow, p, 0.1, 1.5, 0, Math.PI / 2);
+  solid(-6.5, -3.3, -5.9, -1.9, 1.7);
+  reg('pen', p, 2.3);
+
+  // СТОЛЫ: указатель
+  const t = new THREE.Group(); t.position.set(-2.1, 0, -4.8); scene.add(t);
+  box(t, 0.14, 1.6, 0.14, C.wood, 0, 0.8, 0);
+  makeSign('СТОЛЫ', 1.4, 0.55, C.night, C.yellow, t, 0, 1.5, 0.1);
+  solid(-2.3, -5.0, -1.9, -4.6, 1.7);
+  reg('tables', t, 2.3);
+}
+
+// Конвейер: детали включаются по уровню улучшения «Конвейер»
+function buildConveyor() {
+  const g = new THREE.Group(); scene.add(g);
+  const ch = new THREE.Group(); ch.position.set(-7.4, 0, 0); g.add(ch);        // лоток у ворот (ур. 1)
+  const c1 = box(ch, 1.6, 0.12, 2.0, C.woodL, -0.4, 0.35, 0); c1.rotation.z = -0.25; box(ch, 0.1, 0.5, 2.0, C.brown, -0.4, 0.55, 1.05); box(ch, 0.1, 0.5, 2.0, C.brown, -0.4, 0.55, -1.05);
+  convParts.chute.push(ch);
+  const dx = BELT_B.x - BELT_A.x, dz = BELT_B.z - BELT_A.z, len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz), cx = (BELT_A.x + BELT_B.x) / 2, cz = (BELT_A.z + BELT_B.z) / 2;
+  const rl = new THREE.Group(); g.add(rl);                                      // перила (ур. 2)
+  const side = new THREE.Group(); side.position.set(cx, 0, cz); side.rotation.y = ang; rl.add(side);
+  for (const sx of [-0.75, 0.75]) { box(side, 0.08, 0.5, len, C.brown, sx, 0.4, 0); for (let i = 0; i <= 6; i++) box(side, 0.1, 0.6, 0.1, C.wood, sx, 0.3, -len / 2 + len * i / 6); }
+  convParts.rail.push(rl);
+  const cvc = document.createElement('canvas'); cvc.width = 16; cvc.height = 16; const cg = cvc.getContext('2d');   // лента (ур. 3)
+  cg.fillStyle = '#3a3f55'; cg.fillRect(0, 0, 16, 16); cg.fillStyle = '#5f6a8a'; cg.fillRect(0, 0, 16, 3); cg.fillStyle = '#ffec27'; cg.fillRect(6, 8, 4, 2); cg.fillRect(5, 10, 6, 2); cg.fillRect(4, 12, 8, 2);
+  beltTex = new THREE.CanvasTexture(cvc); beltTex.magFilter = THREE.NearestFilter; beltTex.minFilter = THREE.NearestFilter; beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping; beltTex.repeat.set(1, len / 1.2);
+  const bg = new THREE.Group(); bg.position.set(cx, 0.09, cz); bg.rotation.y = ang; g.add(bg);
+  const bp = new THREE.Mesh(new THREE.PlaneGeometry(1.4, len), new THREE.MeshBasicMaterial({ map: beltTex })); bp.rotation.x = -Math.PI / 2; bg.add(bp);
+  convParts.belt.push(bg);
+  const lg = new THREE.Group(); g.add(lg);                                      // фонари (ур. 4)
+  for (let i = 0; i <= 3; i++) { const lx = BELT_A.x + dx * i / 3, lz = BELT_A.z + dz * i / 3; box(lg, 0.1, 1.4, 0.1, C.dgrey, lx + 0.9, 0.7, lz); box(lg, 0.3, 0.3, 0.3, C.cyan, lx + 0.9, 1.5, lz, flat(C.cyan)); }
+  convParts.lamp.push(lg);
+}
+function syncConv() {
+  const l = ST.conv;
+  convParts.chute.forEach(o => o.visible = l >= 1); convParts.rail.forEach(o => o.visible = l >= 2);
+  convParts.belt.forEach(o => o.visible = l >= 3); convParts.lamp.forEach(o => o.visible = l >= 4);
+}
 
 // ---------- люди, пёс, овцы ----------
 function makePerson(shirt, hat, pants) {
@@ -610,7 +800,7 @@ function applyLook(s) {
   w.position.y = shorn ? 0.58 : 0.68;
 }
 
-// воксельная овца на столе: ~300 кубиков шерсти, которые срезаются по одному
+// воксельная овца на столе: ~240 кубиков шерсти, срезаются по одному
 function makeVoxSheep(golden) {
   const g = new THREE.Group();
   const a = { x: 0.62, y: 0.35, z: 0.33 }, cy = 0.78, step = 0.088, cube = 0.112;
@@ -630,17 +820,19 @@ function makeVoxSheep(golden) {
   const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x383838 }), N);
   inst.frustumCulled = false;
   const base = new THREE.Color(golden ? C.yellow : C.white), alt = new THREE.Color(golden ? C.orange : C.lgrey);
-  const hp0 = CFG.CELL_HP * WOOL_TOTAL / N * 0.6;   // в 3D целиться сложнее, поэтому чуть быстрее, чем в 2D
-  const v = { ts: new Float32Array(N), g, inst, N, pts, hp0, hp: new Float32Array(N).fill(hp0), by: new Uint8Array(N), alive: N, a, cy, cube, step, golden, order: [], ptr: 0, manual: 0, dirty: true };
+  const hp0 = CFG.CELL_HP * WOOL_TOTAL / N * 0.6;
+  const v = { ts: new Float32Array(N), g, inst, N, pts, hp0, hp: new Float32Array(N).fill(hp0), by: new Uint8Array(N), alive: N, a, cy, cube, step, golden,
+              order: [], ptr: 0, manual: 0, dirty: true, glow: false, cent: null, centT: 0 };
   const dummy = new THREE.Object3D();
   for (let i = 0; i < N; i++) {
     inst.setColorAt(i, (srnd() < 0.3 ? alt : base).clone().lerp(base, srnd() * 0.5));
     dummy.position.set(pts[i].x, pts[i].y, pts[i].z); dummy.scale.setScalar(cube); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
   }
   inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
+  v.col0 = inst.instanceColor.array.slice();
   g.add(inst);
   v.order = pts.map((_, i) => i).sort((p, q) => pts[p].x - pts[q].x || pts[p].y - pts[q].y);
-  v.dummy = dummy; v.shadow = null;
+  v.dummy = dummy;
   return v;
 }
 function setCube(v, i) {
@@ -649,8 +841,8 @@ function setCube(v, i) {
   d.scale.setScalar(v.hp[i] <= 0 ? 0 : v.cube * (0.45 + 0.55 * clamp(v.hp[i] / v.hp0, 0, 1)));
   d.updateMatrix(); v.inst.setMatrixAt(i, d.matrix); v.dirty = true;
 }
-// пересечение взгляда с эллипсоидом овцы (в локальных осях овцы), луч нормализован
-const _lo = new THREE.Vector3(), _ld = new THREE.Vector3();
+// луч взгляда в локальных осях овцы (нормализован) + базис камеры для формы захвата
+const _lo = new THREE.Vector3(), _ld = new THREE.Vector3(), _lr = new THREE.Vector3(), _lu = new THREE.Vector3();
 function ellT(o, d, cy, ax, ay, az) {
   const px = o.x / ax, py = (o.y - cy) / ay, pz = o.z / az, qx = d.x / ax, qy = d.y / ay, qz = d.z / az;
   const A = qx * qx + qy * qy + qz * qz, B = 2 * (px * qx + py * qy + pz * qz), Cc = px * px + py * py + pz * pz - 1;
@@ -665,17 +857,22 @@ function rayVox(v, ox, oy, oz, dx, dy, dz) {
   const t = ellT(_lo, _ld, v.cy, v.a.x * 0.9 + 0.1, v.a.y * 0.9 + 0.1, v.a.z * 0.9 + 0.1);
   if (t === null || t > 3.2) return null;
   const ts = ellT(_lo, _ld, v.cy, v.a.x * 0.78, v.a.y * 0.78, v.a.z * 0.78);
-  return { t, ts, ox: _lo.x, oy: _lo.y, oz: _lo.z, dx: _ld.x, dy: _ld.y, dz: _ld.z };
+  const cy_ = Math.cos(player.yaw), sy_ = Math.sin(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+  _lr.set(ox + cy_, oy, oz - sy_); v.g.worldToLocal(_lr); _lr.sub(_lo).normalize();
+  _lu.set(ox + sy_ * sp, oy + cp, oz + cy_ * sp); v.g.worldToLocal(_lu); _lu.sub(_lo).normalize();
+  return { t, ts, ox: _lo.x, oy: _lo.y, oz: _lo.z, dx: _ld.x, dy: _ld.y, dz: _ld.z, rx: _lr.x, ry: _lr.y, rz: _lr.z, ux: _lu.x, uy: _lu.y, uz: _lu.z };
 }
 
 // ---------- сущности ----------
 const sheep = [], leash = [];
-const player = { x: 2, z: -2.2, yaw: 0, pitch: 0.05, bob: 0, moving: false, vx: 0, vz: 0 };
+const player = { x: 2, z: -2.2, y: 0, vy: 0, onGround: true, yaw: 0, pitch: 0.05, bob: 0, moving: false };
 const dog = { x: 0, z: 0, ang: 0, moving: false, mesh: null };
 const combo = { n: 0, t: 0 };
-const timers = { drover: 0, dog: 0, seller: 0, courier: 0, save: 0, snip: 0, hint: 0 };
+const timers = { conv: 0, dog: 0, seller: 0, courier: 0, save: 0, snip: 0, hint: 0, mark: 0 };
 const stations = [];
-let helperMeshes = [], droverMesh = null, sellerMesh = null, arrow = null;
+let helperMeshes = [], sellerMesh = null, arrow = null;
+const markers = {};
+let aff = {};   // что можно купить прямо сейчас, по панелям
 
 function buildStations() {
   for (let i = 0; i < 4; i++) {
@@ -684,8 +881,10 @@ function buildStations() {
     for (const sx of [-0.85, 0.85]) for (const sz of [-0.5, 0.5]) box(t, 0.14, 0.66, 0.14, C.wood, sx, 0.33, sz);
     box(t, 2.0, 0.14, 1.2, C.woodL, 0, 0.71, 0); box(t, 2.0, 0.05, 0.05, C.brown, 0, 0.64, 0.6);
     const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 14), mat(C.lgrey)); disc.position.y = 0.765; t.add(disc);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.03, 14), mat(C.dgrey)); ring.position.y = 0.73; t.add(ring);
+    t.userData.click = false; t.userData.obj = 'tables'; OBJ_ROOTS.push(t);
     const ghost = new THREE.Mesh(UNIT, new THREE.MeshBasicMaterial({ color: 0xfff1e8, transparent: true, opacity: 0.12, depthWrite: false }));
-    ghost.scale.set(2, 0.85, 1.2); ghost.position.y = 0.42; ghost.position.x = x; ghost.position.z = z; scene.add(ghost);
+    ghost.scale.set(2, 0.85, 1.2); ghost.position.set(x, 0.42, z); scene.add(ghost);
     stations.push({ x, z, i, table: t, ghost, sheep: null, incoming: null, vox: null, work: 0, col: null });
   }
 }
@@ -693,18 +892,15 @@ function syncStations() {
   stations.forEach((st, i) => {
     const on = i < ST.stations;
     st.table.visible = on; st.ghost.visible = !on;
-    if (on && !st.col) { st.col = true; solid(st.x - 1.1, st.z - 0.7, st.x + 1.1, st.z + 0.7); }
+    if (on && !st.col) { st.col = true; solid(st.x - 1.1, st.z - 0.7, st.x + 1.1, st.z + 0.7, 0.85); }
   });
 }
 function syncStaff() {
-  while (helperMeshes.length < ST.helpers) {
-    const p = makePerson(C.lime, C.lgrey, C.plum); helperMeshes.push(p);
-  }
+  while (helperMeshes.length < ST.helpers) helperMeshes.push(makePerson(C.lime, C.lgrey, C.plum));
   helperMeshes.forEach((p, i) => {
     const st = stations[i % ST.stations], k = (i / ST.stations) | 0;
     p.position.set(st.x - 0.9 + k * 0.9, 0, st.z - 1.15); p.rotation.y = 0; p.userData.st = st;
   });
-  if (lvl('drover') && !droverMesh) { droverMesh = makePerson(C.blue, C.brown, C.night); droverMesh.position.set(-6.2, 0, 2.6); droverMesh.rotation.y = -0.6; }
   if (lvl('seller') && !sellerMesh) { sellerMesh = makePerson(C.yellow, C.red, C.dgrey); sellerMesh.position.set(MARKET.x, 0, 4.65); sellerMesh.rotation.y = Math.PI; }
   if (ST.dog && !dog.mesh) { dog.mesh = makeDog(); dog.x = player.x + 1; dog.z = player.z + 1; }
 }
@@ -713,7 +909,7 @@ function randPen() { return { x: rnd(PEN.x1 + 1.2, PEN.x2 - 1.2), z: rnd(PEN.z1 
 function newSheep(ready = true) {
   const p = randPen();
   const s = { x: p.x, z: p.z, tx: p.x, tz: p.z, state: 'pen', ready, golden: false, wait: rnd(0, 3), regrow: ready ? 0 : rnd(5, 40),
-              ang: rnd(0, 6.28), y: 0, hop: rnd(0, 6), st: null, tab: null, keepReady: false, mesh: makeSheepMesh() };
+              ang: rnd(0, 6.28), y: 0, hop: rnd(0, 6), st: null, tab: null, keepReady: false, viaB: false, mesh: makeSheepMesh() };
   applyLook(s); sheep.push(s); return s;
 }
 function syncPen() { while (sheep.length < ST.penSize) newSheep(); }
@@ -746,8 +942,6 @@ function updateParticles(dt) {
   }
   pInst.instanceMatrix.needsUpdate = true;
 }
-
-// надписи над миром (DOM, проецируются на экран)
 const _v = new THREE.Vector3();
 function floater(x, y, z, text, color = C.white) {
   _v.set(x, y, z).project(camera); if (_v.z > 1) return;
@@ -758,24 +952,24 @@ function floater(x, y, z, text, color = C.white) {
 
 // ---------- ввод ----------
 const keys = {}, mouse = { down: false };
-let started = false, shopOpen = false, modalOpen = false, locked = false, FREE = false;
+let started = false, shopOpen = false, modalOpen = false, mailOpen = false, locked = false, FREE = false;
 const SENS = 0.0022;
-const active = () => started && !shopOpen && !modalOpen && (locked || FREE);
+const active = () => started && !shopOpen && !modalOpen && !mailOpen && (locked || FREE);
+let rotIdle = 0;
 addEventListener('keydown', e => {
   if (!started) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
+  if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL') closeMail(); return; }
   if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) closeModal(); return; }
-  if (e.code === 'KeyL') openLetters();
-  else if (e.code === 'KeyU' || e.code === 'Tab') toggleShop();
-  else if (e.code === 'Escape' && shopOpen) toggleShop(false);
+  if (shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') closePanel(); return; }
+  if (e.code === 'KeyL') openMail();
   else if (e.code === 'KeyM') { Sound.toggle(); S.muted = Sound.muted; toast(Sound.muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ'); }
-  else if (!shopOpen) {
-    if (e.code === 'KeyE') interact();
-    else if (e.code === 'KeyF') petDog();
-    else if (e.code === 'KeyG') releaseLeash();
-  }
+  else if (e.code === 'KeyE') interact();
+  else if (e.code === 'KeyF') petDog();
+  else if (e.code === 'KeyG') releaseLeash();
+  else if (e.code === 'Space') jump();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
@@ -783,17 +977,33 @@ addEventListener('mousemove', e => {
   if (!locked || !active()) return;
   player.yaw -= e.movementX * SENS; player.pitch = clamp(player.pitch - e.movementY * SENS, -1.35, 1.35);
 });
-addEventListener('mousedown', e => { if (e.button === 0) mouse.down = true; });
+addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  mouse.down = true;
+  if (active() && hov && hov.click && !aimed) openObject(hov.id);     // «тап» по объекту
+});
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
-addEventListener('wheel', e => { if (active()) rotateFocus(Math.sign(e.deltaY) * 0.45); }, { passive: true });
+addEventListener('wheel', e => { if (active()) rotateFocus(Math.sign(e.deltaY) * 0.45 * ST.tabRot); }, { passive: true });
 document.addEventListener('contextmenu', e => e.preventDefault());
-function relock() { try { if (started && !shopOpen && !modalOpen && document.pointerLockElement !== cv) cv.requestPointerLock(); } catch (e) {} }
+function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && document.pointerLockElement !== cv) cv.requestPointerLock(); } catch (e) {} }
 document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; syncLockHint(); });
-function syncLockHint() { $('lockhint').classList.toggle('hidden', !started || locked || FREE || shopOpen || modalOpen); }
+function syncLockHint() { $('lockhint').classList.toggle('hidden', !started || locked || FREE || shopOpen || modalOpen || mailOpen); }
 $('lockhint').addEventListener('mousedown', e => { e.stopPropagation(); relock(); });
 
+// ---------- прыжок ----------
+function jump() {
+  if (!active()) return;
+  if (!ST.jump) { toast('ПРЫЖОК: КУПИТЕ В МЕШКЕ У САРАЯ'); Sound.error(); return; }
+  if (player.onGround) { player.vy = Math.sqrt(2 * GRAV * ST.jump); player.onGround = false; Sound.jump(); }
+}
+function floorAt(x, z, y) {
+  let f = 0;
+  for (const c of colliders) if (x > c.x1 && x < c.x2 && z > c.z1 && z < c.z2 && c.h <= y + 0.35 && c.h > f) f = c.h;
+  return f;
+}
+
 // ---------- действия ----------
-const MARKET_R = 4.2, BARN_R = 3.6;
+const MARKET_R = 4.2;
 function woolValue() { return (S.wool + S.stock) * ST.price; }
 function sell(fromBag = true) {
   const amount = (fromBag ? S.wool : 0) + S.stock; if (amount <= 0) return false;
@@ -812,10 +1022,11 @@ function freeStation(nearX, nearZ) {
   }
   return best;
 }
-function sendToStation(sh, st) { sh.state = 'walk'; sh.st = st; sh.tab = st; st.incoming = sh; }
-function fetchToStation() {
+function sendToStation(sh, st) { sh.state = 'walk'; sh.st = st; sh.tab = st; sh.viaB = false; st.incoming = sh; }
+function fetchToStation(preferGold) {
   const st = freeStation(); if (!st) return false;
-  const ready = sheep.filter(s => s.state === 'pen' && s.ready); if (!ready.length) return false;
+  let ready = sheep.filter(s => s.state === 'pen' && s.ready); if (!ready.length) return false;
+  if (preferGold) { const g = ready.filter(s => s.golden); if (g.length) ready = g; }
   sendToStation(ready[(Math.random() * ready.length) | 0], st); return true;
 }
 function releaseLeash() {
@@ -835,15 +1046,27 @@ function nearestReady() {
   for (const s of sheep) if (s.state === 'pen' && s.ready) { const d = dist2(player.x, player.z, s.x, s.z); if (d < bd) { bd = d; best = s; } }
   return best;
 }
+// объект в центре экрана (луч взгляда): верстак, мешок, будка, ящик и т.д.
+const rcast = new THREE.Raycaster(); rcast.far = 4.6; const CENTER = new THREE.Vector2(0, 0);
+let hov = null;
+function hoverObject() {
+  rcast.setFromCamera(CENTER, camera);
+  const hits = rcast.intersectObjects(OBJ_ROOTS, true); if (!hits.length) return null;
+  let o = hits[0].object; while (o && !(o.userData && o.userData.obj)) o = o.parent;
+  return o ? { id: o.userData.obj, click: o.userData.click !== false } : null;
+}
+function objName(id) { return id === 'mail' ? 'ПОЧТОВЫЙ ЯЩИК' : PANELS[id].title; }
+function openObject(id) { if (id === 'mail') openMail(); else openPanel(id); }
 function context() {
   const { x, z } = player;
+  const placeable = leash.length && (() => { const st = freeStation(x, z); return st && dist2(x, z, st.x, st.z) < 3.6 ? st : null; })();
+  if (hov && !(hov.id === 'tables' && placeable)) {
+    const extra = hov.id === 'mail' ? (unread() ? ` (НОВЫХ: ${unread()})` : '') : ': УЛУЧШЕНИЯ';
+    return { label: '[E' + (hov.click ? ' / ЛКМ' : '') + '] ' + objName(hov.id) + extra, noKey: true, act: () => openObject(hov.id) };
+  }
   if (dist2(x, z, MARKET.x, MARKET.z) < MARKET_R)
     return { label: woolValue() > 0 ? `ПРОДАТЬ ШЕРСТЬ (+${fmt(woolValue())})` : 'НЕЧЕГО ПРОДАВАТЬ', act: () => { if (!sell()) { Sound.error(); toast('МЕШОК ПУСТ'); } } };
-  if (dist2(x, z, BARN.x, BARN.z) < BARN_R) return { label: 'ЛАВКА УЛУЧШЕНИЙ', act: () => toggleShop(true) };
-  if (leash.length) {
-    const st = freeStation(x, z);
-    if (st && dist2(x, z, st.x, st.z) < 3.6) return { label: 'ПОСТАВИТЬ ОВЦУ НА СТОЛ', act: () => { const sh = leash.shift(); sendToStation(sh, st); Sound.place(); } };
-  }
+  if (placeable) return { label: 'ПОСТАВИТЬ ОВЦУ НА СТОЛ', act: () => { const sh = leash.shift(); sendToStation(sh, placeable); Sound.place(); } };
   if (leash.length < ST.leash) {
     const sh = nearestReady();
     if (sh) return { label: `ВЗЯТЬ ОВЦУ (${leash.length + 1}/${ST.leash})`, sh, act: () => { sh.state = 'leash'; leash.push(sh); Sound.grab(); floater(sh.x, 1.5, sh.z, 'БЭ!', C.white); } };
@@ -851,7 +1074,7 @@ function context() {
   return null;
 }
 function interact() { const c = context(); if (c) c.act(); }
-// какой стол сейчас «в фокусе»: ближайший по направлению взгляда
+// какой стол «в фокусе»: ближайший по направлению взгляда
 function focusStation() {
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bs = 0.5;
@@ -862,7 +1085,7 @@ function focusStation() {
   }
   return best;
 }
-function rotateFocus(amount) { const st = focusStation(); if (st) st.vox.g.rotation.y += amount; }
+function rotateFocus(amount) { const st = focusStation(); if (st) { st.vox.g.rotation.y += amount; rotIdle = 0; } }
 
 // ---------- стрижка ----------
 function comboMult() { return 1 + (ST.comboMax - 1) * Math.min(1, combo.n / 30); }
@@ -896,12 +1119,15 @@ function manualShear(dt) {
   aimed = true; aimStation = best.st;
   if (!mouse.down) return true;
   const { v, h, st } = best;
-  const r = ST.r + 0.04, r2 = r * r; let cut = false, blocked = false, tmin = 1e9;
+  const ax = ST.rx, ay = ST.ry; let cut = false, blocked = false, tmin = 1e9;
+  // область захвата: эллипс размером с инструмент вокруг луча взгляда
   for (let i = 0; i < v.N; i++) {
     v.ts[i] = -1; if (v.hp[i] <= 0) continue;
     const p = v.pts[i], vx = p.x - h.ox, vy = p.y - h.oy, vz = p.z - h.oz;
     const t = vx * h.dx + vy * h.dy + vz * h.dz; if (t <= 0) continue;
-    if (vx * vx + vy * vy + vz * vz - t * t > r2) continue;
+    const qx = vx - t * h.dx, qy = vy - t * h.dy, qz = vz - t * h.dz;
+    const px = (qx * h.rx + qy * h.ry + qz * h.rz) / ax, py = (qx * h.ux + qy * h.uy + qz * h.uz) / ay;
+    if (px * px + py * py > 1) continue;
     v.ts[i] = t; if (t < tmin) tmin = t;
   }
   const tmax = tmin + 0.15, tskin = h.ts === null ? 1e9 : h.ts + 0.05;
@@ -915,7 +1141,7 @@ function manualShear(dt) {
       if (v.golden) Sound.gold();
     }
   }
-  if (cut) { toolKick = 1; }
+  if (cut) toolKick = 1;
   if (blocked && !cut && timers.hint <= 0) { timers.hint = 2; toast('МЕШОК ПОЛОН — ОТНЕСИТЕ ШЕРСТЬ НА РЫНОК!'); Sound.error(); }
   return true;
 }
@@ -947,8 +1173,39 @@ function finishSheep(st) {
   }
 }
 let shake = 0, toolKick = 0;
+// столы 2+ уровня: подсветка последней шерсти; 3+: авто-поворот к непостриженной стороне
+const _gc = new THREE.Color(0xff9a3c);
+function updateTables(dt, now) {
+  for (const st of stations) {
+    const v = st.vox; if (!v) continue;
+    const left = v.alive / v.N;
+    if (ST.tier >= 2) {
+      const want = left <= 0.18 && left > 0;
+      if (want || v.glow) {
+        const on = want && Math.sin(now / 140) > 0, arr = v.inst.instanceColor.array;
+        for (let i = 0; i < v.N; i++) {
+          if (v.hp[i] <= 0) continue;
+          const j = i * 3; if (on) { arr[j] = _gc.r; arr[j + 1] = _gc.g; arr[j + 2] = _gc.b; } else { arr[j] = v.col0[j]; arr[j + 1] = v.col0[j + 1]; arr[j + 2] = v.col0[j + 2]; }
+        }
+        v.inst.instanceColor.needsUpdate = true; v.glow = want;
+      }
+    }
+    if (ST.tier >= 3 && rotIdle > 0.8 && v.alive > 0 && !(st === focusStation() && (keys.KeyZ || keys.KeyX))) {
+      v.centT -= dt;
+      if (v.centT <= 0 || !v.cent) {
+        v.centT = 0.3; let cx = 0, cz = 0, n = 0;
+        for (let i = 0; i < v.N; i++) if (v.hp[i] > 0) { cx += v.pts[i].x; cz += v.pts[i].z; n++; }
+        v.cent = n ? { x: cx / n, z: cz / n } : null;
+      }
+      if (v.cent && Math.hypot(v.cent.x, v.cent.z) > 0.06) {
+        const a = Math.atan2(v.cent.z, v.cent.x), ap = Math.atan2(player.z - st.z, player.x - st.x);
+        v.g.rotation.y = angStep(v.g.rotation.y, a - ap, dt * (ST.tier >= 4 ? 2.0 : 1.1));
+      }
+    }
+  }
+}
 
-// ---------- письма из деревни ----------
+// ---------- письма из деревни Овсянка ----------
 const LETTERS = [
   { at: 3,   who: 'Староста Ермолай', text: 'Дорогой стригаль! Зима близко, а в Овсянке ни одного тёплого носка. Говорят, у вас целое стадо. Остригите сколько сможете, на рынке за шерсть заплатят монетой.' },
   { at: 15,  who: 'Бабушка Матрёна', text: 'Внучек, прялка скрипит, ждёт шерсти. Присылай побольше: свяжу варежки всей деревне. И пса гладь, если он у тебя есть. Собаки такое чувствуют.' },
@@ -963,16 +1220,41 @@ const LETTERS = [
   { at: 950, who: 'Староста Ермолай', text: 'Осталось совсем немного. Вся Овсянка вас благодарит. Приходите на праздник первого снега.' },
   { at: 1000, who: 'Вся деревня Овсянка', text: 'Ровно тысяча! Праздник первого снега теперь в вашу честь. В Овсянке тепло. Но овцы отрастают, так что без работы вы не останетесь.' },
 ];
+const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; return n; };
 function checkLetters() {
-  while (S.letters < LETTERS.length && S.sheared >= LETTERS[S.letters].at) { S.letters++; toast('НОВОЕ ПИСЬМО! ЖМИТЕ [L]'); Sound.letter(); }
+  while (S.letters < LETTERS.length && S.sheared >= LETTERS[S.letters].at) {
+    S.letters++; toast('В ПОЧТОВОМ ЯЩИКЕ НОВОЕ ПИСЬМО!'); Sound.ding();
+    emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
+  }
 }
-function openLetters() {
-  if (shopOpen) toggleShop(false);
-  const body = S.letters
-    ? LETTERS.slice(0, S.letters).reverse().map(l => `<div class="letter"><b>${l.who}</b><br>${l.text}</div>`).join('')
-    : 'Писем пока нет. Остригите первых овец, и деревня напишет вам.';
-  showModal('ПИСЬМА ИЗ ДЕРЕВНИ (' + S.letters + '/' + LETTERS.length + ')', body);
+let typer = null;
+function openMail() {
+  if (shopOpen) closePanel(true);
+  mailOpen = true; try { document.exitPointerLock(); } catch (e) {}
+  $('mail').classList.remove('hidden'); syncLockHint(); Sound.place(); showMailList();
 }
+function closeMail() { mailOpen = false; clearInterval(typer); $('mail').classList.add('hidden'); relock(); syncLockHint(); save(); }
+function showMailList() {
+  clearInterval(typer);
+  const un = unread();
+  $('mail-title').textContent = 'ПОЧТОВЫЙ ЯЩИК (' + S.letters + '/' + LETTERS.length + ')';
+  if (!S.letters) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
+  $('mail-body').innerHTML = (un ? `<div class="mail-hint">Новых писем: ${un}. Нажмите на конверт, чтобы прочитать.</div>` : '') +
+    LETTERS.slice(0, S.letters).map((l, i) => ({ l, i })).reverse().map(({ l, i }) =>
+      `<button class="env${S.readL[i] ? '' : ' new'}" data-l="${i}"><img src="${iconURL('mail')}"><span><b>${l.who}</b><br><small>${S.readL[i] ? 'прочитано' : 'НОВОЕ'}</small></span></button>`).join('');
+}
+function showLetter(i) {
+  const l = LETTERS[i]; S.readL[i] = true; Sound.place();
+  $('mail-body').innerHTML = `<div class="paper"><div class="from">ОТ: ${l.who}</div><div class="txt" id="paper-txt"></div><button id="mail-back">К ПИСЬМАМ</button></div>`;
+  const el = $('paper-txt'); let k = 0; clearInterval(typer);
+  typer = setInterval(() => { k += 2; el.textContent = l.text.slice(0, k); if (k >= l.text.length) clearInterval(typer); }, 22);
+}
+$('mail').addEventListener('click', e => {
+  if (e.target.id === 'mail-close') return closeMail();
+  if (e.target.id === 'mail-back') return showMailList();
+  const b = e.target.closest('[data-l]'); if (b) showLetter(+b.dataset.l);
+});
+$('btn-letters').addEventListener('click', () => { if (mailOpen) closeMail(); else openMail(); });
 
 // ---------- обновление мира ----------
 function stepToward(o, tx, tz, speed, dt) {
@@ -982,8 +1264,9 @@ function stepToward(o, tx, tz, speed, dt) {
   o.x += dx / d * m; o.z += dz / d * m; o.ang = angLerp(o.ang, Math.atan2(dz, dx), Math.min(1, dt * 8));
   return d - m < 0.08;
 }
-function collide(p, r) {
+function collide(p, r, y) {
   for (const c of colliders) {
+    if (c.h <= y + 0.3) continue;            // через низкое можно перепрыгнуть или встать сверху
     const cx = clamp(p.x, c.x1, c.x2), cz = clamp(p.z, c.z1, c.z2), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
     if (d < r) {
       if (d > 0.0001) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
@@ -997,11 +1280,11 @@ function sheepY(s) {
   const d = dist2(s.x, s.z, s.tab.x, s.tab.z);
   return TABLE_TOP * clamp(1 - (d - 0.5) / 1.5, 0, 1);
 }
-function update(dt) {
-  calcStats(); syncPen(); syncStations(); syncStaff();
+function update(dt, now) {
+  calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
   const act = active();
 
-  // игрок
+  // игрок: ходьба и прыжок
   const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   const mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
   player.moving = act && (mx || mz);
@@ -1011,10 +1294,13 @@ function update(dt) {
     player.x += (fx * mz + rx * mx) / l * sp * dt; player.z += (fz * mz + rz * mx) / l * sp * dt;
     player.bob += dt * 9 * (sp / ST.move);
   }
-  collide(player, 0.4);
+  collide(player, 0.4, player.y);
+  player.vy -= GRAV * dt; player.y += player.vy * dt;
+  const fl = floorAt(player.x, player.z, player.y);
+  if (player.y <= fl) { player.y = fl; player.vy = 0; player.onGround = true; } else if (player.y > fl + 0.02) player.onGround = false;
   if (act) {
     const rot = (keys.KeyX ? 1 : 0) - (keys.KeyZ ? 1 : 0);
-    if (rot) rotateFocus(rot * 2.2 * dt);
+    if (rot) rotateFocus(rot * 2.2 * ST.tabRot * dt); else rotIdle += dt;
   }
 
   // пёс
@@ -1039,7 +1325,9 @@ function update(dt) {
       stepToward(sh, sh.tx, sh.tz, 0.7, dt);
       if (sh.golden && Math.random() < dt * 4) emit(sh.x + rnd(-0.4, 0.4), 0.9 + rnd(0, 0.4), sh.z + rnd(-0.3, 0.3), 1, [C.yellow, C.white], 0.3, 0.05, 0.6);
     } else if (sh.state === 'walk') {
-      if (stepToward(sh, sh.st.x, sh.st.z, 2.6, dt)) {
+      const belt = ST.conv >= 3 && !sh.viaB;
+      if (belt) { if (stepToward(sh, BELT_B.x, BELT_B.z, 3.6, dt)) sh.viaB = true; }
+      else if (stepToward(sh, sh.st.x, sh.st.z, ST.conv >= 3 ? 3.6 : 2.6, dt)) {
         sh.state = 'station'; sh.st.sheep = sh; sh.st.incoming = null; sh.mesh.visible = false;
         const v = makeVoxSheep(sh.golden); v.g.position.set(sh.st.x, TABLE_TOP, sh.st.z); v.g.rotation.y = 0;
         scene.add(v.g); sh.st.vox = v; emit(sh.st.x, 1.8, sh.st.z, 8, [C.white], 1, 0.06, 0.6);
@@ -1068,15 +1356,17 @@ function update(dt) {
     sh.mesh.rotation.y = -sh.ang;
   }
 
-  // стрижка
+  // стрижка и автоматизация
   if (act) manualShear(dt); else { aimed = false; aimStation = null; }
   if (ST.helpers > 0) autoShear(dt);
-  if (ST.droverInt) { timers.drover += dt; if (timers.drover >= ST.droverInt) { timers.drover = 0; fetchToStation(); } }
+  if (ST.convInt) { timers.conv += dt; if (timers.conv >= ST.convInt) { timers.conv = 0; fetchToStation(ST.conv >= 4); } }
   if (ST.dogInt) { timers.dog += dt; if (timers.dog >= ST.dogInt) { timers.dog = 0; if (fetchToStation()) { floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.bark(); } } }
   if (ST.seller >= 1) { timers.seller += dt; if (timers.seller >= 4) { timers.seller = 0; if (S.stock > 0) sell(false); } }
   if (ST.seller >= 2) { timers.courier += dt; if (timers.courier >= 6) { timers.courier = 0; if (S.wool > 0) sell(true); } }
-  for (const st of stations) if (st.vox && st.vox.alive <= st.vox.N * 0.04) finishSheep(st);
+  for (const st of stations) if (st.vox && st.vox.alive <= st.vox.N * ST.finishThr) finishSheep(st);
   for (const st of stations) if (st.work > 0) st.work -= dt;
+  updateTables(dt, now);
+  if (beltTex && ST.conv >= 3) beltTex.offset.y -= dt * 2.4;
 
   if (combo.n > 0) { combo.t -= dt; if (combo.t <= 0) combo.n = 0; }
   shake = Math.max(0, shake - dt * 3.5);
@@ -1088,14 +1378,13 @@ function update(dt) {
     S.flags.won = true; Sound.win();
     showModal('ВСЁ СТАДО ОСТРИЖЕНО!', `Вы остригли ${CFG.FLOCK_TOTAL} овец. Деревня гордится вами!<br>Игра продолжается: копите на ${S.flags.autoDone ? 'новые рекорды' : 'АВТОФЕРМУ'}.`);
   }
-  // вокзал для воксельных овец: обновить буферы
   for (const st of stations) if (st.vox && st.vox.dirty) { st.vox.inst.instanceMatrix.needsUpdate = true; st.vox.dirty = false; }
 }
 
 // ---------- инструмент в руке ----------
 const hand = new THREE.Group(); camera.add(hand);
 let toolMesh = null, toolLevel = -1, toolPhase = 0;
-function buildTool(l) {
+function buildToolModel(l) {
   const g = new THREE.Group(), parts = {};
   const metal = C.lgrey;
   if (l === 0) { // ножницы
@@ -1120,7 +1409,7 @@ function buildTool(l) {
 }
 function updateTool(dt) {
   const l = lvl('tool');
-  if (l !== toolLevel) { if (toolMesh) hand.remove(toolMesh); toolMesh = buildTool(l); hand.add(toolMesh); toolLevel = l; }
+  if (l !== toolLevel) { if (toolMesh) hand.remove(toolMesh); toolMesh = buildToolModel(l); hand.add(toolMesh); toolLevel = l; }
   const cutting = toolKick > 0 && mouse.down; toolKick = Math.max(0, toolKick - dt * 6);
   toolPhase += dt * (cutting ? 38 : 2);
   const rest = { x: 0.3, y: -0.26, z: -0.55 }, aim = { x: 0.1, y: -0.17, z: -0.62 };
@@ -1128,8 +1417,7 @@ function updateTool(dt) {
   hand.position.x += ((rest.x + (aim.x - rest.x) * t) - hand.position.x) * k;
   hand.position.y += ((rest.y + (aim.y - rest.y) * t) - hand.position.y) * k;
   hand.position.z += ((rest.z + (aim.z - rest.z) * t) - hand.position.z) * k;
-  const sway = player.moving ? Math.sin(player.bob) * 0.012 : Math.sin(toolPhase * 0.3) * 0.002;
-  hand.position.y += sway;
+  hand.position.y += player.moving ? Math.sin(player.bob) * 0.012 : Math.sin(toolPhase * 0.3) * 0.002;
   toolMesh.position.set(0, 0, 0);
   toolMesh.rotation.set(-0.15 + (cutting ? Math.sin(toolPhase) * 0.03 : 0), (aimed ? 0.05 : 0.25), 0);
   if (cutting) toolMesh.position.set(Math.sin(toolPhase * 1.3) * 0.004, Math.sin(toolPhase) * 0.004, 0);
@@ -1138,47 +1426,57 @@ function updateTool(dt) {
 }
 
 // ---------- кадр ----------
-const arrowMat = flat(C.yellow);
+const arrowMat = flat(C.yellow), markMat = flat(C.lime), markMail = flat(C.yellow);
+const _wp = new THREE.Vector3();
 function updateVisuals(dt, now) {
-  // камера
   const bob = player.moving ? Math.sin(player.bob) * 0.035 : 0;
   const sx = shake > 0 ? (Math.random() - 0.5) * 0.06 * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * 0.06 * shake : 0;
-  camera.position.set(player.x + sx, 1.62 + bob + sy, player.z);
+  camera.position.set(player.x + sx, 1.62 + player.y + bob + sy, player.z);
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.updateMatrixWorld(true);
   updateTool(dt);
-  // пёс
   if (dog.mesh) {
     dog.mesh.position.set(dog.x, dog.moving ? Math.abs(Math.sin(now / 80)) * 0.07 : 0, dog.z); dog.mesh.rotation.y = -dog.ang;
     dog.mesh.userData.tail.rotation.y = Math.sin(now / (S.happy > 0 ? 70 : 220)) * (S.happy > 0 ? 0.8 : 0.3);
   }
-  // помощники
   helperMeshes.forEach((p, i) => {
     const st = p.userData.st, working = st && st.vox && st.work > 0;
     p.userData.arm.rotation.x = working ? -1.1 + Math.sin(now / 70 + i) * 0.5 : -0.2;
     p.position.y = working ? Math.abs(Math.sin(now / 140 + i)) * 0.03 : 0;
   });
-  if (droverMesh) droverMesh.userData.arm.rotation.x = -0.4 + Math.sin(now / 500) * 0.2;
   if (sellerMesh) sellerMesh.userData.arm.rotation.x = -0.4 + Math.sin(now / 600) * 0.3;
   // стрелка над овцой, которую можно взять
   const c = ctxInfo;
   if (!arrow) { arrow = box(scene, 0.22, 0.22, 0.22, C.yellow, 0, 0, 0, arrowMat); arrow.rotation.set(0.6, 0, 0.78); arrow.visible = false; }
   if (c && c.sh && c.sh.mesh.visible) { arrow.visible = true; arrow.position.set(c.sh.x, 1.6 + Math.sin(now / 160) * 0.1, c.sh.z); arrow.rotation.y = now / 400; } else arrow.visible = false;
-  // облака
+  // флажок почтового ящика и маркеры «можно купить»
+  if (mailFlag) mailFlag.rotation.z = angLerp(mailFlag.rotation.z, unread() ? 0 : -Math.PI / 2, Math.min(1, dt * 6));
+  timers.mark -= dt;
+  if (timers.mark <= 0) {
+    timers.mark = 0.4;
+    for (const id in PANELS) aff[id] = PANELS[id].items.some(it => canBuy(ITEMS.find(i => i.id === it)));
+  }
+  for (const id in OBJ) {
+    if (!markers[id]) { const m = box(scene, 0.28, 0.28, 0.28, C.lime, 0, 0, 0, id === 'mail' ? markMail : markMat); m.rotation.set(0.6, 0, 0.78); m.visible = false; markers[id] = m; }
+    const on = id === 'mail' ? unread() > 0 : !!aff[id];
+    const m = markers[id]; m.visible = on;
+    if (on) { OBJ[id].root.getWorldPosition(_wp); m.position.set(_wp.x, OBJ[id].y + Math.sin(now / 200 + id.length) * 0.12, _wp.z); m.rotation.y = now / 350; }
+  }
   clouds.forEach((cl, i) => { cl.position.x += dt * (0.5 + i * 0.05); if (cl.position.x > 80) cl.position.x = -80; });
 }
 let ctxInfo = null;
 function frameUI() {
+  hov = active() ? hoverObject() : null;
   ctxInfo = active() ? context() : null;
   const pr = $('prompt');
-  if (ctxInfo) { pr.textContent = '[E] ' + ctxInfo.label; pr.style.display = ''; }
-  else if (active() && ST.dog && dist2(player.x, player.z, dog.x, dog.z) < 2.4) { pr.textContent = '[F] ПОГЛАДИТЬ ПСА'; pr.style.display = ''; }
-  else if (active() && focusStation()) { pr.textContent = '[Z/X] или КОЛЁСИКО — ПОВЕРНУТЬ ОВЦУ'; pr.style.display = ''; }
+  if (ctxInfo) { pr.textContent = (ctxInfo.noKey ? '' : '[E] ') + ctxInfo.label; pr.style.display = 'block'; }
+  else if (active() && ST.dog && dist2(player.x, player.z, dog.x, dog.z) < 2.4) { pr.textContent = '[F] ПОГЛАДИТЬ ПСА'; pr.style.display = 'block'; }
+  else if (active() && focusStation()) { pr.textContent = '[Z/X] или КОЛЁСИКО — ПОВЕРНУТЬ ОВЦУ'; pr.style.display = 'block'; }
   else pr.style.display = 'none';
   const ring = $('ring');
   ring.className = (aimed ? 'on ' : '') + (mouse.down && active() ? 'down' : '');
-  const dispH = cv.clientHeight || RH, size = ST.r * 2 * dispH / (2 * 1.3 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-  ring.style.width = ring.style.height = clamp(size, 8, dispH * 0.34) + 'px';
+  const dispH = cv.clientHeight || RH, K = dispH / (2 * 1.3 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  ring.style.width = clamp(ST.w * 2 * K, 10, dispH * 0.6) + 'px'; ring.style.height = clamp(ST.h * 2 * K, 10, dispH * 0.5) + 'px';
   const cb = $('combo');
   if (combo.n >= 3 && active()) { cb.style.display = ''; cb.firstChild.textContent = '×' + comboMult().toFixed(1); $('combo-bar').style.width = (100 * combo.t / ST.comboWin) + '%'; }
   else cb.style.display = 'none';
@@ -1193,57 +1491,61 @@ function showModal(title, html) {
 function closeModal() { modalOpen = false; $('modal').classList.add('hidden'); relock(); syncLockHint(); }
 $('modal-ok').addEventListener('click', closeModal);
 
-let curCat = 'tools';
-function toggleShop(force) {
-  shopOpen = force === undefined ? !shopOpen : force;
-  $('shop').classList.toggle('hidden', !shopOpen);
-  if (shopOpen) { try { document.exitPointerLock(); } catch (e) {} renderShop(); } else relock();
-  syncLockHint(); Sound.place();
+let curPanel = null;
+function canBuy(it) {
+  if (!it) return false; const l = lvl(it.id);
+  return l < it.max && !(it.req && it.req()) && S.coins >= it.cost(l);
 }
+function openPanel(id) {
+  curPanel = id; shopOpen = true; $('shop').classList.remove('hidden');
+  try { document.exitPointerLock(); } catch (e) {}
+  renderPanel(); syncLockHint(); Sound.place();
+}
+function closePanel(silent) { shopOpen = false; $('shop').classList.add('hidden'); if (!silent) relock(); syncLockHint(); Sound.place(); save(); }
 function buy(id) {
   const it = ITEMS.find(i => i.id === id), l = lvl(id);
   if (!it || l >= it.max || (it.req && it.req())) return;
   const cost = it.cost(l);
   if (S.coins < cost) { Sound.error(); return; }
   S.coins -= cost; S.levels[id] = l + 1; Sound.buy();
-  calcStats(); syncPen(); syncStations(); syncStaff();
+  calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
   if (id === 'dog') { dog.x = player.x + 1; dog.z = player.z + 1; S.happy = 50; toast('ПЁС СО ВАМИ! ГЛАДЬТЕ ЕГО [F]'); }
+  if (id === 'jump') toast('НАЖИМАЙТЕ ПРОБЕЛ — ПРЫЖОК!');
+  if (id === 'conv') toast(CONV[l + 1].n.toUpperCase() + ' ПОСТРОЕН!');
   if (id === 'auto') {
     S.flags.autoDone = true; shopOpen = false; $('shop').classList.add('hidden');
-    showModal('АВТОФЕРМА ЗАПУЩЕНА!', 'Теперь ферма работает сама: подмастерья стригут, погонщик подаёт овец, продавец продаёт.<br>Можно просто смотреть, а можно стричь самому ещё быстрее.');
+    showModal('АВТОФЕРМА ЗАПУЩЕНА!', 'Теперь ферма работает сама: подмастерья стригут, конвейер подаёт овец, продавец продаёт.<br>Можно просто смотреть, а можно стричь самому ещё быстрее.');
     Sound.win();
   }
-  save(); renderShop();
+  save(); renderPanel();
 }
-function renderShop() {
-  const tabs = CATS.map(c => {
-    const aff = ITEMS.some(i => i.cat === c.id && lvl(i.id) < i.max && !(i.req && i.req()) && S.coins >= i.cost(lvl(i.id)));
-    return `<button class="tab${c.id === curCat ? ' on' : ''}" data-cat="${c.id}">${c.label}${aff ? '<b>!</b>' : ''}</button>`;
-  }).join('');
-  const list = ITEMS.filter(i => i.cat === curCat).map(it => {
+function renderPanel() {
+  const P = PANELS[curPanel]; if (!P) return;
+  $('shop-title').textContent = P.title; $('shop-sub').textContent = P.sub; $('shop-icon').src = iconURL(P.icon);
+  const list = P.items.map(id => {
+    const it = ITEMS.find(i => i.id === id);
     const l = lvl(it.id), maxed = l >= it.max, lock = !maxed && it.req ? it.req() : null;
     const cost = maxed ? 0 : it.cost(l), can = !maxed && !lock && S.coins >= cost;
+    const ic = iconURL(typeof it.icon === 'function' ? it.icon(l) : it.icon);
     const pips = it.max <= 12 ? Array.from({ length: it.max }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('') : '';
     return `<div class="item${can ? ' can' : ''}${maxed ? ' maxed' : ''}">
-      <div class="ih"><span class="nm">${it.name}</span><span class="pips">${pips}</span></div>
-      <div class="now">СЕЙЧАС: ${it.now(l)}</div>
-      ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}
-      <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'}>${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost)}</button>
-    </div>`;
+      <img class="ic" src="${ic}">
+      <div class="body">
+        <div class="ih"><span class="nm">${it.name}</span><span class="pips">${pips}</span></div>
+        <div class="now">СЕЙЧАС: ${it.now(l)}</div>
+        ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}
+        <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'}>${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost)}</button>
+      </div></div>`;
   }).join('');
-  const tEl = $('shop-tabs'), lEl = $('shop-list');
-  if (tEl._h !== tabs) { tEl.innerHTML = tabs; tEl._h = tabs; }
+  const lEl = $('shop-list');
   if (lEl._h !== list) { const sc = lEl.scrollTop; lEl.innerHTML = list; lEl._h = list; lEl.scrollTop = sc; }
   $('shop-coins').textContent = fmt(S.coins);
 }
 $('shop').addEventListener('click', e => {
-  const t = e.target.closest('[data-cat]'); if (t) { curCat = t.dataset.cat; renderShop(); Sound.place(); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
-  if (e.target.id === 'shop-close') toggleShop(false);
+  if (e.target.id === 'shop-close') closePanel();
   if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
 });
-$('btn-shop').addEventListener('click', () => toggleShop());
-$('btn-letters').addEventListener('click', () => { if (modalOpen) closeModal(); else openLetters(); });
 $('btn-sound').addEventListener('click', () => { Sound.toggle(); S.muted = Sound.muted; $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ'; $('btn-sound').blur(); });
 
 let hudT = 0;
@@ -1257,11 +1559,11 @@ function updateHUD(dt) {
   $('h-sheared').textContent = `${fmt(S.sheared)}/${CFG.FLOCK_TOTAL}`;
   $('h-tool').textContent = TOOLS[lvl('tool')].n.toUpperCase();
   $('h-combo').textContent = combo.n >= 3 ? '×' + comboMult().toFixed(1) : '×1.0';
-  $('btn-letters').textContent = 'ПИСЬМА ' + S.letters;
+  const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none';
   $('h-happy').style.width = S.happy + '%';
   $('h-auto').style.display = ST.auto ? '' : 'none';
-  if (shopOpen) renderShop();
+  if (shopOpen) renderPanel();
 }
 
 // ---------- запуск ----------
@@ -1275,7 +1577,7 @@ addEventListener('resize', fit);
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (started) { update(dt); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
+  if (started) { update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
   else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -1285,8 +1587,9 @@ function start() {
   $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init();
   $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
   relock(); syncLockHint();
+  if (!S.sheared && !S.coins) toast('ОВЦЫ В ЗАГОНЕ СЛЕВА. СТОЛЫ ПО ЦЕНТРУ. УЛУЧШЕНИЯ — У ОБЪЕКТОВ!');
 }
-load(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff();
+load(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
 if (S.coins > 0 || S.sheared > 0) $('title-start').textContent = 'НАЖМИТЕ ЛЮБУЮ КЛАВИШУ, ЧТОБЫ ПРОДОЛЖИТЬ';
 $('title').addEventListener('mousedown', start);
 addEventListener('keydown', e => { if (!started) { e.preventDefault(); start(); } }, true);
@@ -1294,7 +1597,8 @@ fit(); requestAnimationFrame(frame);
 addEventListener('beforeunload', save);
 window.__game = {
   S, get ST() { return ST; }, sheep, stations, leash, player, combo, buy, fetchToStation, interact, sell, setFree(v) { FREE = v; syncLockHint(); },
-  mouse, get aimed() { return aimed; }, camera, scene, renderer, makeVoxSheep,
+  mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
+  get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
 };
 </script>
 </body>
