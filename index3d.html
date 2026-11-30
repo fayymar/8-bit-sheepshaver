@@ -311,7 +311,8 @@ const ITEMS = [
     now: l => `Стригут сами (медленнее вас): ${l}`, next: () => 'Ещё один стрижёт сам, но без комбо и бонусов' },
   { id: 'auto', name: 'АВТОФЕРМА', max: 1, cost: () => 30000000, icon: 'auto',
     req: () => (lvl('helper') < 5 || lvl('conv') < 4 || lvl('seller') < 2) ? 'Нужны: подмастерья 5, автоконвейер, продавец 2' : null,
-    now: () => 'Не запущена', next: () => 'Всё работает само: помощники ×2, конвейер ×2 чаще, цена +25%' },
+    now: l => l ? 'ЗАПУЩЕНА: подмастерья стригут вдвое быстрее, конвейер подаёт овец вдвое чаще, цена шерсти +25%' : 'Не запущена',
+    next: () => 'Запустит ферму: подмастерья стригут вдвое быстрее, конвейер подаёт овец вдвое чаще, цена шерсти +25%' },
 ];
 
 // ---------- иконки 10×10 (пиксель-арт) ----------
@@ -1562,7 +1563,7 @@ function updateHUD(dt) {
   const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none';
   $('h-happy').style.width = S.happy + '%';
-  $('h-auto').style.display = ST.auto ? '' : 'none';
+  $('h-auto').style.display = ST.auto ? '' : 'none'; $('h-auto').textContent = 'АВТОФЕРМА: ВКЛ'; $('h-auto').title = 'Подмастерья ×2 быстрее, конвейер ×2 чаще, цена шерсти +25%';
   if (shopOpen) renderPanel();
 }
 
