@@ -1735,16 +1735,22 @@ function begin(mode, hero) {
   if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
   menu.confirm = false; initWorld();
   if (mode === 'new') S.tutorial = { step: 0, done: false, sold: false, mail: false };
-  if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm' } : { name: 'Стригаль', gender: 'm' };
+  if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm', model: Math.max(0, Math.min(4, hero.model | 0)) } : { name: 'Стригаль', gender: 'm', model: 0 };
   document.body.classList.add('playing'); start();
 }
 // ---------- экран персонажа (имя и пол) ----------
 let heroG = 'm';
-function heroPick(g) { heroG = g; document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.classList.toggle('sel', b.dataset.g === g)); $('hero-pic').src = iconURL(g === 'f' ? 'hero_f' : 'hero_m'); }
+let heroM = 0;
+function heroPick(g) {
+  heroG = g; document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.classList.toggle('sel', b.dataset.g === g));
+  $('hero-models').innerHTML = HEROES[g].map((m, i) => `<button class="hm${i === heroM ? ' sel' : ''}" data-m="${i}"><img src="${heroURL(g, i)}" alt=""><span>${m.n}</span></button>`).join('');
+  $('hero-pic').src = heroURL(g, heroM); $('hero-mname').textContent = HEROES[g][heroM].n.toUpperCase();
+}
+$('hero-models').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { heroM = +b.dataset.m; heroPick(heroG); } });
 function showHero() { menu.confirm = false; menuRender(); menu.hero = true; $('hero').classList.remove('hidden'); heroPick(heroG); const i = $('hero-name'); i.value = ''; setTimeout(() => i.focus(), 30); }
 function heroBack() { menu.hero = false; $('hero').classList.add('hidden'); }
 function heroOk() {
-  const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'), h = { name, gender: heroG };
+  const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'), h = { name, gender: heroG, model: heroM };
   menu.hero = false; $('hero').classList.add('hidden');
   const txH = str => str.replace(/\{имя\}/g, h.name).replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m, a, b) => h.gender === 'f' ? b : a);
   Comic.start(h, () => begin('new', h), txH);            // комикс-вступление, затем игра

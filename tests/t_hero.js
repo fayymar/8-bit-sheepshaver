@@ -16,10 +16,17 @@ const { chromium } = require('playwright');
   await p.keyboard.type(' ws'); await p.waitForTimeout(100);
   ok('буквы W и S попадают в поле', / ws$/.test(await p.evaluate(()=>document.getElementById('hero-name').value)));
   await p.fill('#hero-name','Ася'); await p.click('#hero-gender [data-g="f"]'); await p.waitForTimeout(100);
+  ok('кнопки пола называются «Мужской» и «Женский»', await p.evaluate(()=>[...document.querySelectorAll('#hero-gender .mbtn')].map(b=>b.textContent).join('/'))==='МУЖСКОЙ/ЖЕНСКИЙ');
+  ok('на выбор пять моделей', await p.evaluate(()=>document.querySelectorAll('#hero-models .hm').length)===5);
+  await p.click('#hero-models .hm[data-m="3"]'); await p.waitForTimeout(100);
+  ok('выбрана 4-я модель женского пола («Студентка»)', await p.evaluate(()=>/СТУДЕНТКА/.test(document.getElementById('hero-mname').textContent) && document.querySelector('#hero-models .hm[data-m="3"]').classList.contains('sel')));
+  await p.click('#hero-gender [data-g="m"]'); await p.waitForTimeout(100);
+  ok('у мужского пола тоже пять моделей, выбор сохраняется по индексу', await p.evaluate(()=>document.querySelectorAll('#hero-models .hm').length===5 && /ЮНОША/.test(document.getElementById('hero-mname').textContent)));
+  await p.click('#hero-gender [data-g="f"]'); await p.waitForTimeout(100);
   ok('выбран пол «Она»', await p.evaluate(()=>document.querySelector('#hero-gender [data-g="f"]').classList.contains('sel')));
   await p.screenshot({path:require('os').tmpdir()+'/hero.png'});
   await p.click('#hero-ok'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(700);
-  ok('игра началась с героем', await p.evaluate(()=>S.hero && S.hero.name==='Ася' && S.hero.gender==='f'), await p.evaluate(()=>JSON.stringify(S.hero)));
+  ok('игра началась с героем и моделью', await p.evaluate(()=>S.hero && S.hero.name==='Ася' && S.hero.gender==='f' && S.hero.model===3), await p.evaluate(()=>JSON.stringify(S.hero)));
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); });
   // подстановка в письма
   const t = await p.evaluate(()=>[tx('{Дорогой|Дорогая} {имя}!'), tx('{Внучек|Внучка}, привет'), tx('без подстановок {n}')]);

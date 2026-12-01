@@ -174,6 +174,65 @@ const ITEMS = [
 ];
 ITEMS.forEach(it => { const c0 = it.cost; it.cost = l => Math.round(c0(l) * PRICE_MULT); });
 
+
+// ---------- готовые модели персонажа: по 5 на каждый пол (пиксель-арт 12×16, рисуется кодом) ----------
+const HEROES = {
+  m: [
+    { n: 'Фермер',    skin: '#ffccaa', hair: '#8a4326', style: 'short',  hat: 'straw', hatc: '#f2d36b', top: '#fff1e8', acc: '#29adff', overalls: true, pants: '#29adff', boots: '#5f574f' },
+    { n: 'Бородач',   skin: '#f0b98d', hair: '#c9581e', style: 'short',  hat: 'cap',   hatc: '#008751', top: '#d6264f', acc: '#7e2553', plaid: true, beard: '#c9581e', pants: '#1d2b53', boots: '#3b2412' },
+    { n: 'Старожил',  skin: '#ffd2b8', hair: '#c2c3c7', style: 'short',  hat: null,    top: '#83769c', acc: '#5f574f', vest: true, glasses: true, stache: '#c2c3c7', pants: '#5f574f', boots: '#3b2412' },
+    { n: 'Юноша',     skin: '#8a5a3c', hair: '#1d1d2b', style: 'spiky',  hat: null,    top: '#ffa300', acc: '#fff1e8', pants: '#1d2b53', boots: '#fff1e8' },
+    { n: 'Пастух',    skin: '#e8b48a', hair: '#5f3a1c', style: 'short',  hat: 'wide',  hatc: '#8a5a2b', top: '#c9a04a', acc: '#8a5a2b', stache: '#5f3a1c', pants: '#5f574f', boots: '#3b2412' },
+  ],
+  f: [
+    { n: 'Фермерша',  skin: '#ffccaa', hair: '#f2c94c', style: 'braids', hat: 'straw', hatc: '#f2d36b', dress: '#ff77a8', acc: '#fff1e8', boots: '#ab5236' },
+    { n: 'Рыжая',     skin: '#ffd2b8', hair: '#d9531e', style: 'pony',   hat: null,    top: '#fff1e8', acc: '#008751', overalls: true, pants: '#008751', boots: '#5f574f', freckles: true },
+    { n: 'Бабушка',   skin: '#ffd2b8', hair: '#e8e8ee', style: 'bun',    hat: null,    dress: '#7e2553', acc: '#c9a04a', glasses: true, boots: '#3b2412' },
+    { n: 'Студентка', skin: '#8a5a3c', hair: '#1d1d2b', style: 'bob',    hat: null,    top: '#29adff', acc: '#fff1e8', pants: '#5f574f', boots: '#ff004d' },
+    { n: 'Пастушка',  skin: '#e8b48a', hair: '#5f3a1c', style: 'braids', hat: 'band',  hatc: '#ff004d', dress: '#ffa300', acc: '#8a4326', boots: '#3b2412' },
+  ],
+};
+const _hc = {};
+function heroCanvas(gender, idx) {
+  const key = gender + idx; if (_hc[key]) return _hc[key];
+  const sp = HEROES[gender][idx] || HEROES[gender][0], c = document.createElement('canvas'); c.width = 12; c.height = 16; const g = c.getContext('2d');
+  const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  // ноги, обувь
+  if (sp.dress) { P(3, 13, 2, 1, sp.skin); P(7, 13, 2, 1, sp.skin); } else { P(3, 12, 2, 2, sp.pants); P(7, 12, 2, 2, sp.pants); }
+  P(3, 14, 2, 2, sp.boots); P(7, 14, 2, 2, sp.boots);
+  // туловище
+  if (sp.dress) { P(2, 8, 8, 2, sp.dress); P(1, 10, 10, 3, sp.dress); P(1, 12, 10, 1, sp.acc); P(5, 8, 2, 1, sp.acc); }
+  else { P(2, 8, 8, 4, sp.top); P(1, 8, 1, 4, sp.top); P(10, 8, 1, 4, sp.top);
+    if (sp.overalls) { P(3, 8, 1, 3, sp.acc); P(8, 8, 1, 3, sp.acc); P(3, 10, 6, 3, sp.acc); }
+    if (sp.vest) { P(2, 8, 2, 4, sp.acc); P(8, 8, 2, 4, sp.acc); }
+    if (sp.plaid) for (let x = 2; x < 10; x += 2) for (let y = 8; y < 12; y += 2) P(x, y, 1, 1, sp.acc);
+    else if (!sp.overalls && !sp.vest) P(5, 8, 2, 1, sp.acc);
+  }
+  P(1, 12, 1, 1, sp.skin); P(10, 12, 1, 1, sp.skin);
+  // голова
+  const lum = parseInt(sp.skin.slice(1, 3), 16) * 0.3 + parseInt(sp.skin.slice(3, 5), 16) * 0.59 + parseInt(sp.skin.slice(5, 7), 16) * 0.11, eye = lum < 120 ? '#fff1e8' : '#1d2b53';   // на тёмной коже глаза светлые
+  P(3, 3, 6, 5, sp.skin); P(4, 5, 1, 1, eye); P(7, 5, 1, 1, eye); P(5, 7, 2, 1, '#c0003c');
+  if (sp.freckles) { P(4, 6, 1, 1, '#c97a4a'); P(7, 6, 1, 1, '#c97a4a'); }
+  if (sp.beard) { P(3, 6, 6, 2, sp.beard); P(5, 7, 2, 1, '#c0003c'); }
+  if (sp.stache) P(4, 6, 4, 1, sp.stache);
+  if (sp.glasses) { P(3, 5, 3, 1, '#2b2b2b'); P(6, 5, 3, 1, '#2b2b2b'); P(4, 5, 1, 1, '#1d2b53'); P(7, 5, 1, 1, '#1d2b53'); }
+  // причёска
+  const h = sp.hair;
+  P(3, 2, 6, 2, h); P(2, 3, 1, 3, h); P(9, 3, 1, 3, h);
+  if (sp.style === 'braids') { P(2, 6, 1, 4, h); P(9, 6, 1, 4, h); P(2, 10, 1, 1, '#ff77a8'); P(9, 10, 1, 1, '#ff77a8'); }
+  else if (sp.style === 'pony') { P(10, 4, 1, 5, h); P(11, 6, 1, 3, h); }
+  else if (sp.style === 'bun') { P(5, 0, 2, 2, h); P(4, 1, 4, 1, h); }
+  else if (sp.style === 'bob') { P(2, 6, 1, 3, h); P(9, 6, 1, 3, h); P(3, 3, 6, 1, h); }
+  else if (sp.style === 'spiky') { P(3, 1, 1, 1, h); P(5, 1, 1, 1, h); P(7, 1, 1, 1, h); P(8, 1, 1, 1, h); }
+  // головной убор
+  if (sp.hat === 'straw') { P(1, 2, 10, 1, '#e0b84a'); P(3, 0, 6, 2, sp.hatc); P(3, 1, 6, 1, '#c0003c'); }
+  else if (sp.hat === 'cap') { P(3, 1, 6, 2, sp.hatc); P(2, 3, 8, 1, sp.hatc); }
+  else if (sp.hat === 'wide') { P(0, 2, 12, 1, sp.hatc); P(3, 0, 6, 2, sp.hatc); P(3, 1, 6, 1, '#3b2412'); }
+  else if (sp.hat === 'band') { P(3, 2, 6, 1, sp.hatc); P(9, 2, 2, 2, sp.hatc); }
+  return (_hc[key] = c);
+}
+const heroURL = (gender, idx) => heroCanvas(gender, idx).toDataURL();
+
 // ---------- иконки 10×10 (пиксель-арт) ----------
 const ICON_PAL = { k: '#1d2b53', w: '#fff1e8', g: '#c2c3c7', d: '#5f574f', r: '#ff004d', o: '#ffa300', y: '#ffec27', l: '#00e436', e: '#008751',
   b: '#29adff', p: '#ff77a8', n: '#ab5236', t: '#c97a4a', c: '#7df9ff', v: '#7e2553', a: '#ffccaa', s: '#83769c' };

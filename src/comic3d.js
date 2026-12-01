@@ -20,7 +20,7 @@ const Comic = (() => {
   };
   const sky = (g, t, cols = ['#8fd3ff', '#a8e0ff']) => { px(g, 0, 0, W, H, cols[0]); px(g, 0, 40, W, 30, cols[1]); for (let i = 0; i < 3; i++) { const x = ((t * (6 + i * 3) + i * 90) % (W + 60)) - 40, y = 14 + i * 13; px(g, x, y, 30, 7, '#fff1e8'); px(g, x + 6, y - 4, 18, 5, '#fff1e8'); } };
   const hills = (g, base, col, amp, f, off = 0) => { for (let x = 0; x < W; x++) { const h = base - Math.round(amp * Math.sin((x + off) / f)); px(g, x, h, 1, H - h, col); } };
-  const hero = (g, h, x, y, s) => spr(g, ICONS[h.gender === 'f' ? 'hero_f' : 'hero_m'], x, y, s);
+  const hero = (g, h, x, y, s) => { g.imageSmoothingEnabled = false; g.drawImage(heroCanvas(h.gender === 'f' ? 'f' : 'm', h.model | 0), Math.round(x), Math.round(y), 12 * s, 16 * s); };
 
   const SCENES = [
     // 1. письмо
@@ -28,7 +28,7 @@ const Comic = (() => {
       px(g, 0, 0, W, 100, '#e8d5b0'); for (let x = 0; x < W; x += 16) px(g, x, 0, 8, 100, '#dcc79c');
       px(g, 0, 100, W, 44, '#a8832f'); for (let x = 0; x < W; x += 26) px(g, x, 100, 2, 44, '#8f6f26'); px(g, 0, 100, W, 3, '#5f574f');
       px(g, 92, 8, 66, 92, '#7e2553'); px(g, 96, 12, 58, 88, '#ab5236'); px(g, 104, 20, 18, 30, '#8a4326'); px(g, 128, 20, 18, 30, '#8a4326'); px(g, 104, 58, 18, 30, '#8a4326'); px(g, 128, 58, 18, 30, '#8a4326'); px(g, 144, 56, 4, 4, '#ffec27');
-      hero(g, h, 28, 54, 5); spr(g, SP.post, 176, 40, 5);
+      hero(g, h, 28, 36, 4); spr(g, SP.post, 176, 40, 5);
       const by = Math.sin(t * 3) * 2; px(g, 126, 70 + by, 40, 26, '#000'); px(g, 124, 68 + by, 40, 26, '#fff1e8'); px(g, 124, 68 + by, 40, 2, '#ff77a8'); px(g, 124, 92 + by, 40, 2, '#ff77a8'); px(g, 138, 76 + by, 12, 10, '#ff004d'); px(g, 141, 79 + by, 6, 4, '#ff77a8');
       for (let i = 0; i < 6; i++) if (Math.sin(t * 5 + i * 2) > 0.2) px(g, 112 + ((i * 29) % 60), 58 + ((i * 17) % 40), 2, 2, '#ffec27');
     },
@@ -59,7 +59,7 @@ const Comic = (() => {
     (g, t, h) => {
       px(g, 0, 0, W, 100, '#8a4326'); for (let x = 0; x < W; x += 20) px(g, x, 0, 2, 100, '#6a3320'); px(g, 0, 100, W, 44, '#5f3a1c'); px(g, 0, 100, W, 3, '#3b2412');
       px(g, 8, 20, 40, 44, '#7df9ff'); px(g, 8, 20, 40, 3, '#fff1e8'); px(g, 26, 20, 3, 44, '#fff1e8'); px(g, 8, 40, 40, 3, '#fff1e8');
-      hero(g, h, 40, 64, 4); spr(g, SP.elder, 168, 28, 6);
+      hero(g, h, 40, 52, 3); spr(g, SP.elder, 168, 28, 6);
       const by = Math.sin(t * 2.5) * 1.5;
       px(g, 72, 26 + by, 92, 54, '#000'); px(g, 69, 23 + by, 92, 54, '#fff1e8'); px(g, 69, 23 + by, 92, 3, '#c9a04a');
       text(g, 'ДОЛГ БАНКУ', 115, 36 + by, 7, '#7e2553'); text(g, '25 000 000', 115, 52 + by, 8, '#ff004d'); text(g, 'МОНЕТ', 115, 66 + by, 7, '#7e2553');

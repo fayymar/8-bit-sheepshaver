@@ -133,12 +133,15 @@ body:not(.playing) #hud { visibility:hidden; }
 #comic-c.flash { animation:cflash .5s ease-out; } @keyframes cflash { 0%{ filter:brightness(2.2); } 100%{ filter:none; } }
 #comic-cap { min-height:62px; background:var(--night); border:3px solid #3b4573; padding:12px 16px; font-size:11px; line-height:1.9; color:var(--white); }
 #comic-bar { display:flex; gap:10px; align-items:center; } #comic-dots { flex:1; color:var(--yellow); font-size:10px; letter-spacing:2px; } #comic-bar .mbtn { font-size:9px; padding:9px 12px; }
-#hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:380px; }
+#hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:400px; max-width:92%; }
 #hero-box h2, #namebox-box h3 { margin:0; color:var(--yellow); font-size:14px; }
-#hero-pic { width:84px; height:84px; image-rendering:pixelated; align-self:center !important; }
+#hero-pic { width:96px; height:128px; image-rendering:pixelated; align-self:center !important; padding:3px; }
 .hero-l { display:flex; flex-direction:column; gap:6px; color:var(--lgrey); font-size:9px; text-align:center; width:100%; }
 #hero-name, #namebox-in { font:inherit; font-size:16px; text-align:center; background:#000; color:var(--lime); border:3px solid var(--lime); padding:10px; outline:none; width:100%; box-sizing:border-box; }
 #hero-name::placeholder { color:#3b4573; }
+#hero-models { display:flex; gap:8px; width:100%; justify-content:center; }
+.hm { background:#222a4d; border:3px solid #3b4573; padding:6px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; font:inherit; color:var(--lgrey); font-size:7px; } .hm img { width:48px; height:64px; image-rendering:pixelated; } .hm:hover { border-color:var(--lgrey); } .hm.sel { border-color:var(--yellow); background:#2c3560; color:var(--yellow); }
+#hero-mname { color:var(--yellow); font-size:10px; text-align:center; }
 #hero-gender { display:flex; gap:10px; width:100%; } #hero-gender .mbtn { flex:1; }
 .hero-hint { color:var(--lgrey); font-size:8px; text-align:center; }
 .hero-btns { display:flex; gap:10px; width:100%; } .hero-btns .mbtn { flex:1; font-size:11px; }
@@ -270,7 +273,8 @@ body.tut-on #qtrack { top:190px; }
       <h2>СОЗДАНИЕ ПЕРСОНАЖА</h2>
       <img id="hero-pic" class="ic big" alt="">
       <label class="hero-l">ИМЯ<input id="hero-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Как вас зовут?"></label>
-      <div id="hero-gender"><button class="mbtn sel" data-g="m">ОН</button><button class="mbtn" data-g="f">ОНА</button></div>
+      <div id="hero-gender"><button class="mbtn sel" data-g="m">МУЖСКОЙ</button><button class="mbtn" data-g="f">ЖЕНСКИЙ</button></div>
+      <div id="hero-models"></div><div id="hero-mname"></div>
       <div class="hero-hint">Имя и пол используются в письмах деревни. Менять их потом нельзя.</div>
       <div class="hero-btns"><button class="mbtn" id="hero-ok">НАЧАТЬ ИГРУ</button><button class="mbtn" id="hero-back">НАЗАД</button></div>
     </div></div>
@@ -465,6 +469,65 @@ const ITEMS = [
 ];
 ITEMS.forEach(it => { const c0 = it.cost; it.cost = l => Math.round(c0(l) * PRICE_MULT); });
 
+
+// ---------- готовые модели персонажа: по 5 на каждый пол (пиксель-арт 12×16, рисуется кодом) ----------
+const HEROES = {
+  m: [
+    { n: 'Фермер',    skin: '#ffccaa', hair: '#8a4326', style: 'short',  hat: 'straw', hatc: '#f2d36b', top: '#fff1e8', acc: '#29adff', overalls: true, pants: '#29adff', boots: '#5f574f' },
+    { n: 'Бородач',   skin: '#f0b98d', hair: '#c9581e', style: 'short',  hat: 'cap',   hatc: '#008751', top: '#d6264f', acc: '#7e2553', plaid: true, beard: '#c9581e', pants: '#1d2b53', boots: '#3b2412' },
+    { n: 'Старожил',  skin: '#ffd2b8', hair: '#c2c3c7', style: 'short',  hat: null,    top: '#83769c', acc: '#5f574f', vest: true, glasses: true, stache: '#c2c3c7', pants: '#5f574f', boots: '#3b2412' },
+    { n: 'Юноша',     skin: '#8a5a3c', hair: '#1d1d2b', style: 'spiky',  hat: null,    top: '#ffa300', acc: '#fff1e8', pants: '#1d2b53', boots: '#fff1e8' },
+    { n: 'Пастух',    skin: '#e8b48a', hair: '#5f3a1c', style: 'short',  hat: 'wide',  hatc: '#8a5a2b', top: '#c9a04a', acc: '#8a5a2b', stache: '#5f3a1c', pants: '#5f574f', boots: '#3b2412' },
+  ],
+  f: [
+    { n: 'Фермерша',  skin: '#ffccaa', hair: '#f2c94c', style: 'braids', hat: 'straw', hatc: '#f2d36b', dress: '#ff77a8', acc: '#fff1e8', boots: '#ab5236' },
+    { n: 'Рыжая',     skin: '#ffd2b8', hair: '#d9531e', style: 'pony',   hat: null,    top: '#fff1e8', acc: '#008751', overalls: true, pants: '#008751', boots: '#5f574f', freckles: true },
+    { n: 'Бабушка',   skin: '#ffd2b8', hair: '#e8e8ee', style: 'bun',    hat: null,    dress: '#7e2553', acc: '#c9a04a', glasses: true, boots: '#3b2412' },
+    { n: 'Студентка', skin: '#8a5a3c', hair: '#1d1d2b', style: 'bob',    hat: null,    top: '#29adff', acc: '#fff1e8', pants: '#5f574f', boots: '#ff004d' },
+    { n: 'Пастушка',  skin: '#e8b48a', hair: '#5f3a1c', style: 'braids', hat: 'band',  hatc: '#ff004d', dress: '#ffa300', acc: '#8a4326', boots: '#3b2412' },
+  ],
+};
+const _hc = {};
+function heroCanvas(gender, idx) {
+  const key = gender + idx; if (_hc[key]) return _hc[key];
+  const sp = HEROES[gender][idx] || HEROES[gender][0], c = document.createElement('canvas'); c.width = 12; c.height = 16; const g = c.getContext('2d');
+  const P = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  // ноги, обувь
+  if (sp.dress) { P(3, 13, 2, 1, sp.skin); P(7, 13, 2, 1, sp.skin); } else { P(3, 12, 2, 2, sp.pants); P(7, 12, 2, 2, sp.pants); }
+  P(3, 14, 2, 2, sp.boots); P(7, 14, 2, 2, sp.boots);
+  // туловище
+  if (sp.dress) { P(2, 8, 8, 2, sp.dress); P(1, 10, 10, 3, sp.dress); P(1, 12, 10, 1, sp.acc); P(5, 8, 2, 1, sp.acc); }
+  else { P(2, 8, 8, 4, sp.top); P(1, 8, 1, 4, sp.top); P(10, 8, 1, 4, sp.top);
+    if (sp.overalls) { P(3, 8, 1, 3, sp.acc); P(8, 8, 1, 3, sp.acc); P(3, 10, 6, 3, sp.acc); }
+    if (sp.vest) { P(2, 8, 2, 4, sp.acc); P(8, 8, 2, 4, sp.acc); }
+    if (sp.plaid) for (let x = 2; x < 10; x += 2) for (let y = 8; y < 12; y += 2) P(x, y, 1, 1, sp.acc);
+    else if (!sp.overalls && !sp.vest) P(5, 8, 2, 1, sp.acc);
+  }
+  P(1, 12, 1, 1, sp.skin); P(10, 12, 1, 1, sp.skin);
+  // голова
+  const lum = parseInt(sp.skin.slice(1, 3), 16) * 0.3 + parseInt(sp.skin.slice(3, 5), 16) * 0.59 + parseInt(sp.skin.slice(5, 7), 16) * 0.11, eye = lum < 120 ? '#fff1e8' : '#1d2b53';   // на тёмной коже глаза светлые
+  P(3, 3, 6, 5, sp.skin); P(4, 5, 1, 1, eye); P(7, 5, 1, 1, eye); P(5, 7, 2, 1, '#c0003c');
+  if (sp.freckles) { P(4, 6, 1, 1, '#c97a4a'); P(7, 6, 1, 1, '#c97a4a'); }
+  if (sp.beard) { P(3, 6, 6, 2, sp.beard); P(5, 7, 2, 1, '#c0003c'); }
+  if (sp.stache) P(4, 6, 4, 1, sp.stache);
+  if (sp.glasses) { P(3, 5, 3, 1, '#2b2b2b'); P(6, 5, 3, 1, '#2b2b2b'); P(4, 5, 1, 1, '#1d2b53'); P(7, 5, 1, 1, '#1d2b53'); }
+  // причёска
+  const h = sp.hair;
+  P(3, 2, 6, 2, h); P(2, 3, 1, 3, h); P(9, 3, 1, 3, h);
+  if (sp.style === 'braids') { P(2, 6, 1, 4, h); P(9, 6, 1, 4, h); P(2, 10, 1, 1, '#ff77a8'); P(9, 10, 1, 1, '#ff77a8'); }
+  else if (sp.style === 'pony') { P(10, 4, 1, 5, h); P(11, 6, 1, 3, h); }
+  else if (sp.style === 'bun') { P(5, 0, 2, 2, h); P(4, 1, 4, 1, h); }
+  else if (sp.style === 'bob') { P(2, 6, 1, 3, h); P(9, 6, 1, 3, h); P(3, 3, 6, 1, h); }
+  else if (sp.style === 'spiky') { P(3, 1, 1, 1, h); P(5, 1, 1, 1, h); P(7, 1, 1, 1, h); P(8, 1, 1, 1, h); }
+  // головной убор
+  if (sp.hat === 'straw') { P(1, 2, 10, 1, '#e0b84a'); P(3, 0, 6, 2, sp.hatc); P(3, 1, 6, 1, '#c0003c'); }
+  else if (sp.hat === 'cap') { P(3, 1, 6, 2, sp.hatc); P(2, 3, 8, 1, sp.hatc); }
+  else if (sp.hat === 'wide') { P(0, 2, 12, 1, sp.hatc); P(3, 0, 6, 2, sp.hatc); P(3, 1, 6, 1, '#3b2412'); }
+  else if (sp.hat === 'band') { P(3, 2, 6, 1, sp.hatc); P(9, 2, 2, 2, sp.hatc); }
+  return (_hc[key] = c);
+}
+const heroURL = (gender, idx) => heroCanvas(gender, idx).toDataURL();
+
 // ---------- иконки 10×10 (пиксель-арт) ----------
 const ICON_PAL = { k: '#1d2b53', w: '#fff1e8', g: '#c2c3c7', d: '#5f574f', r: '#ff004d', o: '#ffa300', y: '#ffec27', l: '#00e436', e: '#008751',
   b: '#29adff', p: '#ff77a8', n: '#ab5236', t: '#c97a4a', c: '#7df9ff', v: '#7e2553', a: '#ffccaa', s: '#83769c' };
@@ -658,8 +721,19 @@ const Sound = (() => {
     toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; return muted; },
     setMuted(m) { muted = m; if (master) master.gain.value = muted ? 0 : 0.5; },
     snip(c = 0) { const k = Math.min(c, 30); noise(0.05, 0.4, 0, 4000); tone(1500 + k * 45 + Math.random() * 300, 0.05, 'square', 0.1); tone(200 + k * 6, 0.06, 'triangle', 0.25); },
-    bleat() { const f = 330 + Math.random() * 70; for (let i = 0; i < 9; i++) tone(f * (1 + 0.06 * Math.sin(i * 1.9)) - i * 8, 0.07, 'sawtooth', 0.16 * (1 - i * 0.07), i * 0.05); noise(0.12, 0.05, 0.02, 900); },
-    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
+    bleat() {                                  // «бэээ»: пила с вибрато через два формантных фильтра, ~0,7 с, заметно громче эффектов
+      if (!ac) return; const t = ac.currentTime, f0 = 290 + Math.random() * 70, dur = 0.7;
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), out = ac.createGain();
+      o.type = 'sawtooth'; o2.type = 'square';
+      o.frequency.setValueAtTime(f0 * 1.2, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t + dur);
+      o2.frequency.setValueAtTime(f0 * 0.6, t); o2.frequency.exponentialRampToValueAtTime(f0 * 0.4, t + dur);
+      lfo.frequency.value = 27; lg.gain.value = f0 * 0.09; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+      const f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), f3 = ac.createBiquadFilter();
+      f1.type = 'bandpass'; f1.frequency.value = 760; f1.Q.value = 3; f2.type = 'bandpass'; f2.frequency.value = 1450; f2.Q.value = 4; f3.type = 'lowpass'; f3.frequency.value = 3200;
+      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.95, t + 0.06); out.gain.setValueAtTime(0.9, t + dur * 0.65); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(f1); o.connect(f2); o2.connect(f1); f1.connect(f3); f2.connect(f3); f3.connect(out); out.connect(sfxGain);
+      o.start(t); o2.start(t); lfo.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    },    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
     ding()  { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.35, i * 0.12)); },
     done()  { [659, 880, 1175, 1568].forEach((f, i) => tone(f, 0.09, 'square', 0.22, i * 0.05)); noise(0.12, 0.25, 0.1, 2000); },
     letter() { [784, 988, 784, 1175].forEach((f, i) => tone(f, 0.12, 'triangle', 0.4, i * 0.1)); },
@@ -848,7 +922,7 @@ const Comic = (() => {
   };
   const sky = (g, t, cols = ['#8fd3ff', '#a8e0ff']) => { px(g, 0, 0, W, H, cols[0]); px(g, 0, 40, W, 30, cols[1]); for (let i = 0; i < 3; i++) { const x = ((t * (6 + i * 3) + i * 90) % (W + 60)) - 40, y = 14 + i * 13; px(g, x, y, 30, 7, '#fff1e8'); px(g, x + 6, y - 4, 18, 5, '#fff1e8'); } };
   const hills = (g, base, col, amp, f, off = 0) => { for (let x = 0; x < W; x++) { const h = base - Math.round(amp * Math.sin((x + off) / f)); px(g, x, h, 1, H - h, col); } };
-  const hero = (g, h, x, y, s) => spr(g, ICONS[h.gender === 'f' ? 'hero_f' : 'hero_m'], x, y, s);
+  const hero = (g, h, x, y, s) => { g.imageSmoothingEnabled = false; g.drawImage(heroCanvas(h.gender === 'f' ? 'f' : 'm', h.model | 0), Math.round(x), Math.round(y), 12 * s, 16 * s); };
 
   const SCENES = [
     // 1. письмо
@@ -856,7 +930,7 @@ const Comic = (() => {
       px(g, 0, 0, W, 100, '#e8d5b0'); for (let x = 0; x < W; x += 16) px(g, x, 0, 8, 100, '#dcc79c');
       px(g, 0, 100, W, 44, '#a8832f'); for (let x = 0; x < W; x += 26) px(g, x, 100, 2, 44, '#8f6f26'); px(g, 0, 100, W, 3, '#5f574f');
       px(g, 92, 8, 66, 92, '#7e2553'); px(g, 96, 12, 58, 88, '#ab5236'); px(g, 104, 20, 18, 30, '#8a4326'); px(g, 128, 20, 18, 30, '#8a4326'); px(g, 104, 58, 18, 30, '#8a4326'); px(g, 128, 58, 18, 30, '#8a4326'); px(g, 144, 56, 4, 4, '#ffec27');
-      hero(g, h, 28, 54, 5); spr(g, SP.post, 176, 40, 5);
+      hero(g, h, 28, 36, 4); spr(g, SP.post, 176, 40, 5);
       const by = Math.sin(t * 3) * 2; px(g, 126, 70 + by, 40, 26, '#000'); px(g, 124, 68 + by, 40, 26, '#fff1e8'); px(g, 124, 68 + by, 40, 2, '#ff77a8'); px(g, 124, 92 + by, 40, 2, '#ff77a8'); px(g, 138, 76 + by, 12, 10, '#ff004d'); px(g, 141, 79 + by, 6, 4, '#ff77a8');
       for (let i = 0; i < 6; i++) if (Math.sin(t * 5 + i * 2) > 0.2) px(g, 112 + ((i * 29) % 60), 58 + ((i * 17) % 40), 2, 2, '#ffec27');
     },
@@ -887,7 +961,7 @@ const Comic = (() => {
     (g, t, h) => {
       px(g, 0, 0, W, 100, '#8a4326'); for (let x = 0; x < W; x += 20) px(g, x, 0, 2, 100, '#6a3320'); px(g, 0, 100, W, 44, '#5f3a1c'); px(g, 0, 100, W, 3, '#3b2412');
       px(g, 8, 20, 40, 44, '#7df9ff'); px(g, 8, 20, 40, 3, '#fff1e8'); px(g, 26, 20, 3, 44, '#fff1e8'); px(g, 8, 40, 40, 3, '#fff1e8');
-      hero(g, h, 40, 64, 4); spr(g, SP.elder, 168, 28, 6);
+      hero(g, h, 40, 52, 3); spr(g, SP.elder, 168, 28, 6);
       const by = Math.sin(t * 2.5) * 1.5;
       px(g, 72, 26 + by, 92, 54, '#000'); px(g, 69, 23 + by, 92, 54, '#fff1e8'); px(g, 69, 23 + by, 92, 3, '#c9a04a');
       text(g, 'ДОЛГ БАНКУ', 115, 36 + by, 7, '#7e2553'); text(g, '25 000 000', 115, 52 + by, 8, '#ff004d'); text(g, 'МОНЕТ', 115, 66 + by, 7, '#7e2553');
@@ -2685,16 +2759,22 @@ function begin(mode, hero) {
   if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
   menu.confirm = false; initWorld();
   if (mode === 'new') S.tutorial = { step: 0, done: false, sold: false, mail: false };
-  if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm' } : { name: 'Стригаль', gender: 'm' };
+  if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm', model: Math.max(0, Math.min(4, hero.model | 0)) } : { name: 'Стригаль', gender: 'm', model: 0 };
   document.body.classList.add('playing'); start();
 }
 // ---------- экран персонажа (имя и пол) ----------
 let heroG = 'm';
-function heroPick(g) { heroG = g; document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.classList.toggle('sel', b.dataset.g === g)); $('hero-pic').src = iconURL(g === 'f' ? 'hero_f' : 'hero_m'); }
+let heroM = 0;
+function heroPick(g) {
+  heroG = g; document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.classList.toggle('sel', b.dataset.g === g));
+  $('hero-models').innerHTML = HEROES[g].map((m, i) => `<button class="hm${i === heroM ? ' sel' : ''}" data-m="${i}"><img src="${heroURL(g, i)}" alt=""><span>${m.n}</span></button>`).join('');
+  $('hero-pic').src = heroURL(g, heroM); $('hero-mname').textContent = HEROES[g][heroM].n.toUpperCase();
+}
+$('hero-models').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b) { heroM = +b.dataset.m; heroPick(heroG); } });
 function showHero() { menu.confirm = false; menuRender(); menu.hero = true; $('hero').classList.remove('hidden'); heroPick(heroG); const i = $('hero-name'); i.value = ''; setTimeout(() => i.focus(), 30); }
 function heroBack() { menu.hero = false; $('hero').classList.add('hidden'); }
 function heroOk() {
-  const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'), h = { name, gender: heroG };
+  const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'), h = { name, gender: heroG, model: heroM };
   menu.hero = false; $('hero').classList.add('hidden');
   const txH = str => str.replace(/\{имя\}/g, h.name).replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m, a, b) => h.gender === 'f' ? b : a);
   Comic.start(h, () => begin('new', h), txH);            // комикс-вступление, затем игра

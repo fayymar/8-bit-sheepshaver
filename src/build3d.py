@@ -9,8 +9,19 @@ eng=open(os.path.join(HERE,'music_engine.js')).read()
 ma=audio.index("  // ---- музыка:"); mb=audio.index("  const api = {")
 audio=audio[:ma]+eng+audio[mb:]
 audio=audio.replace("    init,\n","    init,\n    get musicOn() { return musicOn; },\n    setMusic(on) { musicOn = on; if (musicGain) musicGain.gain.setTargetAtTime(on ? MUSIC_VOL : 0, ac.currentTime, 0.35); },\n    toggleMusic() { api.setMusic(!musicOn); return musicOn; },\n",1)
-audio=audio.replace("    done()  {","""    bleat() { const f = 330 + Math.random() * 70; for (let i = 0; i < 9; i++) tone(f * (1 + 0.06 * Math.sin(i * 1.9)) - i * 8, 0.07, 'sawtooth', 0.16 * (1 - i * 0.07), i * 0.05); noise(0.12, 0.05, 0.02, 900); },
-    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
+audio=audio.replace("    done()  {","""    bleat() {                                  // «бэээ»: пила с вибрато через два формантных фильтра, ~0,7 с, заметно громче эффектов
+      if (!ac) return; const t = ac.currentTime, f0 = 290 + Math.random() * 70, dur = 0.7;
+      const o = ac.createOscillator(), o2 = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), out = ac.createGain();
+      o.type = 'sawtooth'; o2.type = 'square';
+      o.frequency.setValueAtTime(f0 * 1.2, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t + dur);
+      o2.frequency.setValueAtTime(f0 * 0.6, t); o2.frequency.exponentialRampToValueAtTime(f0 * 0.4, t + dur);
+      lfo.frequency.value = 27; lg.gain.value = f0 * 0.09; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
+      const f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), f3 = ac.createBiquadFilter();
+      f1.type = 'bandpass'; f1.frequency.value = 760; f1.Q.value = 3; f2.type = 'bandpass'; f2.frequency.value = 1450; f2.Q.value = 4; f3.type = 'lowpass'; f3.frequency.value = 3200;
+      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.95, t + 0.06); out.gain.setValueAtTime(0.9, t + dur * 0.65); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      o.connect(f1); o.connect(f2); o2.connect(f1); f1.connect(f3); f2.connect(f3); f3.connect(out); out.connect(sfxGain);
+      o.start(t); o2.start(t); lfo.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+    },    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
     ding()  { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.35, i * 0.12)); },
     done()  {""",1)
 body='''
@@ -80,7 +91,8 @@ body='''
       <h2>СОЗДАНИЕ ПЕРСОНАЖА</h2>
       <img id="hero-pic" class="ic big" alt="">
       <label class="hero-l">ИМЯ<input id="hero-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Как вас зовут?"></label>
-      <div id="hero-gender"><button class="mbtn sel" data-g="m">ОН</button><button class="mbtn" data-g="f">ОНА</button></div>
+      <div id="hero-gender"><button class="mbtn sel" data-g="m">МУЖСКОЙ</button><button class="mbtn" data-g="f">ЖЕНСКИЙ</button></div>
+      <div id="hero-models"></div><div id="hero-mname"></div>
       <div class="hero-hint">Имя и пол используются в письмах деревни. Менять их потом нельзя.</div>
       <div class="hero-btns"><button class="mbtn" id="hero-ok">НАЧАТЬ ИГРУ</button><button class="mbtn" id="hero-back">НАЗАД</button></div>
     </div></div>
@@ -157,12 +169,15 @@ body:not(.playing) #hud { visibility:hidden; }
 #comic-c.flash { animation:cflash .5s ease-out; } @keyframes cflash { 0%{ filter:brightness(2.2); } 100%{ filter:none; } }
 #comic-cap { min-height:62px; background:var(--night); border:3px solid #3b4573; padding:12px 16px; font-size:11px; line-height:1.9; color:var(--white); }
 #comic-bar { display:flex; gap:10px; align-items:center; } #comic-dots { flex:1; color:var(--yellow); font-size:10px; letter-spacing:2px; } #comic-bar .mbtn { font-size:9px; padding:9px 12px; }
-#hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:380px; }
+#hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:400px; max-width:92%; }
 #hero-box h2, #namebox-box h3 { margin:0; color:var(--yellow); font-size:14px; }
-#hero-pic { width:84px; height:84px; image-rendering:pixelated; align-self:center !important; }
+#hero-pic { width:96px; height:128px; image-rendering:pixelated; align-self:center !important; padding:3px; }
 .hero-l { display:flex; flex-direction:column; gap:6px; color:var(--lgrey); font-size:9px; text-align:center; width:100%; }
 #hero-name, #namebox-in { font:inherit; font-size:16px; text-align:center; background:#000; color:var(--lime); border:3px solid var(--lime); padding:10px; outline:none; width:100%; box-sizing:border-box; }
 #hero-name::placeholder { color:#3b4573; }
+#hero-models { display:flex; gap:8px; width:100%; justify-content:center; }
+.hm { background:#222a4d; border:3px solid #3b4573; padding:6px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; font:inherit; color:var(--lgrey); font-size:7px; } .hm img { width:48px; height:64px; image-rendering:pixelated; } .hm:hover { border-color:var(--lgrey); } .hm.sel { border-color:var(--yellow); background:#2c3560; color:var(--yellow); }
+#hero-mname { color:var(--yellow); font-size:10px; text-align:center; }
 #hero-gender { display:flex; gap:10px; width:100%; } #hero-gender .mbtn { flex:1; }
 .hero-hint { color:var(--lgrey); font-size:8px; text-align:center; }
 .hero-btns { display:flex; gap:10px; width:100%; } .hero-btns .mbtn { flex:1; font-size:11px; }
