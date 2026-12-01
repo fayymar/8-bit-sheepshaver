@@ -80,10 +80,10 @@ body='''
 '''
 extra='''
 #stage canvas#c { cursor:none; }
-#ring { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:2px solid transparent; border-radius:50%; pointer-events:none; }
-#ring::after { content:""; position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; background:var(--yellow); box-shadow:0 0 0 1px #000; }
-#ring.on { border-color:rgba(0,228,54,.85); box-shadow:0 0 0 1px rgba(0,0,0,.55); } #ring.on::after { background:var(--lime); }
-#ring.down { border-color:rgba(255,0,77,.9); box-shadow:0 0 0 1px rgba(0,0,0,.55); } #ring.down::after { background:var(--red); }
+#ring { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:2px solid var(--yellow); border-radius:50%; pointer-events:none; box-shadow:0 0 0 1px #000; }
+#ring::after { content:""; position:absolute; left:50%; top:50%; width:3px; height:3px; margin:-1px 0 0 -1px; background:var(--yellow); }
+#ring.on { border-color:var(--lime); } #ring.on::after { background:var(--lime); }
+#ring.down { border-color:var(--red); } #ring.down::after { background:var(--red); }
 #prompt { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.9); padding:7px 12px; white-space:nowrap; pointer-events:none; display:none; font-size:10px; }
 #combo { position:absolute; left:50%; top:60%; transform:translateX(-50%); color:var(--orange); font-size:20px; text-shadow:3px 3px 0 var(--night); display:none; text-align:center; pointer-events:none; }
 #combo-wrap { width:70px; height:5px; background:#000; margin:4px auto 0; } #combo-bar { height:100%; background:var(--orange); }
