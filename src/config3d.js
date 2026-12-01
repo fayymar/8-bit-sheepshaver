@@ -90,7 +90,7 @@ const PANELS = {
 // icon(l) -> ключ иконки или [ключ, {палитра}]; l — текущий уровень
 const ITEMS = [
   // ===== ВЕРСТАК =====
-  { id: 'tool', name: 'Инструмент', max: 5, cost: l => TOOLS[l + 1].cost,
+  { id: 'tool', name: 'Инструмент', max: 5, cost: l => TOOLS[l + 1].cost, gate: 'q:s3',
     icon: l => 'tool' + Math.min(l + 1, 5),
     now:  l => `${TOOLS[l].n}: захват ${cm(TOOLS[l].w)}×${cm(TOOLS[l].h)} см, скорость ${TOOLS[l].s}`,
     next: l => `${TOOLS[l + 1].n}: захват ${cm(TOOLS[l + 1].w)}×${cm(TOOLS[l + 1].h)} см, скорость ${TOOLS[l + 1].s}` },

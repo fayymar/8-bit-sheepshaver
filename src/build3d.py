@@ -5,7 +5,8 @@ css=re.search(r'<style>\n(.*?)</style>',src,re.S).group(1)
 scripts=re.findall(r'<script>\n(.*?)</script>',src,re.S)
 audio=scripts[1]
 assert "    done()  {" in audio
-audio=audio.replace("    done()  {","""    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
+audio=audio.replace("    done()  {","""    bleat() { const f = 330 + Math.random() * 70; for (let i = 0; i < 9; i++) tone(f * (1 + 0.06 * Math.sin(i * 1.9)) - i * 8, 0.07, 'sawtooth', 0.16 * (1 - i * 0.07), i * 0.05); noise(0.12, 0.05, 0.02, 900); },
+    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
     ding()  { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.35, i * 0.12)); },
     done()  {""",1)
 body='''
@@ -30,18 +31,20 @@ body='''
     <canvas id="c"></canvas>
     <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
     <div id="toast"></div>
+    <div id="mailpop" class="hidden"><b>ПРОВЕРЬТЕ ПОЧТУ</b> [L]<span id="mailpop-t"></span></div>
     <div id="reward"></div>
     <div id="qtrack" style="display:none"></div>
 
     <div id="shop" class="overlay hidden">
       <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
       <div id="shop-list"></div>
-      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="reset">СБРОС ПРОГРЕССА</button></div>
+      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="shop-close2" class="bigclose">ЗАКРЫТЬ [ПРОБЕЛ]</button><button id="reset">СБРОС ПРОГРЕССА</button></div>
     </div>
 
     <div id="mail" class="overlay hidden"><div id="mail-box">
       <div id="mail-head"><h3 id="mail-title">ПОЧТОВЫЙ ЯЩИК</h3><button id="mail-close">ЗАКРЫТЬ [ESC]</button></div>
       <div id="mail-body"></div>
+      <button id="mail-close2" class="bigclose">ЗАКРЫТЬ [ПРОБЕЛ]</button>
     </div></div>
 
     <div id="modal" class="overlay hidden"><div><h3 id="modal-title"></h3><div id="modal-body"></div><button id="modal-ok">ОК</button></div></div>
@@ -80,10 +83,9 @@ body='''
 '''
 extra='''
 #stage canvas#c { cursor:none; }
-#ring { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:2px solid var(--yellow); border-radius:50%; pointer-events:none; box-shadow:0 0 0 1px #000; }
-#ring::after { content:""; position:absolute; left:50%; top:50%; width:3px; height:3px; margin:-1px 0 0 -1px; background:var(--yellow); }
-#ring.on { border-color:var(--lime); } #ring.on::after { background:var(--lime); }
-#ring.down { border-color:var(--red); } #ring.down::after { background:var(--red); }
+#ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
+#ring::after { content:""; position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; background:var(--yellow); box-shadow:0 0 0 1px #000; }
+#ring.on::after { background:var(--lime); } #ring.down::after { background:var(--red); }
 #prompt { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.9); padding:7px 12px; white-space:nowrap; pointer-events:none; display:none; font-size:10px; }
 #combo { position:absolute; left:50%; top:60%; transform:translateX(-50%); color:var(--orange); font-size:20px; text-shadow:3px 3px 0 var(--night); display:none; text-align:center; pointer-events:none; }
 #combo-wrap { width:70px; height:5px; background:#000; margin:4px auto 0; } #combo-bar { height:100%; background:var(--orange); }
@@ -108,6 +110,11 @@ body:not(.playing) #hud { visibility:hidden; }
 #bye { z-index:6; } #bye > div { background:var(--night); border:4px solid var(--yellow); padding:22px 28px; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
 #bye h3 { margin:0; color:var(--yellow); font-size:16px; } #bye p { margin:0; line-height:2; font-size:10px; color:var(--lgrey); }
 #softhint { position:absolute; bottom:46px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.85); color:var(--lime); padding:5px 10px; font-size:9px; pointer-events:none; z-index:3; animation:blink 1.2s steps(2) infinite; }
+.bigclose { font:inherit; font-size:12px; background:var(--red); color:#fff; border:0; border-bottom:4px solid #7e2553; padding:12px 28px; cursor:pointer; letter-spacing:1px; } .bigclose:hover { background:#ff4668; }
+#shop-foot { justify-content:space-between; align-items:center; gap:14px; }
+#mailpop { position:absolute; top:46px; left:50%; transform:translateX(-50%); background:var(--pink); color:var(--night); border:3px solid #fff1e8; box-shadow:0 0 0 2px #000; padding:8px 14px; font-size:10px; text-align:center; pointer-events:none; z-index:3; animation:mailpop .35s ease-out, blink 1s steps(2) infinite; }
+#mailpop span { display:block; margin-top:4px; font-size:8px; color:#5f2a43; }
+@keyframes mailpop { 0%{transform:translateX(-50%) scale(.7);opacity:0} 100%{transform:translateX(-50%) scale(1);opacity:1} }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }

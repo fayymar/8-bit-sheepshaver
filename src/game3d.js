@@ -590,9 +590,9 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
-  if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL') { closeMail(); softAfterEsc(e); } return; }
+  if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'Space') { closeMail(); softAfterEsc(e); } return; }
   if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) { closeModal(); softAfterEsc(e); } return; }
-  if (shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') { closePanel(); softAfterEsc(e); } return; }
+  if (shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space') { closePanel(); softAfterEsc(e); } return; }
   if (e.code === 'KeyL') openMail();
   else if (e.code === 'KeyM') { Sound.toggle(); S.muted = Sound.muted; toast(Sound.muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ'); }
   else if (e.code === 'KeyE') interact();
@@ -826,7 +826,7 @@ function finishSheep(st) {
   st.sheep = null; st.vox = null;
   sh.mesh.visible = true; sh.state = 'leave'; const p = randPen(); sh.tx = p.x; sh.tz = p.z; sh.ready = false; sh.keepReady = false;
   const wasGold = sh.golden; sh.golden = false; applyLook(sh);
-  S.sheared++; shearLog.push(gclock);
+  S.sheared++; shearLog.push(gclock); Sound.bleat();
   const cleanShear = v.manual >= v.N * 0.86;
   qTrack('shear'); qTrack('clean', cleanShear); if (wasGold) qTrack('gold');
   emit(st.x, 1.6, st.z, 14, [C.white, C.pink], 2, 0.08, 1);
@@ -901,7 +901,7 @@ function qAvailable(q) {
 }
 function offerQuest(q) {
   S.q.since = 0; S.q.offered[q.id] = true; delete S.q.seen[q.id]; S.q.inbox.unshift({ k: 'offer', id: q.id }); S.q.inbox.length = Math.min(S.q.inbox.length, 40);
-  toast((q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : 'НОВОЕ ЗАДАНИЕ: ') + q.title.toUpperCase() + ' (ПОЧТА)'); Sound.ding();
+  mailNotice((q.kind === 'champ' ? 'Чемпионат: ' : 'Новое задание: ') + q.title); Sound.ding();
 }
 // Спокойный темп (медитативная игра): после любого предложенного задания следующее сюжетное приходит не раньше, чем через
 // QUEST_GAP_STORY секунд игры, побочное и чемпионат не раньше QUEST_GAP_SIDE; одновременно ждут ответа не больше двух побочных.
@@ -937,12 +937,18 @@ function failQuest(id) {
   Sound.error();
 }
 // части награды: {ic, text}. final = true считает монеты по текущему доходу (так же, как при выдаче)
-function questCoins(q) { const r = q.reward || {}; return r.coins ? Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))) : 0; }
+function questCoins(q) { const r = q.reward || {}; return r.coins || 0; }       // награда фиксированная (TASK: награда не зависит от дохода)
 function rewardParts(q) {
   const r = q.reward || {}, parts = [], c = questCoins(q);
   if (c) parts.push({ ic: 'coin', text: '+' + fmt(c) + ' монет' });
   if (r.sheep) parts.push({ ic: 'sheep', text: (r.sheep.n > 1 ? '+' + r.sheep.n + ' овцы' : '+1 овца') + ': ' + SHEEP_KINDS[r.sheep.kind].n.toLowerCase() });
   return parts;
+}
+let mailPopT = null;
+// всплывающее напоминание «проверьте почту» (кнопка «ПОЧТА» в панели при захваченной мыши недоступна для клика, поэтому клавиша L)
+function mailNotice(text) {
+  const el = $('mailpop'); $('mailpop-t').textContent = text; el.classList.remove('hidden');
+  clearTimeout(mailPopT); mailPopT = setTimeout(() => el.classList.add('hidden'), 9000);
 }
 function showReward(q, parts) {
   const box = $('reward'), el = document.createElement('div'); el.className = 'rw';
@@ -985,7 +991,7 @@ const qFill = (q, a) => {
 function fmtProg(st, p, need) { return st.t === 'combo' ? `×${p.toFixed(1)} / ×${need}` : st.t === 'sell' ? `${fmt(p)} / ${fmt(need, true)}` : `${Math.floor(p)} / ${need}`; }
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 function rewardText(q) {
-  const r = q.reward || {}, t = []; if (r.coins) { const c = Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))); t.push('монеты (сейчас около ' + fmt(c) + ')'); }
+  const r = q.reward || {}, t = []; if (r.coins) t.push(fmt(r.coins) + ' монет');
   if (r.sheep) t.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); return t.join(' + ') || 'нет';
 }
 const QTYPE = { shear: 'остричь овец', clean: 'чистых стрижек подряд', combo: 'комбо', gold: 'золотых овец', pet: 'погладить пса', sell: 'монет с продажи', own: 'овец у вас', buy: 'улучшение' };
@@ -1025,19 +1031,19 @@ let mailTab = 'tasks';          // вкладка почтового ящика:
 function checkLetters() {
   for (const t of TUTORS) {
     if (!S.tut[t.id] && S.sheared >= t.at && (!t.cond || t.cond())) {
-      S.tut[t.id] = 1; toast('ПИСЬМО: ' + t.title.toUpperCase() + ' (ПОЧТА)'); Sound.ding();
+      S.tut[t.id] = 1; mailNotice('Письмо-подсказка: ' + t.title); Sound.ding();
       emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
     }
   }
   while (S.letters < LETTERS.length && S.sheared >= LETTERS[S.letters].at) {
-    S.letters++; toast('В ПОЧТОВОМ ЯЩИКЕ НОВОЕ ПИСЬМО!'); Sound.ding();
+    S.letters++; mailNotice('Новое письмо от ' + LETTERS[S.letters - 1].who); Sound.ding();
     emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
   }
 }
 let typer = null;
 function openMail() {
   if (shopOpen) closePanel(true);
-  mailOpen = true; try { document.exitPointerLock(); } catch (e) {}
+  mailOpen = true; $('mailpop').classList.add('hidden'); try { document.exitPointerLock(); } catch (e) {}
   const u = mailUnreadBy(); if (!u[mailTab]) { const k = ['tasks', 'letters', 'tips'].find(t => u[t]); if (k) mailTab = k; }
   $('mail').classList.remove('hidden'); syncLockHint(); Sound.place(); showMailList();
 }
@@ -1086,7 +1092,7 @@ function showQuest(id) {
 }
 function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; e.new = false; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, q.done + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
 $('mail').addEventListener('click', e => {
-  if (e.target.id === 'mail-close') return closeMail();
+  if (e.target.id === 'mail-close' || e.target.id === 'mail-close2') return closeMail();
   if (e.target.id === 'mail-back') return showMailList();
   if (e.target.id === 'mail-accept') { acceptQuest(e.target.dataset.id); return showMailList(); }
   const qb = e.target.closest('[data-q]'); if (qb) return showQuest(qb.dataset.q);
@@ -1352,8 +1358,7 @@ function frameUI() {
   else pr.style.display = 'none';
   const ring = $('ring');
   ring.className = (aimed ? 'on ' : '') + (mouse.down && active() ? 'down' : '');
-  const dispH = cv.clientHeight || RH, K = dispH / (2 * 1.3 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-  ring.style.width = clamp(ST.w * 2 * K, 10, dispH * 0.6) + 'px'; ring.style.height = clamp(ST.h * 2 * K, 10, dispH * 0.5) + 'px';
+  // зона стрижки (ширина инструмента и «Ширина захвата») на экране не рисуется: прицел только точка
   const cb = $('combo');
   if (combo.n >= 3 && active()) { cb.style.display = ''; cb.firstChild.textContent = '×' + comboMult().toFixed(1); $('combo-bar').style.width = (100 * combo.t / ST.comboWin) + '%'; }
   else cb.style.display = 'none';
@@ -1432,7 +1437,7 @@ function renderPanel() {
 $('shop').addEventListener('click', e => {
   const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
-  if (e.target.id === 'shop-close') closePanel();
+  if (e.target.id === 'shop-close' || e.target.id === 'shop-close2') closePanel();
   if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
 });
 $('btn-sound').addEventListener('click', () => { Sound.toggle(); S.muted = Sound.muted; $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ'; $('btn-sound').blur(); });
@@ -1449,7 +1454,7 @@ function updateHUD(dt) {
   $('h-sheared').textContent = `${fmt(S.sheared)}/${CFG.FLOCK_TOTAL}`;
   $('h-tool').textContent = TOOLS[lvl('tool')].n.toUpperCase();
   $('h-combo').textContent = combo.n >= 3 ? '×' + comboMult().toFixed(1) : '×1.0';
-  const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
+  const un = unread(); $('btn-letters').textContent = 'ПОЧТА [L]' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none';
   $('h-happy').style.width = S.happy + '%';
   renderTracker();
