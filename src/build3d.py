@@ -1,0 +1,185 @@
+import os, re
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
+src=open(os.path.join(ROOT,'index.html')).read()
+css=re.search(r'<style>\n(.*?)</style>',src,re.S).group(1)
+scripts=re.findall(r'<script>\n(.*?)</script>',src,re.S)
+audio=scripts[1]
+assert "    done()  {" in audio
+audio=audio.replace("    done()  {","""    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
+    ding()  { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.35, i * 0.12)); },
+    done()  {""",1)
+body='''
+<div id="app">
+  <div id="hud">
+    <div class="st"><small>МОНЕТЫ</small><b id="h-coins">0</b></div>
+    <div class="st"><small>МЕШОК</small><b id="h-bag">0/60</b></div>
+    <div class="st"><small>ОВЦЫ</small><b id="h-leash">0/1</b></div>
+    <div class="st"><small>СТАДО</small><b id="h-flock">5/10</b></div>
+    <div class="st"><small>ГОТОВО</small><b id="h-ready">0</b></div>
+    <div class="st"><small>СТРИГ.</small><b id="h-sheared">0</b></div>
+    <div class="st"><small>ИНСТР</small><b id="h-tool"></b></div>
+    <div class="st" id="h-happy-wrap" style="display:none"><small>ПЁС</small><div id="h-happy-bar"><div id="h-happy"></div></div></div>
+    <div class="st" id="h-auto" style="display:none">АВТОФЕРМА</div>
+    <div class="sp"></div>
+    <div class="st"><small>КОМБО</small><b id="h-combo">×1.0</b></div>
+    <button id="btn-letters">ПОЧТА</button>
+    <button id="btn-sound">ЗВУК: ВКЛ</button>
+    <button id="btn-menu">МЕНЮ</button>
+  </div>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
+    <div id="toast"></div>
+    <div id="reward"></div>
+    <div id="qtrack" style="display:none"></div>
+
+    <div id="shop" class="overlay hidden">
+      <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
+      <div id="shop-list"></div>
+      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="reset">СБРОС ПРОГРЕССА</button></div>
+    </div>
+
+    <div id="mail" class="overlay hidden"><div id="mail-box">
+      <div id="mail-head"><h3 id="mail-title">ПОЧТОВЫЙ ЯЩИК</h3><button id="mail-close">ЗАКРЫТЬ [ESC]</button></div>
+      <div id="mail-body"></div>
+    </div></div>
+
+    <div id="modal" class="overlay hidden"><div><h3 id="modal-title"></h3><div id="modal-body"></div><button id="modal-ok">ОК</button></div></div>
+
+    <div id="title" class="overlay">
+      <h1>СТРИГАЛЬ</h1>
+      <h2>3D-ФЕРМА ШЕРСТИ ОТ ПЕРВОГО ЛИЦА</h2>
+      <div id="menu">
+        <button class="mbtn" id="m-new">НОВАЯ ИГРА</button>
+        <button class="mbtn" id="m-load">ЗАГРУЗИТЬ ИГРУ<small id="m-save"></small></button>
+        <button class="mbtn" id="m-exit">ВЫХОД</button>
+      </div>
+      <div id="m-confirm" class="hidden">
+        <p>НАЧАТЬ ЗАНОВО?<br><small>ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО</small></p>
+        <button class="mbtn danger" id="m-yes">ДА, СТЕРЕТЬ И НАЧАТЬ [Y]</button>
+        <button class="mbtn" id="m-no">ОТМЕНА [ENTER]</button>
+      </div>
+      <div class="keys">
+        <b>WASD</b> ходить · <b>SHIFT</b> бежать · <b>МЫШЬ</b> осматриваться · <b>ПРОБЕЛ</b> прыжок (купить в мешке)<br>
+        <b>E</b> взять овцу · поставить на стол · продать шерсть · открыть улучшения<br>
+        <b>ЛЕВАЯ КНОПКА (держать)</b> стричь; не отпускайте, растёт комбо · <b>Z / X / КОЛЁСИКО</b> повернуть овцу<br>
+        <b>F</b> погладить пса · <b>G</b> отпустить овец · <b>L</b> почта · <b>M</b> звук · <b>ESC</b> выйти из управления мышью<br>
+        <b>УЛУЧШЕНИЯ — У ОБЪЕКТОВ В МИРЕ:</b> верстак, мешок, будка, ворота загона, столы, рынок, доска найма.
+      </div>
+      <div id="menu-hint">↑ ↓ ВЫБОР · ENTER ПОДТВЕРДИТЬ</div>
+    </div>
+    <div id="bye" class="overlay hidden"><div>
+      <h3>ДО ВСТРЕЧИ НА ФЕРМЕ!</h3>
+      <p>Прогресс сохранён в этом браузере.<br>Браузер не даёт игре закрыть вкладку сам, закройте её вручную.</p>
+      <button class="mbtn" id="bye-back">В МЕНЮ</button>
+    </div></div>
+    <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ<br><button id="lock-menu">В ГЛАВНОЕ МЕНЮ</button></div></div>
+  </div>
+</div>
+'''
+extra='''
+#stage canvas#c { cursor:none; }
+#ring { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); border:2px solid var(--yellow); border-radius:50%; pointer-events:none; box-shadow:0 0 0 1px #000; }
+#ring::after { content:""; position:absolute; left:50%; top:50%; width:3px; height:3px; margin:-1px 0 0 -1px; background:var(--yellow); }
+#ring.on { border-color:var(--lime); } #ring.on::after { background:var(--lime); }
+#ring.down { border-color:var(--red); } #ring.down::after { background:var(--red); }
+#prompt { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.9); padding:7px 12px; white-space:nowrap; pointer-events:none; display:none; font-size:10px; }
+#combo { position:absolute; left:50%; top:60%; transform:translateX(-50%); color:var(--orange); font-size:20px; text-shadow:3px 3px 0 var(--night); display:none; text-align:center; pointer-events:none; }
+#combo-wrap { width:70px; height:5px; background:#000; margin:4px auto 0; } #combo-bar { height:100%; background:var(--orange); }
+#fl { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+.fl { position:absolute; transform:translate(-50%,-50%); font-size:13px; text-shadow:2px 2px 0 var(--night); white-space:nowrap; animation:flt 1.3s ease-out forwards; }
+@keyframes flt { 0%{opacity:0;margin-top:0} 10%{opacity:1} 100%{opacity:0;margin-top:-46px} }
+#lockhint { z-index:4; background:rgba(11,13,23,.55); cursor:pointer; }
+#lockhint div { background:var(--night); border:3px solid var(--yellow); padding:12px 18px; color:var(--yellow); }
+#title .keys { max-width:88%; font-size:8px; line-height:2.1; margin-top:2px; }
+#title { cursor:default; gap:12px; }
+#title h1 { font-size:40px; }
+#menu, #m-confirm { display:flex; flex-direction:column; gap:10px; align-items:stretch; width:300px; }
+#m-confirm p { margin:0 0 4px; color:var(--yellow); font-size:12px; line-height:1.8; } #m-confirm small { color:var(--lgrey); font-size:8px; }
+.mbtn { font:inherit; font-size:13px; color:var(--white); background:#222a4d; border:3px solid #3b4573; padding:11px 14px; cursor:pointer; text-align:center; box-shadow:0 4px 0 #0b0d17; }
+.mbtn small { display:block; margin-top:6px; font-size:8px; color:var(--lgrey); }
+.mbtn.sel, .mbtn:hover:not(:disabled) { background:var(--yellow); color:var(--night); border-color:#fff1e8; } .mbtn.sel small, .mbtn:hover:not(:disabled) small { color:#5f574f; }
+.mbtn:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 #0b0d17; }
+.mbtn:disabled { color:#5f574f; border-color:#2a3157; cursor:not-allowed; } .mbtn:disabled small { color:#5f574f; }
+.mbtn.danger { background:var(--red); border-color:#fff1e8; } .mbtn.danger:hover { background:#ff6a77; color:#fff; }
+#menu-hint { color:var(--lgrey); font-size:8px; }
+body:not(.playing) #hud { visibility:hidden; }
+#bye { z-index:6; } #bye > div { background:var(--night); border:4px solid var(--yellow); padding:22px 28px; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
+#bye h3 { margin:0; color:var(--yellow); font-size:16px; } #bye p { margin:0; line-height:2; font-size:10px; color:var(--lgrey); }
+#lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
+#reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
+.rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }
+.rw .rt { color:var(--lime); font-size:10px; letter-spacing:1px; } .rw .rq { color:var(--white); font-size:12px; margin:6px 0 10px; line-height:1.6; }
+.rw .rl { display:flex; align-items:center; justify-content:center; gap:10px; color:var(--yellow); font-size:16px; margin-top:6px; } .rw .rl img { width:28px; height:28px; image-rendering:pixelated; }
+@keyframes rwpop { 0%{transform:scale(.6);opacity:0} 70%{transform:scale(1.06)} 100%{transform:scale(1);opacity:1} }
+@keyframes rwout { to { opacity:0; transform:translateY(-14px) } }
+.qt .qrw { color:var(--lime); }
+#hud .st.gain b { color:var(--lime); animation:gainp .35s steps(2) 4; }
+@keyframes gainp { 50% { color:#fff; } }
+#hud #btn-menu { background:#5f574f; box-shadow:0 3px 0 #1d2b53; }
+#hud #btn-letters { background:var(--pink); box-shadow:0 3px 0 var(--plum); }
+#hud #btn-letters.blink { animation:blink .6s steps(2) infinite; }
+.ic { width:44px; height:44px; image-rendering:pixelated; image-rendering:crisp-edges; background:#12183a; border:2px solid #3b4573; padding:3px; flex:none; align-self:flex-start; }
+.ic.big { width:52px; height:52px; border-color:var(--yellow); }
+#shop-head > div { flex:1; } #shop-sub { color:var(--lgrey); font-size:8px; margin-top:6px; }
+#shop-list { grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); }
+.item { flex-direction:row; gap:10px; align-items:stretch; }
+.item .body { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
+.item.can .ic { border-color:var(--lime); }
+.rowb { display:flex; gap:6px; } .rowb .buy { flex:1; }
+#qtrack { position:absolute; left:8px; top:8px; width:230px; display:flex; flex-direction:column; gap:4px; pointer-events:none; }
+.qt { background:rgba(29,43,83,.88); border-left:3px solid var(--yellow); padding:5px 8px; font-size:8px; line-height:1.6; }
+.qt.hot { border-left-color:var(--red); animation:blink .6s steps(2) infinite; }
+.mail-sec { color:var(--yellow); font-size:9px; margin-top:6px; border-bottom:2px solid #3b4573; padding-bottom:3px; }
+.env.quest { border-color:var(--lime); } .env.quest.active { border-color:var(--blue); }
+.paper .ptitle { color:#1d2b53; margin-bottom:8px; font-size:11px; } .paper .qrow { color:#7e2553; font-size:9px; margin-top:6px; }
+.paper .pbtns { display:inline-block; } .paper #mail-accept { margin-top:12px; margin-right:8px; background:#008751; }
+.item .info { color:var(--lgrey); font-size:8px; line-height:1.6; border-left:2px solid #3b4573; padding-left:6px; }
+.buy { margin-top:2px; }
+#mail { z-index:5; }
+#mail-box { width:min(78%,640px); max-height:90%; display:flex; flex-direction:column; background:var(--night); border:4px solid var(--yellow); padding:14px 18px; gap:10px; }
+#mail-head { display:flex; align-items:center; gap:12px; } #mail-head h3 { margin:0; flex:1; font-size:12px; color:var(--yellow); }
+#mail-head button { font:inherit; font-size:9px; background:var(--red); color:#fff; border:0; padding:6px 8px; cursor:pointer; }
+#mail-body { overflow:auto; display:flex; flex-direction:column; gap:8px; }
+.mail-hint, .mail-empty { color:var(--lgrey); font-size:9px; line-height:1.8; }
+.env { display:flex; align-items:center; gap:10px; text-align:left; font:inherit; font-size:9px; color:var(--white); background:#222a4d; border:2px solid #3b4573; padding:8px 10px; cursor:pointer; }
+.env img { width:34px; height:34px; image-rendering:pixelated; }
+.env small { color:var(--lgrey); font-size:8px; }
+.env.new { border-color:var(--yellow); } .env.new small { color:var(--yellow); animation:blink .8s steps(2) infinite; }
+.env:hover { background:#2c3560; }
+.paper { background:#fff1e8; color:#1d2b53; padding:16px 18px; border:3px solid #c9a04a; box-shadow:4px 4px 0 #000; line-height:1.9; font-size:10px; animation:unfold .25s ease-out; }
+.paper .from { color:#7e2553; margin-bottom:10px; } .paper .txt { min-height:120px; }
+.paper button { margin-top:12px; font:inherit; font-size:9px; background:#1d2b53; color:#fff1e8; border:0; padding:7px 10px; cursor:pointer; }
+@keyframes unfold { from { transform:scaleY(.2); opacity:0 } to { transform:scaleY(1); opacity:1 } }
+'''
+three=open(os.path.join(HERE,'vendor','three.min.js')).read()
+cfg=open(os.path.join(HERE,'config3d.js')).read()
+game=open(os.path.join(HERE,'game3d.js')).read()
+story=open(os.path.join(HERE,'story3d.js')).read()
+html=f'''<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Стригаль 3D</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+{css}{extra}</style>
+</head>
+<body>{body}<script>
+{cfg}</script>
+<script>
+{audio}</script>
+<script>
+{three}</script>
+<script>
+{story}</script>
+<script>
+{game}</script>
+</body>
+</html>
+'''
+open(os.path.join(ROOT,'index3d.html'),'w').write(html)
+print(len(html))

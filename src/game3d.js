@@ -1,0 +1,1457 @@
+'use strict';
+/* ============================================================
+   СТРИГАЛЬ 3D — вид от первого лица, пиксельный стиль
+   Улучшения живут в мире: верстак в сарае, мешок у двери, будка,
+   ворота загона, столы, рынок, доска найма, почтовый ящик.
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const RW = 480, RH = 270;
+const C = {
+  night: '#1d2b53', plum: '#7e2553', green: '#008751', brown: '#ab5236', dgrey: '#5f574f',
+  lgrey: '#c2c3c7', white: '#fff1e8', red: '#ff004d', orange: '#ffa300', yellow: '#ffec27',
+  lime: '#00e436', blue: '#29adff', lav: '#83769c', pink: '#ff77a8', peach: '#ffccaa',
+  grass2: '#12a156', grass3: '#0b7a41', wood: '#8a4326', woodL: '#c97a4a', hay: '#c9a04a', hay2: '#a8832f', dirt: '#d9b77e',
+  skin: '#ff9fc0', cyan: '#7df9ff',
+};
+const FONT = '8px "Press Start 2P", "Courier New", monospace';
+const TABLE_TOP = 0.8;            // высота поворотного стола
+const WOOL_TOTAL = 36;            // шерсти с одной овцы
+const GRAV = 18;
+
+// ---------- three: рендерер, сцена, камера ----------
+const cv = $('c');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1); renderer.setSize(RW, RH, false);
+const scene = new THREE.Scene();
+const SKY = 0x8fd3ff;
+scene.background = new THREE.Color(SKY);
+scene.fog = new THREE.Fog(SKY, 38, 90);
+const camera = new THREE.PerspectiveCamera(72, RW / RH, 0.05, 140);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+scene.add(new THREE.HemisphereLight(0xeaf6ff, 0xb5b08a, 0.85));
+const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40, 15); scene.add(sun);
+
+// ---------- сохранение ----------
+const SAVE_KEY = 'strigal8bit.v1';
+const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+function load() {
+  try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
+  if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
+  S.q = Object.assign({ active: {}, done: {}, offered: {}, seen: {}, cd: {}, season: 0, inbox: [] }, S.q || {});
+  // сколько овец у игрока: новая игра = 5; старое сохранение сохраняет прежнее стадо (было 20 + 6·уровень загона)
+  if (S.owned == null) S.owned = (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length) ? 20 + 6 * ((S.levels || {}).pen || 0) : CFG.START_SHEEP;
+}
+let inited = false;   // мир создан и S загружен: до выбора в меню сохранять нельзя, иначе пустой S затрёт сохранение
+function save() { if (!inited) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+// краткая сводка сохранения для меню (без побочных эффектов); null, если сохранения нет или оно повреждено
+function peekSave() {
+  try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && typeof j === 'object' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
+}
+const lvl = id => S.levels[id] || 0;
+
+// ---------- статистика ----------
+let ST = {};
+function calcStats() {
+  const t = TOOLS[lvl('tool')], tab = TABLES[lvl('tabletier')];
+  const dog = lvl('dog') > 0;
+  const happyBonus = dog && S.happy > 0 ? 0.1 + 0.1 * lvl('treats') : 0;
+  const auto = lvl('auto') > 0;
+  const w = t.w * (1 + 0.12 * lvl('wide'));
+  ST = {
+    w, h: t.h, rx: w + 0.03, ry: t.h + 0.03,                       // область стрижки (полуразмеры, м)
+    speed: t.s * (1 + 0.15 * lvl('sharp')) * tab.speed,
+    move: 4.2 * (1 + CARTS[lvl('cart')].sp),
+    cap: 60 + 40 * Math.min(lvl('str'), STR_MAX),
+    jump: JUMPS[lvl('jump')],
+    comboMax: 2 + 0.4 * lvl('rhythm'),
+    comboWin: 1.5 + 0.25 * lvl('rhythm'),
+    leash: 1 + lvl('herd'),
+    stations: 1 + lvl('stations'),
+    tier: lvl('tabletier'), tabRot: tab.rot, finishThr: tab.thr,
+    price: BREEDS[lvl('breed')].m * STALLS[lvl('stall')].m * SHOPS[lvl('shop')].m * (1 + happyBonus) * (auto ? 1.25 : 1),
+    regrow: CFG.REGROW_BASE / (1 + 0.3 * lvl('pasture')),
+    penCap: CFG.PEN_START + CFG.PEN_STEP * lvl('pen'),
+    golden: 0.02 + 0.015 * lvl('nose'),
+    helpers: lvl('helper'),
+    // подмастерье: скорость по инструменту + ПОЛОВИНА ваших «Острых лезвий» (+15% за ур.) и «Ширины захвата» (+12% за ур.)
+    helperRate: (0.27 + 0.15 * lvl('tool')) * (1 + 0.5 * 0.15 * lvl('sharp')) * (1 + 0.5 * 0.12 * lvl('wide')) * (auto ? 2 : 1),
+    conv: lvl('conv'), convInt: CONV[lvl('conv')].int * (auto ? 0.5 : 1),
+    dogInt: lvl('shepherd') ? DOG_INT[lvl('shepherd') - 1] : 0,
+    seller: lvl('seller'),
+    dog, auto,
+  };
+}
+
+// ---------- утилиты ----------
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+// Единый формат чисел во всём интерфейсе: 3M, 3.25M, 3.5M, 30.75M, 12.3K.
+// Баланс и награды отбрасывают остаток (floor), цены округляются вверх (up=true). Поэтому, если денег не хватает,
+// показанный баланс всегда строго меньше показанной цены (2 999 999 больше не выглядит как «3M»).
+const FMT_UNITS = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
+function fmt(n, up) {
+  n = up ? Math.ceil(n - 1e-9) : Math.floor(n + 1e-9);
+  if (n < 10000) return String(n);
+  let ui = FMT_UNITS.findIndex(u => n >= u[0]), dec = FMT_UNITS[ui][1] === 'K' ? 1 : 2, f = 10 ** dec;
+  let x = (up ? Math.ceil(n / FMT_UNITS[ui][0] * f - 1e-9) : Math.floor(n / FMT_UNITS[ui][0] * f + 1e-9)) / f;
+  if (x >= 1000 && ui > 0) { ui--; x = x / 1000; dec = 2; }            // 1000K -> 1M
+  return x.toFixed(dec).replace(/\.?0+$/, '') + FMT_UNITS[ui][1];
+}
+// Точная сумма с пробелами: 3 250 000 (для подсказок при наведении)
+const exact = n => String(Math.floor(n + 1e-9)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+function angLerp(a, b, k) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + d * k; }
+function angStep(a, b, maxStep) { const d = ((b - a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; return a + clamp(d, -maxStep, maxStep); }
+let seed = 777;
+const srnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+const rnd0 = (a, b) => a + srnd() * (b - a);
+
+// ---------- материалы и примитивы ----------
+const _m = {};
+const mat = hex => _m[hex] || (_m[hex] = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) }));
+const wmat = hex => _m['w' + hex] || (_m['w' + hex] = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), emissive: new THREE.Color(hex).multiplyScalar(0.25) }));
+const flat = hex => _m['f' + hex] || (_m['f' + hex] = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex) }));
+const decal = (hex, n = 1) => _m['d' + hex + n] || (_m['d' + hex + n] =
+  new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n }));
+const UNIT = new THREE.BoxGeometry(1, 1, 1);
+function box(parent, w, h, d, color, x, y, z, m) {
+  const o = new THREE.Mesh(UNIT, m || mat(color)); o.scale.set(w, h, d); o.position.set(x, y, z);
+  if (parent) parent.add(o); return o;
+}
+function flatPlane(w, d, hex, x, z, n = 1, y = 0.01, parent = scene) {
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), decal(hex, n));
+  o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); parent.add(o); return o;
+}
+const signs = [];
+function makeSign(text, w, h, bg, fg, parent, x, y, z, rotY = 0) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = Math.round(128 * h / w);
+  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  const draw = () => {
+    const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+    g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(2, 2, c.width - 4, c.height - 4);
+    g.fillStyle = fg; g.font = FONT.replace('8px', text.length > 6 ? '11px' : '14px'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, c.width / 2, c.height / 2 + 1); tex.needsUpdate = true;
+  };
+  draw(); signs.push(draw);
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  o.position.set(x, y, z); o.rotation.y = rotY; parent.add(o); return o;
+}
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => signs.forEach(f => f()));
+
+// ---------- мир ----------
+const colliders = [];
+const solid = (x1, z1, x2, z2, h = 9, pen = false) => colliders.push({ x1, z1, x2, z2, h, pen });
+const BOUNDS = { x1: -34, x2: 34, z1: -26, z2: 24 };
+const PEN = { x1: -21, x2: -9, z1: -7, z2: 7 };
+const MARKET = { x: 19.5, z: 2.0 };
+const BELT_A = { x: -7.6, z: 0 }, BELT_B = { x: -1.8, z: -4.4 };   // лента конвейера: от ворот к столам
+const OBJ = {}, OBJ_ROOTS = [];
+function reg(id, root, y, opts) { root.userData.obj = id; if (!OBJ[id]) OBJ[id] = Object.assign({ id, root, y }, opts || {}); OBJ_ROOTS.push(root); }
+const clouds = [];
+let mailFlag = null, convParts = { chute: [], rail: [], belt: [], lamp: [] }, beltTex = null;
+
+// Загон растёт вместе с поголовьем: на каждую овцу остаётся не меньше PEN_AREA_PER_SHEEP м² (как на старте: 168 м² на 20 овец).
+const PEN_AREA_PER_SHEEP = 8.4;
+function penDims(level) {
+  const n = Math.max(CFG.PEN_START + CFG.PEN_STEP * level, S.owned), area = n * PEN_AREA_PER_SHEEP;
+  return { n, W: Math.round(Math.sqrt(area * 12 / 14) * 2) / 2, H: Math.round(Math.sqrt(area * 14 / 12) * 2) / 2 };
+}
+let penGroup = null, penBuilt = '';
+function buildPen(level) {
+  if (penGroup) scene.remove(penGroup);
+  for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].pen) colliders.splice(i, 1);
+  const { W, H, n: penN } = penDims(level);
+  penGroup = new THREE.Group(); scene.add(penGroup); penBuilt = penN + ':' + level;
+  PEN.x1 = -9 - W; PEN.x2 = -9; PEN.z1 = -H / 2; PEN.z2 = H / 2;               // восточная граница (ворота) всегда на месте, растём на запад и в стороны
+  const fx1 = PEN.x1 - 1, fx2 = -8, fz1 = PEN.z1 - 1, fz2 = PEN.z2 + 1;
+  flatPlane(fx2 - fx1 + 0.6, fz2 - fz1 + 0.6, C.hay, (fx1 + fx2) / 2, (fz1 + fz2) / 2, 2, 0.01, penGroup);
+  let r = 4242; const pr = () => (r = (r * 1664525 + 1013904223) >>> 0) / 4294967296;
+  for (let i = 0, n = Math.round(90 * W * H / 168); i < n; i++)
+    flatPlane(0.3 + pr() * 0.6, 0.2 + pr() * 0.3, pr() < 0.5 ? C.hay2 : C.dirt, PEN.x1 + pr() * W, PEN.z1 + pr() * H, 3, 0.01, penGroup);
+  const fence = (x1, z1, x2, z2) => {
+    const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 2));
+    for (let i = 0; i <= n; i++) box(penGroup, 0.26, 1.25, 0.26, C.wood, x1 + (x2 - x1) * i / n, 0.62, z1 + (z2 - z1) * i / n);
+    const alongX = Math.abs(z2 - z1) < 0.01, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+    [0.45, 0.95].forEach(y => box(penGroup, alongX ? len : 0.1, 0.14, alongX ? 0.1 : len, C.brown, cx, y, cz));
+    solid(Math.min(x1, x2) - 0.2, Math.min(z1, z2) - 0.2, Math.max(x1, x2) + 0.2, Math.max(z1, z2) + 0.2, 1.25, true);
+  };
+  fence(fx1, fz1, fx2, fz1); fence(fx1, fz2, fx2, fz2); fence(fx1, fz1, fx1, fz2);
+  fence(-8, fz1, -8, -1.7); fence(-8, 1.7, -8, fz2);
+  box(penGroup, 0.35, 1.7, 0.35, C.woodL, -8, 0.85, -1.7); box(penGroup, 0.35, 1.7, 0.35, C.woodL, -8, 0.85, 1.7);
+}
+
+function buildWorld() {
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), mat(C.green));
+  ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  for (let i = 0; i < 110; i++) flatPlane(rnd0(1, 3.5), rnd0(1, 3.5), srnd() < 0.5 ? C.grass2 : C.grass3, rnd0(-45, 45), rnd0(-45, 40), 1);
+  const fcols = [C.white, C.yellow, C.pink, C.blue];
+  for (let i = 0; i < 160; i++) {
+    const x = rnd0(-40, 40), z = rnd0(-30, 30);
+    if (x > -33 && x < -7 && z > -14 && z < 14) continue;      // под загоном (с запасом на максимальный размер)
+    if (x > 12 && x < 26 && z > -19 && z < -5) continue;
+    box(scene, 0.12, 0.14, 0.12, fcols[(srnd() * 4) | 0], x, 0.07, z);
+  }
+  flatPlane(34, 3.2, C.dirt, 8, 0, 2);
+  flatPlane(15, 3.2, C.dirt, 5, -3.6, 2);
+  flatPlane(3.4, 7, C.dirt, 19, -2.5, 2);
+  buildPen(lvl('pen'));
+
+  buildBarn(); buildMarket(); buildProps(); buildConveyor();
+
+  // деревья, кусты, облака
+  for (let i = 0; i < 70; i++) {
+    const x = rnd0(-60, 60), z = rnd0(-50, 40);
+    if (x > -34 && x < 32 && z > -22 && z < 20) continue;
+    const t = new THREE.Group(); t.position.set(x, 0, z); scene.add(t);
+    const h = rnd0(1.6, 2.8);
+    box(t, 0.5, h, 0.5, C.wood, 0, h / 2, 0); box(t, 2.2, 1.4, 2.2, C.grass2, 0, h + 0.5, 0); box(t, 1.5, 1.2, 1.5, C.green, 0, h + 1.5, 0);
+  }
+  for (const [x, z] of [[24, 12], [-26, 12], [30, 5], [-28, -12], [8, 16], [-6, 14], [26, 8]]) {
+    box(scene, 1.5, 0.8, 1.2, C.grass2, x, 0.4, z); box(scene, 0.12, 0.12, 0.12, C.red, x + 0.4, 0.6, z + 0.62); box(scene, 0.12, 0.12, 0.12, C.red, x - 0.3, 0.5, z + 0.62);
+  }
+  for (let i = 0; i < 9; i++) {
+    const c = new THREE.Group(); c.position.set(rnd0(-70, 70), rnd0(26, 36), rnd0(-60, 20)); scene.add(c);
+    box(c, 7, 1.4, 3, C.white, 0, 0, 0, flat(C.white)); box(c, 4, 1.4, 2.5, C.white, 1.5, 1.2, 0.3, flat(C.white));
+    clouds.push(c);
+  }
+}
+
+// Сарай: открытый с фасада, внутри верстак с ножницами
+function buildBarn() {
+  const g = new THREE.Group(); g.position.set(19, 0, -12); scene.add(g);
+  box(g, 11.8, 0.06, 11.8, C.woodL, 0, 0.03, 0);
+  for (let x = -5.5; x <= 5.5; x += 1.1) box(g, 0.05, 0.02, 11.8, C.brown, x, 0.07, 0);
+  box(g, 12, 5, 0.3, C.red, 0, 2.5, -5.85);                                  // задняя стена
+  box(g, 0.3, 5, 12, C.red, -5.85, 2.5, 0); box(g, 0.3, 5, 12, C.red, 5.85, 2.5, 0);  // боковые
+  box(g, 3.5, 5, 0.3, C.red, -4.25, 2.5, 5.85); box(g, 3.5, 5, 0.3, C.red, 4.25, 2.5, 5.85);   // фасад по краям
+  box(g, 5, 1.4, 0.3, C.red, 0, 4.3, 5.85);                                  // над проёмом
+  for (let x = -5.5; x <= 5.5; x += 1) { box(g, 0.07, 5, 0.04, '#c0003c', x, 2.5, -5.68); if (Math.abs(x) > 2.6) box(g, 0.07, 5, 0.04, '#c0003c', x, 2.5, 6.02); }
+  for (let k = 0; k < 6; k++) { const w = 12 * (1 - (0.5 * k + 0.25) / 3); box(g, w, 0.5, 11.9, C.red, 0, 5.25 + 0.5 * k, 0); }
+  const r1 = box(g, 6.9, 0.35, 12.8, C.night, -3.05, 6.55, 0); r1.rotation.z = 0.45;
+  const r2 = box(g, 6.9, 0.35, 12.8, C.night, 3.05, 6.55, 0); r2.rotation.z = -0.45;
+  makeSign('САРАЙ', 3.6, 0.9, C.night, C.yellow, g, 0, 4.4, 6.03);
+  solid(13, -18.2, 25, -17.8, 5); solid(12.8, -18, 13.2, -6, 5); solid(24.8, -18, 25.2, -6, 5);
+  solid(13, -6.2, 16.5, -5.8, 5); solid(21.5, -6.2, 25, -5.8, 5);
+  // декор: тюки, бочки, фонарь
+  box(g, 1.2, 0.7, 1.0, C.hay, -4.6, 0.4, -4.4); box(g, 1.2, 0.7, 1.0, C.hay2, -4.6, 1.1, -4.4); box(g, 1.2, 0.7, 1.0, C.hay, -3.2, 0.4, -4.8);
+  box(g, 0.7, 0.9, 0.7, C.wood, 4.8, 0.45, -4.6); box(g, 0.7, 0.9, 0.7, C.woodL, 4.2, 0.45, -3.6); box(g, 0.7, 0.9, 0.7, C.wood, 4.9, 0.45, -3.5);
+  solid(13.6, -17.5, 16.4, -15.5, 1.2); solid(22.8, -17, 24.8, -14.8, 0.9);
+  box(g, 0.08, 1.2, 0.08, C.dgrey, 0, 4.4, -2); box(g, 0.4, 0.5, 0.4, C.yellow, 0, 3.6, -2, flat(C.yellow));
+
+  // ВЕРСТАК с ножницами
+  const bench = new THREE.Group(); bench.position.set(0, 0, -4.7); g.add(bench);
+  for (const sx of [-1.8, 1.8]) for (const sz of [-0.45, 0.45]) box(bench, 0.16, 0.95, 0.16, C.wood, sx, 0.475, sz);
+  box(bench, 4.1, 0.14, 1.2, C.woodL, 0, 1.0, 0); box(bench, 4.1, 0.1, 0.1, C.brown, 0, 0.55, 0.55);
+  box(bench, 4.1, 1.4, 0.1, C.brown, 0, 1.9, -0.7);                           // задняя панель
+  for (let i = 0; i < 6; i++) box(bench, 0.1, 0.5, 0.06, [C.lgrey, C.orange, C.blue][i % 3], -1.5 + i * 0.6, 2.05, -0.62);  // инструменты на панели
+  box(bench, 0.3, 0.2, 0.3, C.dgrey, -1.6, 1.17, -0.2);                       // точильный камень
+  box(bench, 0.5, 0.06, 0.5, C.dirt, 1.5, 1.07, 0.1);
+  const sc = buildToolModel(0); sc.scale.setScalar(3.6); sc.position.set(0, 1.1, 0.1); sc.rotation.y = 0.5; bench.add(sc);
+  solid(17, -17.4, 21, -16.2, 1.05);
+  reg('bench', bench, 2.9);
+  makeSign('ВЕРСТАК', 2.0, 0.5, C.night, C.yellow, g, 0, 3.35, -5.66);
+
+  // МЕШОК у двери (слева)
+  const bag = new THREE.Group(); bag.position.set(14.6, 0, -4.4); scene.add(bag);
+  box(bag, 0.9, 1.05, 0.65, C.hay, 0, 0.52, 0); box(bag, 0.7, 0.25, 0.5, C.hay2, 0, 1.15, 0); box(bag, 0.5, 0.12, 0.12, C.brown, 0, 1.0, 0.33);
+  box(bag, 0.12, 0.5, 0.06, C.brown, -0.25, 0.6, 0.34); box(bag, 0.12, 0.5, 0.06, C.brown, 0.25, 0.6, 0.34);
+  solid(14.1, -4.8, 15.1, -4.0, 1.2);
+  reg('bag', bag, 1.9);
+  makeSign('МЕШОК', 1.4, 0.4, C.night, C.yellow, bag, 0, 1.7, 0.1);
+
+  // ДОСКА НАЙМА (справа)
+  const board = new THREE.Group(); board.position.set(23.5, 0, -4.4); scene.add(board);
+  box(board, 0.16, 2.2, 0.16, C.wood, -0.8, 1.1, 0); box(board, 0.16, 2.2, 0.16, C.wood, 0.8, 1.1, 0);
+  box(board, 1.9, 1.3, 0.1, C.woodL, 0, 1.55, 0.06);
+  box(board, 0.5, 0.6, 0.02, C.white, -0.4, 1.6, 0.13); box(board, 0.45, 0.5, 0.02, C.yellow, 0.2, 1.7, 0.13); box(board, 0.4, 0.45, 0.02, C.pink, 0.5, 1.4, 0.13);
+  makeSign('НАЙМ', 1.5, 0.4, C.night, C.yellow, board, 0, 2.45, 0.1);
+  solid(22.6, -4.7, 24.4, -4.1, 2);
+  reg('board', board, 3.0);
+}
+
+function buildMarket() {
+  const mk = new THREE.Group(); mk.position.set(19.5, 0, 3.5); scene.add(mk);
+  box(mk, 4, 1.05, 1.2, C.woodL, 0, 0.52, 0); box(mk, 4.1, 0.12, 1.3, C.wood, 0, 1.08, 0);
+  for (const sx of [-1.9, 1.9]) for (const sz of [-0.55, 0.55]) box(mk, 0.14, 2.8, 0.14, C.wood, sx, 1.4, sz);
+  for (let i = 0; i < 8; i++) { const s = box(mk, 0.55, 0.1, 1.9, i % 2 ? C.white : C.red, -1.93 + i * 0.55, 2.85, -0.1); s.rotation.x = 0.12; }
+  box(mk, 4.4, 0.4, 0.1, C.red, 0, 2.7, -1.15);
+  box(mk, 0.7, 0.45, 0.5, C.white, -1.2, 1.38, 0); box(mk, 0.6, 0.35, 0.45, C.lgrey, -0.5, 1.33, 0.1); box(mk, 0.8, 0.5, 0.5, C.white, 0.5, 1.42, 0); box(mk, 0.5, 0.3, 0.4, C.pink, 1.3, 1.3, 0);
+  const sign = makeSign('РЫНОК', 3.2, 0.8, C.night, C.yellow, mk, 0, 2.2, -0.68, Math.PI);
+  solid(17.5, 2.9, 21.5, 4.1, 1.1);
+  reg('market', sign, 0.9);
+}
+
+function buildProps() {
+  // БУДКА (справа от дорожки)
+  const k = new THREE.Group(); k.position.set(25.4, 0, -0.6); scene.add(k);
+  box(k, 1.6, 1.0, 1.5, C.woodL, 0, 0.5, 0); box(k, 0.7, 0.75, 0.05, C.night, -0.82, 0.4, 0);
+  const a = box(k, 1.1, 0.12, 1.8, C.red, -0.45, 1.3, 0); a.rotation.z = 0.7; const b2 = box(k, 1.1, 0.12, 1.8, C.red, 0.45, 1.3, 0); b2.rotation.z = -0.7;
+  box(k, 0.5, 0.12, 0.5, C.lgrey, -1.4, 0.06, 0.9); box(k, 0.4, 0.04, 0.4, C.brown, -1.4, 0.13, 0.9);
+  // табличка на двух стойках перед будкой: на стенке её перекрывал скат крыши (нижний край крыши ≈ 0,95 м)
+  box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.2); box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.9);
+  makeSign('ПЁС', 1.0, 0.4, C.night, C.yellow, k, -1.3, 0.95, -0.55, -Math.PI / 2);
+  solid(24.6, -1.4, 26.2, 0.2, 1.3); solid(24.05, -1.55, 24.2, -0.7, 1.2);
+  reg('kennel', k, 2.6);
+
+  // ПОЧТОВЫЙ ЯЩИК у дорожки
+  const m = new THREE.Group(); m.position.set(6.4, 0, 2.9); scene.add(m);
+  box(m, 0.14, 1.2, 0.14, C.wood, 0, 0.6, 0); box(m, 0.55, 0.42, 0.95, C.blue, 0, 1.4, 0); box(m, 0.55, 0.12, 0.95, C.night, 0, 1.66, 0);
+  box(m, 0.4, 0.28, 0.05, C.night, 0, 1.4, 0.49);
+  mailFlag = new THREE.Group(); mailFlag.position.set(0.3, 1.45, 0.1); m.add(mailFlag);
+  box(mailFlag, 0.04, 0.4, 0.04, C.dgrey, 0, 0.2, 0); box(mailFlag, 0.2, 0.13, 0.03, C.red, 0.1, 0.36, 0);
+  solid(6.1, 2.6, 6.7, 3.2, 1.2);
+  reg('mail', m, 2.3);
+
+  // ЗАГОН: вывеска у ворот
+  const p = new THREE.Group(); p.position.set(-6.2, 0, -2.6); scene.add(p);
+  box(p, 0.14, 1.6, 0.14, C.wood, 0, 0.8, -0.55); box(p, 0.14, 1.6, 0.14, C.wood, 0, 0.8, 0.55);
+  makeSign('ЗАГОН', 1.4, 0.55, C.night, C.yellow, p, 0.1, 1.5, 0, Math.PI / 2);
+  solid(-6.5, -3.3, -5.9, -1.9, 1.7);
+  reg('pen', p, 2.3);
+
+  // СТОЛЫ: указатель
+  const t = new THREE.Group(); t.position.set(-2.1, 0, -4.8); scene.add(t);
+  box(t, 0.14, 1.6, 0.14, C.wood, 0, 0.8, 0);
+  makeSign('СТОЛЫ', 1.4, 0.55, C.night, C.yellow, t, 0, 1.5, 0.1);
+  solid(-2.3, -5.0, -1.9, -4.6, 1.7);
+  reg('tables', t, 2.3);
+}
+
+// Конвейер: детали включаются по уровню улучшения «Конвейер»
+function buildConveyor() {
+  const g = new THREE.Group(); scene.add(g);
+  const ch = new THREE.Group(); ch.position.set(-7.4, 0, 0); g.add(ch);        // лоток у ворот (ур. 1)
+  const c1 = box(ch, 1.6, 0.12, 2.0, C.woodL, -0.4, 0.35, 0); c1.rotation.z = -0.25; box(ch, 0.1, 0.5, 2.0, C.brown, -0.4, 0.55, 1.05); box(ch, 0.1, 0.5, 2.0, C.brown, -0.4, 0.55, -1.05);
+  convParts.chute.push(ch);
+  const dx = BELT_B.x - BELT_A.x, dz = BELT_B.z - BELT_A.z, len = Math.hypot(dx, dz), ang = Math.atan2(dx, dz), cx = (BELT_A.x + BELT_B.x) / 2, cz = (BELT_A.z + BELT_B.z) / 2;
+  const rl = new THREE.Group(); g.add(rl);                                      // перила (ур. 2)
+  const side = new THREE.Group(); side.position.set(cx, 0, cz); side.rotation.y = ang; rl.add(side);
+  for (const sx of [-0.75, 0.75]) { box(side, 0.08, 0.5, len, C.brown, sx, 0.4, 0); for (let i = 0; i <= 6; i++) box(side, 0.1, 0.6, 0.1, C.wood, sx, 0.3, -len / 2 + len * i / 6); }
+  convParts.rail.push(rl);
+  const cvc = document.createElement('canvas'); cvc.width = 16; cvc.height = 16; const cg = cvc.getContext('2d');   // лента (ур. 3)
+  cg.fillStyle = '#3a3f55'; cg.fillRect(0, 0, 16, 16); cg.fillStyle = '#5f6a8a'; cg.fillRect(0, 0, 16, 3); cg.fillStyle = '#ffec27'; cg.fillRect(6, 8, 4, 2); cg.fillRect(5, 10, 6, 2); cg.fillRect(4, 12, 8, 2);
+  beltTex = new THREE.CanvasTexture(cvc); beltTex.magFilter = THREE.NearestFilter; beltTex.minFilter = THREE.NearestFilter; beltTex.wrapS = beltTex.wrapT = THREE.RepeatWrapping; beltTex.repeat.set(1, len / 1.2);
+  const bg = new THREE.Group(); bg.position.set(cx, 0.09, cz); bg.rotation.y = ang; g.add(bg);
+  const bp = new THREE.Mesh(new THREE.PlaneGeometry(1.4, len), new THREE.MeshBasicMaterial({ map: beltTex })); bp.rotation.x = -Math.PI / 2; bg.add(bp);
+  convParts.belt.push(bg);
+  const lg = new THREE.Group(); g.add(lg);                                      // фонари (ур. 4)
+  for (let i = 0; i <= 3; i++) { const lx = BELT_A.x + dx * i / 3, lz = BELT_A.z + dz * i / 3; box(lg, 0.1, 1.4, 0.1, C.dgrey, lx + 0.9, 0.7, lz); box(lg, 0.3, 0.3, 0.3, C.cyan, lx + 0.9, 1.5, lz, flat(C.cyan)); }
+  convParts.lamp.push(lg);
+}
+function syncConv() {
+  const l = ST.conv;
+  convParts.chute.forEach(o => o.visible = l >= 1); convParts.rail.forEach(o => o.visible = l >= 2);
+  convParts.belt.forEach(o => o.visible = l >= 3); convParts.lamp.forEach(o => o.visible = l >= 4);
+}
+
+// ---------- люди, пёс, овцы ----------
+function makePerson(shirt, hat, pants) {
+  const g = new THREE.Group();
+  box(g, 0.17, 0.55, 0.2, C.night, -0.1, 0.28, 0); box(g, 0.17, 0.55, 0.2, pants, 0.1, 0.28, 0);
+  box(g, 0.44, 0.62, 0.26, shirt, 0, 0.88, 0);
+  box(g, 0.28, 0.28, 0.28, C.peach, 0, 1.36, 0);
+  box(g, 0.05, 0.05, 0.02, C.night, -0.07, 1.38, 0.15); box(g, 0.05, 0.05, 0.02, C.night, 0.07, 1.38, 0.15);
+  box(g, 0.3, 0.1, 0.3, hat, 0, 1.55, 0); box(g, 0.42, 0.04, 0.42, hat, 0, 1.5, 0);
+  const arm = new THREE.Group(); arm.position.set(0.28, 1.12, 0); box(arm, 0.12, 0.5, 0.12, shirt, 0, -0.22, 0); box(arm, 0.14, 0.14, 0.14, C.peach, 0, -0.5, 0);
+  g.add(arm); g.userData.arm = arm; scene.add(g); return g;
+}
+function makeDog() {
+  const g = new THREE.Group();
+  box(g, 0.7, 0.32, 0.28, C.brown, 0, 0.42, 0); box(g, 0.3, 0.28, 0.26, C.brown, 0.42, 0.62, 0);
+  box(g, 0.12, 0.1, 0.2, C.peach, 0.6, 0.58, 0); box(g, 0.06, 0.06, 0.04, C.night, 0.5, 0.7, 0.14); box(g, 0.06, 0.06, 0.04, C.night, 0.5, 0.7, -0.14);
+  box(g, 0.1, 0.16, 0.08, C.night, 0.38, 0.8, 0.12); box(g, 0.1, 0.16, 0.08, C.night, 0.38, 0.8, -0.12);
+  for (const [x, z] of [[0.25, 0.1], [0.25, -0.1], [-0.25, 0.1], [-0.25, -0.1]]) box(g, 0.1, 0.3, 0.1, C.brown, x, 0.15, z);
+  const tail = new THREE.Group(); tail.position.set(-0.36, 0.52, 0); box(tail, 0.28, 0.07, 0.07, C.brown, -0.12, 0.05, 0); g.add(tail); g.userData.tail = tail;
+  scene.add(g); return g;
+}
+function makeSheepMesh() {
+  const g = new THREE.Group();
+  const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0, wmat(C.white));
+  box(g, 0.3, 0.3, 0.32, C.dgrey, 0.6, 0.82, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, -0.1);
+  box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, 0.2); box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, -0.2);
+  for (const [x, z] of [[0.3, 0.2], [0.3, -0.2], [-0.3, 0.2], [-0.3, -0.2]]) box(g, 0.13, 0.4, 0.13, C.night, x, 0.2, z);
+  const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }));
+  sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
+  g.userData.wool = wool; scene.add(g); return g;
+}
+function applyLook(s) {
+  const w = s.mesh.userData.wool, shorn = !s.ready;
+  w.material = shorn ? mat(C.skin) : wmat(s.golden ? C.yellow : SHEEP_KINDS[s.kind || 'normal'].coat);
+  w.scale.set(shorn ? 0.82 : 0.95, shorn ? 0.46 : 0.62, shorn ? 0.5 : 0.66);
+  w.position.y = shorn ? 0.58 : 0.68;
+}
+
+// воксельная овца на столе: ~240 кубиков шерсти, срезаются по одному
+function makeVoxSheep(golden, kind = 'normal') {
+  const g = new THREE.Group();
+  const a = { x: 0.62, y: 0.35, z: 0.33 }, cy = 0.78, step = 0.088, cube = 0.112;
+  const skin = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), mat(C.skin));
+  skin.scale.set(a.x * 0.74, a.y * 0.74, a.z * 0.74); skin.position.y = cy; g.add(skin);
+  box(g, 0.34, 0.32, 0.34, C.dgrey, 0.78, cy + 0.12, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, -0.1);
+  box(g, 0.05, 0.05, 0.02, C.night, 0.99, cy + 0.17, 0.1); box(g, 0.05, 0.05, 0.02, C.night, 0.99, cy + 0.17, -0.1);
+  box(g, 0.1, 0.08, 0.1, C.dgrey, 0.72, cy + 0.34, 0.22); box(g, 0.1, 0.08, 0.1, C.dgrey, 0.72, cy + 0.34, -0.22);
+  box(g, 0.1, 0.07, 0.08, C.pink, 0.96, cy + 0.02, 0);
+  for (const [x, z] of [[0.36, 0.2], [0.36, -0.2], [-0.36, 0.2], [-0.36, -0.2]]) box(g, 0.14, cy - a.y * 0.74 + 0.08, 0.14, C.night, x, (cy - a.y * 0.74) / 2, z);
+  const pts = [];
+  for (let x = -a.x; x <= a.x; x += step) for (let y = -a.y; y <= a.y; y += step) for (let z = -a.z; z <= a.z; z += step) {
+    const e = (x / a.x) ** 2 + (y / a.y) ** 2 + (z / a.z) ** 2;
+    if (e >= 0.5 && e <= 1 && y > -a.y * 0.55) pts.push({ x, y: y + cy, z });
+  }
+  const N = pts.length;
+  const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x383838 }), N);
+  inst.frustumCulled = false;
+  const coat = SHEEP_KINDS[kind].coat, base = new THREE.Color(golden ? C.yellow : coat), alt = new THREE.Color(golden ? C.orange : (kind === 'normal' ? C.lgrey : C.lav));
+  const hp0 = CFG.CELL_HP * WOOL_TOTAL / N * 0.6;
+  const v = { ts: new Float32Array(N), g, inst, N, pts, hp0, hp: new Float32Array(N).fill(hp0), by: new Uint8Array(N), alive: N, a, cy, cube, step, golden,
+              kindMult: SHEEP_KINDS[kind].m, order: [], ptr: 0, manual: 0, dirty: true, glow: false, cent: null, centT: 0 };
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < N; i++) {
+    inst.setColorAt(i, (srnd() < 0.3 ? alt : base).clone().lerp(base, srnd() * 0.5));
+    dummy.position.set(pts[i].x, pts[i].y, pts[i].z); dummy.scale.setScalar(cube); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
+  }
+  inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
+  v.col0 = inst.instanceColor.array.slice();
+  g.add(inst);
+  v.order = pts.map((_, i) => i).sort((p, q) => pts[p].x - pts[q].x || pts[p].y - pts[q].y);
+  v.dummy = dummy;
+  return v;
+}
+function setCube(v, i) {
+  const d = v.dummy, p = v.pts[i];
+  d.position.set(p.x, p.y, p.z);
+  d.scale.setScalar(v.hp[i] <= 0 ? 0 : v.cube * (0.45 + 0.55 * clamp(v.hp[i] / v.hp0, 0, 1)));
+  d.updateMatrix(); v.inst.setMatrixAt(i, d.matrix); v.dirty = true;
+}
+// луч взгляда в локальных осях овцы (нормализован) + базис камеры для формы захвата
+const _lo = new THREE.Vector3(), _ld = new THREE.Vector3(), _lr = new THREE.Vector3(), _lu = new THREE.Vector3();
+function ellT(o, d, cy, ax, ay, az) {
+  const px = o.x / ax, py = (o.y - cy) / ay, pz = o.z / az, qx = d.x / ax, qy = d.y / ay, qz = d.z / az;
+  const A = qx * qx + qy * qy + qz * qz, B = 2 * (px * qx + py * qy + pz * qz), Cc = px * px + py * py + pz * pz - 1;
+  const D = B * B - 4 * A * Cc; if (D < 0) return null;
+  const sq = Math.sqrt(D), t1 = (-B - sq) / (2 * A), t2 = (-B + sq) / (2 * A);
+  return t1 >= 0 ? t1 : (t2 >= 0 ? 0 : null);
+}
+function rayVox(v, ox, oy, oz, dx, dy, dz) {
+  v.g.updateMatrixWorld(true);
+  _lo.set(ox, oy, oz); v.g.worldToLocal(_lo);
+  _ld.set(ox + dx, oy + dy, oz + dz); v.g.worldToLocal(_ld); _ld.sub(_lo).normalize();
+  const t = ellT(_lo, _ld, v.cy, v.a.x * 0.9 + 0.1, v.a.y * 0.9 + 0.1, v.a.z * 0.9 + 0.1);
+  if (t === null || t > 3.2) return null;
+  const ts = ellT(_lo, _ld, v.cy, v.a.x * 0.78, v.a.y * 0.78, v.a.z * 0.78);
+  const cy_ = Math.cos(player.yaw), sy_ = Math.sin(player.yaw), cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+  _lr.set(ox + cy_, oy, oz - sy_); v.g.worldToLocal(_lr); _lr.sub(_lo).normalize();
+  _lu.set(ox + sy_ * sp, oy + cp, oz + cy_ * sp); v.g.worldToLocal(_lu); _lu.sub(_lo).normalize();
+  return { t, ts, ox: _lo.x, oy: _lo.y, oz: _lo.z, dx: _ld.x, dy: _ld.y, dz: _ld.z, rx: _lr.x, ry: _lr.y, rz: _lr.z, ux: _lu.x, uy: _lu.y, uz: _lu.z };
+}
+
+// ---------- сущности ----------
+const sheep = [], leash = [];
+const player = { x: 2, z: -2.2, y: 0, vy: 0, onGround: true, yaw: 0, pitch: 0.05, bob: 0, moving: false };
+const dog = { x: 0, z: 0, ang: 0, moving: false, mesh: null };
+const combo = { n: 0, t: 0 };
+const timers = { conv: 0, dog: 0, seller: 0, courier: 0, save: 0, snip: 0, hint: 0, mark: 0 };
+const stations = [];
+let helperMeshes = [], sellerMesh = null, arrow = null;
+const markers = {};
+let aff = {};   // что можно купить прямо сейчас, по панелям
+
+function buildStations() {
+  for (let i = 0; i < 4; i++) {
+    const x = 3.4 * i, z = -6;
+    const t = new THREE.Group(); t.position.set(x, 0, z); scene.add(t);
+    for (const sx of [-0.85, 0.85]) for (const sz of [-0.5, 0.5]) box(t, 0.14, 0.66, 0.14, C.wood, sx, 0.33, sz);
+    const topMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(C.woodL) }), discMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(C.lgrey) });
+    box(t, 2.0, 0.14, 1.2, C.woodL, 0, 0.71, 0, topMat); box(t, 2.0, 0.05, 0.05, C.brown, 0, 0.64, 0.6);
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.72, 0.07, 14), discMat); disc.position.y = 0.765; t.add(disc);
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.03, 14), mat(C.dgrey)); ring.position.y = 0.73; t.add(ring);
+    t.userData.click = false; t.userData.obj = 'tables'; OBJ_ROOTS.push(t);
+    const ghost = new THREE.Mesh(UNIT, new THREE.MeshBasicMaterial({ color: 0xfff1e8, transparent: true, opacity: 0.12, depthWrite: false }));
+    ghost.scale.set(2, 0.85, 1.2); ghost.position.set(x, 0.42, z); scene.add(ghost);
+    stations.push({ x, z, i, table: t, ghost, topMat, discMat, sheep: null, incoming: null, vox: null, work: 0, col: null });
+  }
+}
+function syncStations() {
+  stations.forEach((st, i) => {
+    const on = i < ST.stations;
+    st.table.visible = on; st.ghost.visible = !on;
+    if (on && !st.col) { st.col = true; solid(st.x - 1.1, st.z - 0.7, st.x + 1.1, st.z + 0.7, 0.85); }
+  });
+}
+function syncStaff() {
+  while (helperMeshes.length < ST.helpers) helperMeshes.push(makePerson(C.lime, C.lgrey, C.plum));
+  helperMeshes.forEach((p, i) => {
+    const st = stations[i % ST.stations], k = (i / ST.stations) | 0;
+    p.position.set(st.x - 0.9 + k * 0.9, 0, st.z - 1.15); p.rotation.y = 0; p.userData.st = st;
+  });
+  if (lvl('seller') && !sellerMesh) { sellerMesh = makePerson(C.yellow, C.red, C.dgrey); sellerMesh.position.set(MARKET.x, 0, 4.65); sellerMesh.rotation.y = Math.PI; }
+  if (ST.dog && !dog.mesh) { dog.mesh = makeDog(); dog.x = player.x + 1; dog.z = player.z + 1; }
+}
+
+function randPen() { return { x: rnd(PEN.x1 + 1.2, PEN.x2 - 1.2), z: rnd(PEN.z1 + 1.2, PEN.z2 - 1.2) }; }
+function newSheep(ready = true, kind = 'normal') {
+  const p = randPen();
+  const s = { x: p.x, z: p.z, tx: p.x, tz: p.z, state: 'pen', ready, golden: false, wait: rnd(0, 3), regrow: ready ? 0 : rnd(5, 40),
+              ang: rnd(0, 6.28), y: 0, hop: rnd(0, 6), st: null, tab: null, keepReady: false, viaB: false, kind, mesh: makeSheepMesh() };
+  applyLook(s); sheep.push(s); return s;
+}
+// Состав стада: чемпионские, породистые, остальные обычные (порядок при загрузке сохранения)
+function kindForIndex(i) { return i < S.kinds.champ ? 'champ' : i < S.kinds.champ + S.kinds.bred ? 'bred' : 'normal'; }
+function syncPen() {
+  const lv = lvl('pen'); if (penBuilt !== penDims(lv).n + ':' + lv) buildPen(lv);
+  while (sheep.length < S.owned) newSheep(true, kindForIndex(sheep.length));
+}
+// Новая овца в стадо (покупка или награда). Награда может превысить вместимость загона: загон подстроится, купить новых нельзя, пока не расширите.
+function addSheep(kind = 'normal', ready = true) {
+  S.owned++; if (kind !== 'normal') S.kinds[kind] = (S.kinds[kind] || 0) + 1;
+  const s = newSheep(ready, kind); emit(s.x, 1.2, s.z, 10, [C.white, C.yellow, C.pink], 1.4, 0.07, 1); return s;
+}
+const staticM = () => BREEDS[lvl('breed')].m * STALLS[lvl('stall')].m * SHOPS[lvl('shop')].m;
+const curSheepPrice = () => sheepPrice(S.bought, staticM());
+function buySheep(count) {
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    if (S.owned >= ST.penCap) break;
+    const price = curSheepPrice(); if (S.coins < price) break;
+    S.coins -= price; S.bought++; addSheep('normal'); n++;
+  }
+  if (!n) { Sound.error(); toast(S.owned >= ST.penCap ? 'ЗАГОН ПОЛОН: РАСШИРЬТЕ ЗАГОН' : 'НЕ ХВАТАЕТ МОНЕТ НА ОВЦУ'); return; }
+  Sound.buy(); toast(n === 1 ? 'ОВЦА КУПЛЕНА!' : 'КУПЛЕНО ОВЕЦ: ' + n); calcStats(); save(); renderPanel();
+}
+
+// ---------- частицы (клочья шерсти) ----------
+const PMAX = 260;
+const pInst = new THREE.InstancedMesh(UNIT, new THREE.MeshBasicMaterial({ color: 0xffffff }), PMAX);
+pInst.frustumCulled = false; scene.add(pInst);
+const PD = Array.from({ length: PMAX }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s: 0.05, rot: 0 }));
+for (let i = 0; i < PMAX; i++) pInst.setColorAt(i, new THREE.Color(0xffffff));
+let pHead = 0; const _pd = new THREE.Object3D(), _pc = new THREE.Color();
+function emit(x, y, z, n, colors, spd = 1.5, size = 0.05, life = 0.9) {
+  for (let i = 0; i < n; i++) {
+    const p = PD[pHead], idx = pHead; pHead = (pHead + 1) % PMAX;
+    p.life = rnd(life * 0.6, life); p.x = x + rnd(-0.05, 0.05); p.y = y; p.z = z + rnd(-0.05, 0.05);
+    p.vx = rnd(-spd, spd); p.vy = rnd(0.2, spd * 1.6); p.vz = rnd(-spd, spd); p.s = size * rnd(0.7, 1.3); p.rot = rnd(0, 3);
+    pInst.setColorAt(idx, _pc.set(colors[(Math.random() * colors.length) | 0]));
+  }
+  pInst.instanceColor.needsUpdate = true;
+}
+function updateParticles(dt) {
+  for (let i = 0; i < PMAX; i++) {
+    const p = PD[i];
+    if (p.life > 0) {
+      p.life -= dt; p.vy -= 5.5 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < 0.03) { p.y = 0.03; p.vy = 0; p.vx *= 0.8; p.vz *= 0.8; }
+      _pd.position.set(p.x, p.y, p.z); _pd.rotation.set(p.rot * 2, p.rot, 0); _pd.scale.setScalar(p.s * Math.min(1, p.life * 3)); _pd.updateMatrix();
+    } else { _pd.position.set(0, -10, 0); _pd.scale.setScalar(0); _pd.updateMatrix(); }
+    pInst.setMatrixAt(i, _pd.matrix);
+  }
+  pInst.instanceMatrix.needsUpdate = true;
+}
+const _v = new THREE.Vector3();
+function floater(x, y, z, text, color = C.white) {
+  _v.set(x, y, z).project(camera); if (_v.z > 1) return;
+  const e = document.createElement('div'); e.className = 'fl'; e.textContent = text; e.style.color = color;
+  e.style.left = ((_v.x * 0.5 + 0.5) * 100) + '%'; e.style.top = ((-_v.y * 0.5 + 0.5) * 100) + '%';
+  $('fl').appendChild(e); setTimeout(() => e.remove(), 1300);
+}
+
+// ---------- ввод ----------
+const keys = {}, mouse = { down: false };
+let started = false, shopOpen = false, modalOpen = false, mailOpen = false, locked = false, FREE = false;
+const SENS = 0.0022;
+const active = () => started && !shopOpen && !modalOpen && !mailOpen && (locked || FREE);
+let rotIdle = 0;
+addEventListener('keydown', e => {
+  if (!started) return;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL') closeMail(); return; }
+  if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) closeModal(); return; }
+  if (shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') closePanel(); return; }
+  if (e.code === 'KeyL') openMail();
+  else if (e.code === 'KeyM') { Sound.toggle(); S.muted = Sound.muted; toast(Sound.muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ'); }
+  else if (e.code === 'KeyE') interact();
+  else if (e.code === 'KeyF') petDog();
+  else if (e.code === 'KeyG') releaseLeash();
+  else if (e.code === 'Space') jump();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
+addEventListener('mousemove', e => {
+  if (!locked || !active()) return;
+  player.yaw -= e.movementX * SENS; player.pitch = clamp(player.pitch - e.movementY * SENS, -1.35, 1.35);
+});
+addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  mouse.down = true;
+  if (active() && hov && hov.click && !aimed) openObject(hov.id);     // «тап» по объекту
+});
+addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
+addEventListener('wheel', e => { if (active()) rotateFocus(Math.sign(e.deltaY) * 0.45 * ST.tabRot); }, { passive: true });
+document.addEventListener('contextmenu', e => e.preventDefault());
+function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && document.pointerLockElement !== cv) cv.requestPointerLock(); } catch (e) {} }
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; syncLockHint(); });
+function syncLockHint() { $('lockhint').classList.toggle('hidden', !started || locked || FREE || shopOpen || modalOpen || mailOpen); }
+$('lockhint').addEventListener('mousedown', e => { e.stopPropagation(); relock(); });
+
+// ---------- прыжок ----------
+function jump() {
+  if (!active()) return;
+  if (!ST.jump) { toast('ПРЫЖОК: КУПИТЕ В МЕШКЕ У САРАЯ'); Sound.error(); return; }
+  if (player.onGround) { player.vy = Math.sqrt(2 * GRAV * ST.jump); player.onGround = false; Sound.jump(); }
+}
+function floorAt(x, z, y) {
+  let f = 0;
+  for (const c of colliders) if (x > c.x1 && x < c.x2 && z > c.z1 && z < c.z2 && c.h <= y + 0.35 && c.h > f) f = c.h;
+  return f;
+}
+
+// ---------- действия ----------
+const MARKET_R = 4.2;
+function woolValue() { return (S.wool + S.stock) * ST.price; }
+function sell(fromBag = true) {
+  const amount = (fromBag ? S.wool : 0) + S.stock; if (amount <= 0) return false;
+  const coins = amount * ST.price;
+  S.coins += coins; if (fromBag) S.wool = 0; S.stock = 0; salesLog.push({ t: gclock, c: coins }); qTrack('sell', coins);
+  floater(MARKET.x, 2.4, MARKET.z + 0.4, '+' + fmt(coins), C.yellow);
+  emit(MARKET.x, 1.5, 3.4, 12, [C.yellow, C.orange], 2, 0.07, 0.9); Sound.coin();
+  return true;
+}
+function freeStation(nearX, nearZ) {
+  let best = null, bd = 1e9;
+  for (let i = 0; i < ST.stations; i++) {
+    const st = stations[i]; if (st.sheep || st.incoming) continue;
+    const d = nearX === undefined ? i : dist2(nearX, nearZ, st.x, st.z);
+    if (d < bd) { bd = d; best = st; }
+  }
+  return best;
+}
+// Состояния стола: free (свободен), reserved (к нему идёт овца), busy (на нём овца). Один стол: не больше одной овцы.
+const stationState = st => st.sheep ? 'busy' : st.incoming ? 'reserved' : 'free';
+function sendToStation(sh, st) {
+  if (stationState(st) !== 'free') return false;           // защита от двойного назначения
+  sh.state = 'walk'; sh.st = st; sh.tab = st; sh.viaB = false; st.incoming = sh; return true;
+}
+function releaseReservation(st) { st.incoming = null; }       // снять резерв (овца не дошла или назначение отменено)
+function blockedStationNear(x, z) {                           // ближайший недоступный стол рядом с игроком
+  let best = null, bd = 3.6;
+  for (let i = 0; i < ST.stations; i++) { const st = stations[i], d = dist2(x, z, st.x, st.z); if (stationState(st) !== 'free' && d < bd) { bd = d; best = st; } }
+  return best;
+}
+function fetchToStation(preferGold) {
+  const st = freeStation(); if (!st) return false;
+  let ready = sheep.filter(s => s.state === 'pen' && s.ready); if (!ready.length) return false;
+  if (preferGold) { const g = ready.filter(s => s.golden); if (g.length) ready = g; }
+  sendToStation(ready[(Math.random() * ready.length) | 0], st); return true;
+}
+function releaseLeash() {
+  if (!leash.length) return;
+  leash.forEach(s => { s.state = 'leave'; const p = randPen(); s.tx = p.x; s.tz = p.z; s.keepReady = true; });
+  leash.length = 0; toast('ОВЦЫ ОТПУЩЕНЫ');
+}
+function petDog() {
+  if (!ST.dog) return;
+  if (dist2(player.x, player.z, dog.x, dog.z) > 2.6) { toast('ПЁС СЛИШКОМ ДАЛЕКО'); return; }
+  S.happy = Math.min(100, S.happy + 35); qTrack('pet');
+  emit(dog.x, 1.0, dog.z, 8, [C.pink, C.red], 1.2, 0.08, 1.1);
+  floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.pet();
+}
+// Какую овцу взять: ту, на которую смотрит прицел (до 3,4 м, угол до ~23°), золотая в приоритете; иначе ближайшая в 2,6 м.
+function nearestReady() {
+  const cp = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp, ey = 1.62 + player.y;
+  let aim = null, bs = 1e9, near = null, nd = 2.6;
+  for (const s of sheep) {
+    if (s.state !== 'pen' || !s.ready) continue;
+    const vx = s.x - player.x, vy = 0.8 - ey, vz = s.z - player.z, d = Math.hypot(vx, vy, vz), hd = Math.hypot(vx, vz);
+    if (hd < nd) { nd = hd; near = s; }
+    if (d < 3.4) { const ang = Math.acos(clamp((vx * fx + vy * fy + vz * fz) / d, -1, 1)), sc = ang - (s.golden ? 0.08 : 0); if (ang < 0.4 && sc < bs) { bs = sc; aim = s; } }
+  }
+  return aim || near;
+}
+// объект в центре экрана (луч взгляда): верстак, мешок, будка, ящик и т.д.
+const rcast = new THREE.Raycaster(); rcast.far = 4.6; const CENTER = new THREE.Vector2(0, 0);
+let hov = null;
+function hoverObject() {
+  rcast.setFromCamera(CENTER, camera);
+  const hits = rcast.intersectObjects(OBJ_ROOTS, true); if (!hits.length) return null;
+  let o = hits[0].object; while (o && !(o.userData && o.userData.obj)) o = o.parent;
+  return o ? { id: o.userData.obj, click: o.userData.click !== false } : null;
+}
+function objName(id) { return id === 'mail' ? 'ПОЧТОВЫЙ ЯЩИК' : PANELS[id].title; }
+function openObject(id) { if (id === 'mail') openMail(); else openPanel(id); }
+function context() {
+  const { x, z } = player;
+  const placeable = leash.length && (() => { const st = freeStation(x, z); return st && dist2(x, z, st.x, st.z) < 3.6 ? st : null; })();
+  const blockedHint = leash.length && !placeable ? blockedStationNear(x, z) : null;
+  if (hov && !(hov.id === 'tables' && (placeable || blockedHint))) {
+    const extra = hov.id === 'mail' ? (unread() ? ` (НОВЫХ: ${unread()})` : '') : ': УЛУЧШЕНИЯ';
+    return { label: '[E' + (hov.click ? ' / ЛКМ' : '') + '] ' + objName(hov.id) + extra, noKey: true, act: () => openObject(hov.id) };
+  }
+  if (dist2(x, z, MARKET.x, MARKET.z) < MARKET_R)
+    return { label: woolValue() > 0 ? `ПРОДАТЬ ШЕРСТЬ (+${fmt(woolValue())})` : 'НЕЧЕГО ПРОДАВАТЬ', act: () => { if (!sell()) { Sound.error(); toast('МЕШОК ПУСТ'); } } };
+  if (placeable) return { label: 'ПОСТАВИТЬ ОВЦУ НА СТОЛ', act: () => { if (sendToStation(leash[0], placeable)) { leash.shift(); Sound.place(); } else { Sound.error(); toast('СТОЛ УЖЕ ЗАНЯТ'); } } };
+  const blocked = leash.length ? blockedStationNear(x, z) : null;
+  if (blocked) { const rs = stationState(blocked) === 'reserved'; return { label: rs ? `СТОЛ №${blocked.i + 1} ЗАРЕЗЕРВИРОВАН: К НЕМУ УЖЕ ИДЁТ ОВЦА` : `СТОЛ №${blocked.i + 1} ЗАНЯТ: НА НЁМ ОВЦА`, noKey: true, act: () => { Sound.error(); toast(rs ? 'К СТОЛУ УЖЕ ИДЁТ ОВЦА, ВОЗЬМИТЕ ДРУГОЙ' : 'НА СТОЛЕ УЖЕ ЕСТЬ ОВЦА'); } }; }
+  if (leash.length < ST.leash) {
+    const sh = nearestReady();
+    if (sh) return { label: `ВЗЯТЬ ОВЦУ (${leash.length + 1}/${ST.leash})`, sh, act: () => { sh.state = 'leash'; leash.push(sh); Sound.grab(); floater(sh.x, 1.5, sh.z, 'БЭ!', C.white); } };
+  }
+  return null;
+}
+function interact() { const c = context(); if (c) c.act(); }
+// какой стол «в фокусе»: ближайший по направлению взгляда
+function focusStation() {
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  let best = null, bs = 0.5;
+  for (let i = 0; i < ST.stations; i++) {
+    const st = stations[i]; if (!st.vox) continue;
+    const dx = st.x - player.x, dz = st.z - player.z, d = Math.hypot(dx, dz); if (d > 4.5) continue;
+    const sc = (dx * fx + dz * fz) / (d || 1) - d * 0.03; if (sc > bs) { bs = sc; best = st; }
+  }
+  return best;
+}
+function rotateFocus(amount) { const st = focusStation(); if (st) { st.vox.g.rotation.y += amount; rotIdle = 0; } }
+
+// ---------- стрижка ----------
+function comboMult() { return 1 + (ST.comboMax - 1) * Math.min(1, combo.n / 30); }
+const _cd = new THREE.Vector3();
+function cutCube(v, i, by, st) {
+  v.hp[i] = 0; v.alive--; v.by[i] = by; setCube(v, i);
+  const u = WOOL_TOTAL / v.N * (v.golden ? CFG.GOLD_MULT : 1) * v.kindMult;
+  _cd.set(v.pts[i].x, v.pts[i].y, v.pts[i].z); v.g.updateMatrixWorld(true); v.g.localToWorld(_cd);
+  const cols = v.golden ? [C.yellow, C.orange, C.white] : [C.white, C.lgrey, C.white];
+  if (by === 1) {
+    combo.n += WOOL_TOTAL / v.N; combo.t = ST.comboWin; v.manual++; if (S.q) qTrack('combo', comboMult());
+    S.wool = Math.min(ST.cap, S.wool + u * comboMult());
+    emit(_cd.x, _cd.y, _cd.z, 3, cols, 1.6, 0.07, 1.0);
+    if (Math.floor(combo.n / 10) !== Math.floor((combo.n - WOOL_TOTAL / v.N) / 10)) floater(_cd.x, _cd.y + 0.2, _cd.z, '×' + comboMult().toFixed(1), C.orange);
+  } else {
+    S.stock += u; emit(_cd.x, _cd.y, _cd.z, 1, cols, 1, 0.06, 0.7);
+  }
+}
+let aimed = false, aimStation = null;
+const _dir = new THREE.Vector3();
+function manualShear(dt) {
+  aimed = false; aimStation = null;
+  camera.getWorldDirection(_dir);
+  let best = null;
+  for (let i = 0; i < ST.stations; i++) {
+    const st = stations[i], v = st.vox; if (!v) continue;
+    const h = rayVox(v, camera.position.x, camera.position.y, camera.position.z, _dir.x, _dir.y, _dir.z);
+    if (h && (!best || h.t < best.h.t)) best = { st, v, h };
+  }
+  if (!best) return false;
+  aimed = true; aimStation = best.st;
+  if (!mouse.down) return true;
+  const { v, h, st } = best;
+  const ax = ST.rx, ay = ST.ry; let cut = false, blocked = false, tmin = 1e9;
+  // область захвата: эллипс размером с инструмент вокруг луча взгляда
+  for (let i = 0; i < v.N; i++) {
+    v.ts[i] = -1; if (v.hp[i] <= 0) continue;
+    const p = v.pts[i], vx = p.x - h.ox, vy = p.y - h.oy, vz = p.z - h.oz;
+    const t = vx * h.dx + vy * h.dy + vz * h.dz; if (t <= 0) continue;
+    const qx = vx - t * h.dx, qy = vy - t * h.dy, qz = vz - t * h.dz;
+    const px = (qx * h.rx + qy * h.ry + qz * h.rz) / ax, py = (qx * h.ux + qy * h.uy + qz * h.uz) / ay;
+    if (px * px + py * py > 1) continue;
+    v.ts[i] = t; if (t < tmin) tmin = t;
+  }
+  const tmax = tmin + 0.15, tskin = h.ts === null ? 1e9 : h.ts + 0.05;
+  for (let i = 0; i < v.N; i++) {
+    const t = v.ts[i]; if (t < 0 || t > tmax || t > tskin) continue;
+    if (S.wool >= ST.cap) { blocked = true; continue; }
+    cut = true; v.hp[i] -= ST.speed * dt; setCube(v, i);
+    if (v.hp[i] <= 0) {
+      cutCube(v, i, 1, st);
+      if (timers.snip <= 0) { Sound.snip(combo.n); timers.snip = 0.05; }
+      if (v.golden) Sound.gold();
+    }
+  }
+  if (cut) toolKick = 1;
+  if (blocked && !cut && timers.hint <= 0) { timers.hint = 2; toast('МЕШОК ПОЛОН — ОТНЕСИТЕ ШЕРСТЬ НА РЫНОК!'); Sound.error(); }
+  return true;
+}
+function autoShear(dt) {
+  let budget = ST.helpers * ST.helperRate * CFG.CELL_HP * dt;
+  for (let k = 0; k < ST.stations && budget > 0; k++) {
+    const st = stations[k], v = st.vox; if (!v) continue;
+    while (v.ptr < v.order.length && budget > 0) {
+      const i = v.order[v.ptr];
+      if (v.hp[i] <= 0) { v.ptr++; continue; }
+      const take = Math.min(budget, v.hp[i]); v.hp[i] -= take; budget -= take; st.work = 0.2; setCube(v, i);
+      if (v.hp[i] <= 0.00001) { v.hp[i] = 0.0001; cutCube(v, i, 2, st); v.ptr++; }
+    }
+  }
+}
+function finishSheep(st) {
+  const sh = st.sheep, v = st.vox;
+  scene.remove(v.g); if (v.inst.dispose) v.inst.dispose();
+  st.sheep = null; st.vox = null;
+  sh.mesh.visible = true; sh.state = 'leave'; const p = randPen(); sh.tx = p.x; sh.tz = p.z; sh.ready = false; sh.keepReady = false;
+  const wasGold = sh.golden; sh.golden = false; applyLook(sh);
+  S.sheared++; shearLog.push(gclock);
+  const cleanShear = v.manual >= v.N * 0.86;
+  qTrack('shear'); qTrack('clean', cleanShear); if (wasGold) qTrack('gold');
+  emit(st.x, 1.6, st.z, 14, [C.white, C.pink], 2, 0.08, 1);
+  if (cleanShear) {
+    const bonus = Math.round(WOOL_TOTAL * 0.5 * (wasGold ? CFG.GOLD_MULT : 1) * v.kindMult);
+    S.stock += bonus; shake = 1; Sound.done();
+    floater(st.x, 2.3, st.z + 0.5, 'ЧИСТО! +' + fmt(bonus), C.lime);
+    emit(st.x, 1.8, st.z, 22, [C.lime, C.yellow, C.white], 3, 0.09, 1.2);
+  }
+}
+let shake = 0, toolKick = 0;
+// столы 2+ уровня: подсветка последней шерсти; 3+: авто-поворот к непостриженной стороне
+const _gc = new THREE.Color(0xff9a3c), _tc = new THREE.Color();
+function updateTables(dt, now) {
+  for (const st of stations) {
+    const v = st.vox; if (!v) continue;
+    const left = v.alive / v.N;
+    if (ST.tier >= 2) {
+      const want = left <= 0.18 && left > 0;
+      if (want || v.glow) {
+        const on = want && Math.sin(now / 140) > 0, arr = v.inst.instanceColor.array;
+        for (let i = 0; i < v.N; i++) {
+          if (v.hp[i] <= 0) continue;
+          const j = i * 3; if (on) { arr[j] = _gc.r; arr[j + 1] = _gc.g; arr[j + 2] = _gc.b; } else { arr[j] = v.col0[j]; arr[j + 1] = v.col0[j + 1]; arr[j + 2] = v.col0[j + 2]; }
+        }
+        v.inst.instanceColor.needsUpdate = true; v.glow = want;
+      }
+    }
+    if (ST.tier >= 3 && rotIdle > 0.8 && v.alive > 0 && !(st === focusStation() && (keys.KeyZ || keys.KeyX))) {
+      v.centT -= dt;
+      if (v.centT <= 0 || !v.cent) {
+        v.centT = 0.3; let cx = 0, cz = 0, n = 0;
+        for (let i = 0; i < v.N; i++) if (v.hp[i] > 0) { cx += v.pts[i].x; cz += v.pts[i].z; n++; }
+        v.cent = n ? { x: cx / n, z: cz / n } : null;
+      }
+      if (v.cent && Math.hypot(v.cent.x, v.cent.z) > 0.06) {
+        const a = Math.atan2(v.cent.z, v.cent.x), ap = Math.atan2(player.z - st.z, player.x - st.x);
+        v.g.rotation.y = angStep(v.g.rotation.y, a - ap, dt * (ST.tier >= 4 ? 2.0 : 1.1));
+      }
+    }
+  }
+}
+
+// ---------- задания: сюжетные, побочные, чемпионат ----------
+const QMAP = {}; QUESTS.forEach(q => QMAP[q.id] = q);
+let gclock = 0, qTimer = 0;                                         // игровое время (с), таймер проверки новых заданий
+const salesLog = [], shearLog = [];
+function pruneLogs() { const lim = gclock - 600; while (salesLog.length && salesLog[0].t < lim) salesLog.shift(); while (shearLog.length && shearLog[0] < lim) shearLog.shift(); }
+// текущий доход (монет/с) и темп стрижки (овец/мин) за последние 10 минут: по ним масштабируются цели и награды
+function incomeRate() { pruneLogs(); if (salesLog.length < 2) return 0; return salesLog.reduce((a, e) => a + e.c, 0) / Math.max(60, gclock - salesLog[0].t); }
+function ratePerMin() { pruneLogs(); if (shearLog.length < 3) return 1.2; return clamp(shearLog.length / Math.max(60, gclock - shearLog[0]) * 60, 0.6, 30); }
+const needOf = s => typeof s.n === 'function' ? s.n() : s.n;
+function qUnlocked(q) {
+  const u = q.unlock || {};
+  return !(u.after && !u.after.every(id => S.q.done[id])) && !(u.sheared && S.sheared < u.sheared) && !(u.dog && lvl('dog') < u.dog) && !(u.tool != null && lvl('tool') < u.tool);
+}
+function qAvailable(q) {
+  if (S.q.active[q.id] || S.q.offered[q.id]) return false;
+  if (S.q.done[q.id] && !q.repeat) return false;
+  return !(S.q.cd[q.id] > 0);
+}
+function offerQuest(q) {
+  S.q.offered[q.id] = true; delete S.q.seen[q.id]; S.q.inbox.unshift({ k: 'offer', id: q.id }); S.q.inbox.length = Math.min(S.q.inbox.length, 40);
+  toast((q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : 'НОВОЕ ЗАДАНИЕ: ') + q.title.toUpperCase() + ' (ПОЧТА)'); Sound.ding();
+}
+function checkQuests() {
+  // сюжетные задания и чемпионат предлагаются всегда; побочных одновременно в ожидании не больше трёх, чтобы не заваливать ящик
+  let side = Object.keys(S.q.offered).filter(id => QMAP[id].kind === 'side').length;
+  for (const q of QUESTS) {
+    if (q.kind === 'side' && side >= 3) continue;
+    if (qAvailable(q) && qUnlocked(q)) { offerQuest(q); if (q.kind === 'side') side++; }
+  }
+}
+function startStage(id) { const a = S.q.active[id], st = QMAP[id].stages[a.stage]; a.p = st.t === 'own' ? S.owned : st.t === 'buy' ? lvl(st.id) : 0; a.t = 0; }
+function acceptQuest(id) {
+  const q = QMAP[id]; if (!q || !S.q.offered[id]) return;
+  if (!q.stages.length) { delete S.q.offered[id]; completeQuest(q); return; }         // информационное письмо: «принять» = прочитать
+  if (Object.keys(S.q.active).length >= 3) { toast('УЖЕ 3 АКТИВНЫХ ЗАДАНИЯ: ВЫПОЛНИТЕ ИЛИ ДОЖДИТЕСЬ'); Sound.error(); return; }
+  S.q.active[id] = { stage: 0, p: 0, t: 0, need: q.stages.map(needOf) };
+  delete S.q.offered[id]; startStage(id); toast('ЗАДАНИЕ ПРИНЯТО: ' + q.title.toUpperCase()); Sound.place(); save();
+}
+function qTrack(type, val = 1) {
+  for (const id in S.q.active) {
+    const a = S.q.active[id], st = QMAP[id].stages[a.stage]; if (!st || st.t !== type) continue;
+    if (type === 'combo') a.p = Math.max(a.p, val); else if (type === 'clean') a.p = val ? a.p + 1 : 0; else a.p += val;
+  }
+}
+function failQuest(id) {
+  const q = QMAP[id]; delete S.q.active[id];
+  toast('НЕ УСПЕЛИ: ' + q.title.toUpperCase() + '. НИЧЕГО НЕ ПОТЕРЯНО, ПОПРОБУЙТЕ СНОВА');
+  if (q.repeat) S.q.cd[id] = Math.round(q.repeat.cooldown * (q.kind === 'champ' ? 0.1 : 0.4));          // после неудачи повтор быстрее
+  else { S.q.offered[id] = true; S.q.inbox.unshift({ k: 'offer', id }); }                              // сюжетное: предлагается заново сразу
+  Sound.error();
+}
+// части награды: {ic, text}. final = true считает монеты по текущему доходу (так же, как при выдаче)
+function questCoins(q) { const r = q.reward || {}; return r.coins ? Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))) : 0; }
+function rewardParts(q) {
+  const r = q.reward || {}, parts = [], c = questCoins(q);
+  if (c) parts.push({ ic: 'coin', text: '+' + fmt(c) + ' монет' });
+  if (r.sheep) parts.push({ ic: 'sheep', text: (r.sheep.n > 1 ? '+' + r.sheep.n + ' овцы' : '+1 овца') + ': ' + SHEEP_KINDS[r.sheep.kind].n.toLowerCase() });
+  return parts;
+}
+function showReward(q, parts) {
+  const box = $('reward'), el = document.createElement('div'); el.className = 'rw';
+  el.innerHTML = `<div class="rt">ЗАДАНИЕ ВЫПОЛНЕНО</div><div class="rq">${q.title}</div>` + parts.map(p => `<div class="rl"><img src="${iconURL(p.ic)}"><span>${p.text.toUpperCase()}</span></div>`).join('');
+  box.appendChild(el); setTimeout(() => el.remove(), 6900);
+  const hc = $('h-coins').parentElement; hc.classList.remove('gain'); void hc.offsetWidth; hc.classList.add('gain'); setTimeout(() => hc.classList.remove('gain'), 1600);
+}
+function completeQuest(q) {
+  S.q.done[q.id] = (S.q.done[q.id] || 0) + 1;
+  const r = q.reward || {}, parts = rewardParts(q), plain = [];
+  if (r.coins) { S.coins += questCoins(q); plain.push(fmt(questCoins(q)) + ' монет'); }
+  if (r.sheep) { for (let i = 0; i < (r.sheep.n || 1); i++) addSheep(r.sheep.kind); plain.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); }
+  if (q.repeat) { S.q.cd[q.id] = q.repeat.cooldown; if (q.repeat.seasonal) S.q.season++; }
+  S.q.inbox.unshift({ k: 'done', id: q.id, reward: plain.join(' и '), season: S.q.season });
+  S.q.inbox.length = Math.min(S.q.inbox.length, 40);
+  if (q.stages.length && parts.length) showReward(q, parts); else toast((q.stages.length ? 'ЗАДАНИЕ ВЫПОЛНЕНО: ' : 'ПРОЧИТАНО: ') + q.title.toUpperCase());
+  Sound.win(); emit(6.4, 2.0, 2.9, 16, [C.yellow, C.lime, C.white], 1.8, 0.08, 1.3);
+  save();
+}
+function tickQuests(dt) {
+  gclock += dt;
+  for (const id in S.q.cd) { S.q.cd[id] -= dt; if (S.q.cd[id] <= 0) delete S.q.cd[id]; }
+  for (const id of Object.keys(S.q.active)) {
+    const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; if (!st) continue;
+    if (st.t === 'own') a.p = S.owned; else if (st.t === 'buy') a.p = lvl(st.id);
+    a.t += dt;
+    if (a.p >= a.need[a.stage] - 1e-9) {
+      a.stage++;
+      if (a.stage >= q.stages.length) { delete S.q.active[id]; completeQuest(q); }
+      else { startStage(id); toast('РАУНД ПРОЙДЕН! ДАЛЬШЕ: ' + (q.stages[a.stage].name || '').toUpperCase()); Sound.done(); }
+    } else if (st.time && a.t > st.time) failQuest(id);
+  }
+  qTimer -= dt; if (qTimer <= 0) { qTimer = 1; checkQuests(); }
+}
+const qFill = (q, a) => {
+  const need = a ? a.need : q.stages.map(needOf), s0 = q.stages.find(s => s.time);
+  return q.offer.replace('{n}', q.stages[0] ? (q.stages[0].t === 'combo' ? '×' + need[0] : q.stages[0].t === 'sell' ? fmt(need[0], true) : need[0]) : '').replace('{t}', s0 ? Math.round(s0.time / 60) : '').replace('{season}', (S.q.season || 0) + 1);
+};
+function fmtProg(st, p, need) { return st.t === 'combo' ? `×${p.toFixed(1)} / ×${need}` : st.t === 'sell' ? `${fmt(p)} / ${fmt(need, true)}` : `${Math.floor(p)} / ${need}`; }
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function rewardText(q) {
+  const r = q.reward || {}, t = []; if (r.coins) { const c = Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))); t.push('монеты (сейчас около ' + fmt(c) + ')'); }
+  if (r.sheep) t.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); return t.join(' + ') || 'нет';
+}
+const QTYPE = { shear: 'остричь овец', clean: 'чистых стрижек подряд', combo: 'комбо', gold: 'золотых овец', pet: 'погладить пса', sell: 'монет с продажи', own: 'овец у вас', buy: 'улучшение' };
+function renderTracker() {
+  const el = $('qtrack'), ids = Object.keys(S.q.active);
+  const html = ids.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage], left = st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : '';
+    const what = st.t === 'buy' ? (ITEMS.find(i => i.id === st.id) || {}).name : QTYPE[st.t];
+    return `<div class="qt${st.time && st.time - a.t < 30 ? ' hot' : ''}"><b>${q.title}${q.stages.length > 1 ? ' (' + (a.stage + 1) + '/' + q.stages.length + ')' : ''}</b><br>${what}: ${fmtProg(st, a.p, a.need[a.stage])}${left}<br><span class="qrw">Награда: ${rewardParts(q).map(p => p.text.replace('+', '')).join(' + ') || 'нет'}</span></div>`; }).join('');
+  if (el._h !== html) { el.innerHTML = html; el._h = html; } el.style.display = ids.length ? '' : 'none';
+}
+
+// ---------- письма из деревни Овсянка ----------
+const LETTERS = [
+  { at: 3,   who: 'Староста Ермолай', text: 'Дорогой стригаль! Зима близко, а в Овсянке ни одного тёплого носка. Говорят, у вас целое стадо. Остригите сколько сможете, на рынке за шерсть заплатят монетой.' },
+  { at: 15,  who: 'Бабушка Матрёна', text: 'Внучек, прялка скрипит, ждёт шерсти. Присылай побольше: свяжу варежки всей деревне. И пса гладь, если он у тебя есть. Собаки такое чувствуют.' },
+  { at: 40,  who: 'Ваня, 8 лет', text: 'Здравствуйте! Мама говорит, вы стрижёте быстрее всех. А можно потрогать золотую овцу? Я слышал, такие бывают. Правда, это не сказка?' },
+  { at: 80,  who: 'Кузнец Прохор', text: 'Ножницы затупятся, несите, наточу. А вообще приглядитесь к бритвенному станку, штука стоящая. На инструменте не экономят.' },
+  { at: 140, who: 'Торговка Зинаида', text: 'Шерсть у вас загляденье, беру всё. Совет: стригите ровно, без пропусков, и ритмично, одним махом. Рука не дрожит, а цена растёт.' },
+  { at: 220, who: 'Учитель Аристарх', text: 'Дети учатся считать на ваших овцах. Сегодня досчитали до двухсот. Спасибо за наглядное пособие.' },
+  { at: 330, who: 'Староста Ермолай', text: 'Холода на пороге. Купцы из города интересуются нашей пряжей. Наладите мастерскую, заработаем на всю деревню.' },
+  { at: 480, who: 'Бабушка Матрёна', text: 'Спина болит, а руки помнят. Связала шарф длиной в три аршина! Не стригите до ночи, помощники на то и нужны.' },
+  { at: 650, who: 'Ваня, 8 лет', text: 'Я видел золотую овцу! Она блестела на солнце. Правда-правда. Вырасту и стану стригалём, как вы.' },
+  { at: 820, who: 'Кузнец Прохор', text: 'Поставил на вашу повозку новую ось. Теперь возите хоть тонну. Овцы-то не кончаются.' },
+  { at: 950, who: 'Староста Ермолай', text: 'Осталось совсем немного. Вся Овсянка вас благодарит. Приходите на праздник первого снега.' },
+  { at: 1000, who: 'Вся деревня Овсянка', text: 'Ровно тысяча! Праздник первого снега теперь в вашу честь. В Овсянке тепло. Но овцы отрастают, так что без работы вы не останетесь.' },
+];
+const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; for (const id in S.q.offered) if (!S.q.seen[id]) n++; return n; };
+function checkLetters() {
+  while (S.letters < LETTERS.length && S.sheared >= LETTERS[S.letters].at) {
+    S.letters++; toast('В ПОЧТОВОМ ЯЩИКЕ НОВОЕ ПИСЬМО!'); Sound.ding();
+    emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
+  }
+}
+let typer = null;
+function openMail() {
+  if (shopOpen) closePanel(true);
+  mailOpen = true; try { document.exitPointerLock(); } catch (e) {}
+  $('mail').classList.remove('hidden'); syncLockHint(); Sound.place(); showMailList();
+}
+function closeMail() { mailOpen = false; clearInterval(typer); $('mail').classList.add('hidden'); relock(); syncLockHint(); save(); }
+function showMailList() {
+  clearInterval(typer);
+  const un = unread();
+  $('mail-title').textContent = 'ПОЧТОВЫЙ ЯЩИК';
+  const offered = Object.keys(S.q.offered), active = Object.keys(S.q.active);
+  const questCards = offered.map(id => { const q = QMAP[id]; return `<button class="env quest${S.q.seen[id] ? '' : ' new'}" data-q="${id}"><img src="${iconURL('helper')}"><span><b>${q.kind === 'champ' ? 'ЧЕМПИОНАТ' : q.kind === 'story' ? 'СЮЖЕТ' : 'ЗАДАНИЕ'}: ${q.title}</b><br><small>${q.who} · ${S.q.seen[id] ? 'ждёт ответа' : 'НОВОЕ'}</small></span></button>`; })
+    .concat(active.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; return `<button class="env quest active" data-q="${id}"><img src="${iconURL('conv')}"><span><b>${q.title}</b><br><small>В РАБОТЕ: ${fmtProg(st, a.p, a.need[a.stage])}${st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : ''}</small></span></button>`; }));
+  const doneRows = S.q.inbox.map((e, i) => ({ e, i })).filter(x => x.e.k === 'done').slice(0, 5);
+  const doneCards = doneRows.map(({ e, i }) => { const q = QMAP[e.id]; return `<button class="env" data-d="${i}"><img src="${iconURL('seller')}"><span><b>ИТОГ: ${q.title}</b><br><small>${q.who} · награда: ${e.reward || 'нет'}</small></span></button>`; });
+  const letterCards = LETTERS.slice(0, S.letters).map((l, i) => ({ l, i })).reverse().map(({ l, i }) =>
+    `<button class="env${S.readL[i] ? '' : ' new'}" data-l="${i}"><img src="${iconURL('mail')}"><span><b>${l.who}</b><br><small>${S.readL[i] ? 'прочитано' : 'НОВОЕ'}</small></span></button>`);
+  if (!questCards.length && !doneCards.length && !letterCards.length) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
+  $('mail-body').innerHTML = (un ? `<div class="mail-hint">Новых: ${un}. Нажмите, чтобы прочитать. Задания принимаются кнопкой в письме.</div>` : '') +
+    (questCards.length ? '<div class="mail-sec">ЗАДАНИЯ</div>' + questCards.join('') : '') +
+    (doneCards.length ? '<div class="mail-sec">ИТОГИ</div>' + doneCards.join('') : '') +
+    (letterCards.length ? '<div class="mail-sec">ПИСЬМА (' + S.letters + '/' + LETTERS.length + ')</div>' + letterCards.join('') : '');
+}
+function showPaper(from, title, text, extraHtml = '') {
+  $('mail-body').innerHTML = `<div class="paper"><div class="from">ОТ: ${from}</div>${title ? `<div class="ptitle">${title}</div>` : ''}<div class="txt" id="paper-txt"></div>${extraHtml}<div class="pbtns"><button id="mail-back">К ПОЧТЕ</button></div></div>`;
+  const el = $('paper-txt'); let k = 0; clearInterval(typer);
+  typer = setInterval(() => { k += 2; el.textContent = text.slice(0, k); if (k >= text.length) clearInterval(typer); }, 18);
+}
+function showLetter(i) { const l = LETTERS[i]; S.readL[i] = true; Sound.place(); showPaper(l.who, '', l.text); }
+function showQuest(id) {
+  const q = QMAP[id], a = S.q.active[id]; S.q.seen[id] = true; Sound.place();
+  const stages = q.stages.map((s, i) => { const nd = a ? a.need[i] : needOf(s); const what = s.t === 'buy' ? (ITEMS.find(x => x.id === s.id) || {}).name + ' ур. ' + nd : QTYPE[s.t] + ': ' + (s.t === 'combo' ? '×' + nd : s.t === 'sell' ? fmt(nd, true) : nd);
+    return `<div class="qrow">${q.stages.length > 1 ? (s.name || 'Этап ' + (i + 1)) + ': ' : 'Условие: '}${what}${s.time ? ' · на это ' + Math.round(s.time / 60) + ' мин' : ''}</div>`; }).join('');
+  const info = stages + `<div class="qrow">Награда: ${rewardText(q)}</div>` + (q.kind === 'champ' ? `<div class="qrow">Сезон ${(S.q.season || 0) + 1}. Проигрыш ничего не отнимает.</div>` : '');
+  const btn = S.q.offered[id] ? `<button id="mail-accept" data-id="${id}">${q.stages.length ? 'ПРИНЯТЬ ЗАДАНИЕ' : 'ПРОЧИТАНО'}</button>` : '';
+  showPaper(q.who, (q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : q.kind === 'story' ? 'СЮЖЕТ: ' : 'ЗАДАНИЕ: ') + q.title, qFill(q, a), info + btn);
+}
+function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, q.done + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
+$('mail').addEventListener('click', e => {
+  if (e.target.id === 'mail-close') return closeMail();
+  if (e.target.id === 'mail-back') return showMailList();
+  if (e.target.id === 'mail-accept') { acceptQuest(e.target.dataset.id); return showMailList(); }
+  const qb = e.target.closest('[data-q]'); if (qb) return showQuest(qb.dataset.q);
+  const db = e.target.closest('[data-d]'); if (db) return showDone(+db.dataset.d);
+  const b = e.target.closest('[data-l]'); if (b) showLetter(+b.dataset.l);
+});
+$('btn-letters').addEventListener('click', () => { if (mailOpen) closeMail(); else openMail(); });
+
+// ---------- обновление мира ----------
+function stepToward(o, tx, tz, speed, dt) {
+  const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz);
+  if (d < 0.08) return true;
+  const m = Math.min(d, speed * dt);
+  o.x += dx / d * m; o.z += dz / d * m; o.ang = angLerp(o.ang, Math.atan2(dz, dx), Math.min(1, dt * 8));
+  return d - m < 0.08;
+}
+function collide(p, r, y) {
+  for (const c of colliders) {
+    if (c.h <= y + 0.3) continue;            // через низкое можно перепрыгнуть или встать сверху
+    const cx = clamp(p.x, c.x1, c.x2), cz = clamp(p.z, c.z1, c.z2), dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+    if (d < r) {
+      if (d > 0.0001) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; }
+      else { const px = Math.min(p.x - c.x1, c.x2 - p.x), pz = Math.min(p.z - c.z1, c.z2 - p.z); if (px < pz) p.x += (p.x - c.x1 < c.x2 - p.x ? -1 : 1) * (px + r); else p.z += (p.z - c.z1 < c.z2 - p.z ? -1 : 1) * (pz + r); }
+    }
+  }
+  p.x = clamp(p.x, BOUNDS.x1, BOUNDS.x2); p.z = clamp(p.z, BOUNDS.z1, BOUNDS.z2);
+}
+function sheepY(s) {
+  if (!s.tab) return 0;
+  const d = dist2(s.x, s.z, s.tab.x, s.tab.z);
+  return TABLE_TOP * clamp(1 - (d - 0.5) / 1.5, 0, 1);
+}
+function update(dt, now) {
+  calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
+  const act = active();
+
+  // игрок: ходьба и прыжок
+  const mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  const mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  player.moving = act && (mx || mz);
+  if (player.moving) {
+    const l = Math.hypot(mx, mz), sp = ST.move * (keys.ShiftLeft || keys.ShiftRight ? 1.5 : 1);
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+    player.x += (fx * mz + rx * mx) / l * sp * dt; player.z += (fz * mz + rz * mx) / l * sp * dt;
+    player.bob += dt * 9 * (sp / ST.move);
+  }
+  collide(player, 0.4, player.y);
+  player.vy -= GRAV * dt; player.y += player.vy * dt;
+  const fl = floorAt(player.x, player.z, player.y);
+  if (player.y <= fl) { player.y = fl; player.vy = 0; player.onGround = true; } else if (player.y > fl + 0.02) player.onGround = false;
+  if (act) {
+    const rot = (keys.KeyX ? 1 : 0) - (keys.KeyZ ? 1 : 0);
+    if (rot) rotateFocus(rot * 2.2 * ST.tabRot * dt); else rotIdle += dt;
+  }
+
+  // пёс
+  if (ST.dog && dog.mesh) {
+    const bx = -Math.sin(player.yaw), bz = -Math.cos(player.yaw);
+    const tx = player.x - bx * 1.4 + bz * 0.8, tz = player.z - bz * 1.4 - bx * 0.8;
+    const d = dist2(tx, tz, dog.x, dog.z); dog.moving = d > 0.5;
+    if (dog.moving) { const sp = Math.min(d * 3, ST.move * 1.3); dog.x += (tx - dog.x) / d * sp * dt; dog.z += (tz - dog.z) / d * sp * dt; dog.ang = angLerp(dog.ang, Math.atan2(tz - dog.z, tx - dog.x), Math.min(1, dt * 8)); }
+    S.happy = Math.max(0, S.happy - (100 / 60) * (1 - 0.25 * lvl('treats')) * dt);
+  }
+
+  // столы: снять «висящий» резерв и покрасить по состоянию
+  for (const st of stations) {
+    if (st.incoming && (st.incoming.state !== 'walk' || st.incoming.st !== st)) releaseReservation(st);
+    const state = stationState(st), k = Math.min(1, dt * 8);
+    _tc.set(state === 'reserved' ? '#3c4160' : state === 'busy' ? '#8d93a6' : C.lgrey); st.discMat.color.lerp(_tc, k);
+    _tc.set(state === 'reserved' ? '#7a4a2e' : C.woodL); st.topMat.color.lerp(_tc, k);
+  }
+
+  // овцы
+  for (const sh of sheep) {
+    sh.hop += dt * 8;
+    if (sh.state === 'pen') {
+      if (!sh.ready) {
+        sh.regrow -= dt;
+        if (sh.regrow <= 0) { sh.ready = true; sh.golden = Math.random() < ST.golden; applyLook(sh); if (sh.golden) emit(sh.x, 1, sh.z, 12, [C.yellow, C.white], 1.4, 0.07, 1); }
+      }
+      sh.wait -= dt;
+      if (sh.wait <= 0) { const p = randPen(); sh.tx = p.x; sh.tz = p.z; sh.wait = rnd(2, 6); }
+      stepToward(sh, sh.tx, sh.tz, 0.7, dt);
+      if (sh.golden && Math.random() < dt * 4) emit(sh.x + rnd(-0.4, 0.4), 0.9 + rnd(0, 0.4), sh.z + rnd(-0.3, 0.3), 1, [C.yellow, C.white], 0.3, 0.05, 0.6);
+    } else if (sh.state === 'walk') {
+      const belt = ST.conv >= 3 && !sh.viaB;
+      if (belt) { if (stepToward(sh, BELT_B.x, BELT_B.z, 3.6, dt)) sh.viaB = true; }
+      else if (stepToward(sh, sh.st.x, sh.st.z, ST.conv >= 3 ? 3.6 : 2.6, dt)) {
+        sh.state = 'station'; sh.st.sheep = sh; sh.st.incoming = null; sh.mesh.visible = false;
+        const v = makeVoxSheep(sh.golden, sh.kind); v.g.position.set(sh.st.x, TABLE_TOP, sh.st.z); v.g.rotation.y = 0;
+        scene.add(v.g); sh.st.vox = v; emit(sh.st.x, 1.8, sh.st.z, 8, [C.white], 1, 0.06, 0.6);
+      }
+    } else if (sh.state === 'leave') {
+      if (stepToward(sh, sh.tx, sh.tz, 2.4, dt)) {
+        sh.state = 'pen'; sh.wait = rnd(1, 3); sh.tab = null;
+        if (!sh.keepReady) { sh.ready = false; sh.golden = false; sh.regrow = ST.regrow * rnd(0.8, 1.2); applyLook(sh); }
+        sh.keepReady = false;
+      }
+    }
+  }
+  // овцы в загоне не слипаются: мягко расталкиваем ближе 1,2 м
+  const pn = sheep.filter(s => s.state === 'pen'), SEP = 1.2, kk = Math.min(1, dt * 5);
+  for (let i = 0; i < pn.length; i++) for (let j = i + 1; j < pn.length; j++) {
+    const a = pn[i], c = pn[j]; let dx = c.x - a.x, dz = c.z - a.z, d = Math.hypot(dx, dz);
+    if (d >= SEP) continue;
+    if (d < 0.01) { const t = Math.random() * 6.28; dx = Math.cos(t); dz = Math.sin(t); d = 0.01; }
+    const push = (SEP - d) * 0.5 * kk, ux = dx / d, uz = dz / d;
+    a.x -= ux * push; a.z -= uz * push; c.x += ux * push; c.z += uz * push;
+  }
+  for (const s of pn) { s.x = clamp(s.x, PEN.x1 + 0.7, PEN.x2 - 0.7); s.z = clamp(s.z, PEN.z1 + 0.7, PEN.z2 - 0.7); }
+  leash.forEach((sh, i) => {
+    const bx = -Math.sin(player.yaw), bz = -Math.cos(player.yaw);
+    const tx = i === 0 ? player.x - bx * 1.3 : leash[i - 1].x - Math.cos(leash[i - 1].ang) * 0.95;
+    const tz = i === 0 ? player.z - bz * 1.3 : leash[i - 1].z - Math.sin(leash[i - 1].ang) * 0.95;
+    const d = dist2(tx, tz, sh.x, sh.z);
+    if (d > 0.5) { const k = Math.min(1, dt * 6); sh.x += (tx - sh.x) * k; sh.z += (tz - sh.z) * k; sh.ang = angLerp(sh.ang, Math.atan2(tz - sh.z, tx - sh.x), Math.min(1, dt * 6)); }
+    sh.tab = null;
+  });
+  for (const sh of sheep) {
+    if (!sh.mesh.visible) continue;
+    const moving = sh.state === 'walk' || sh.state === 'leave' || sh.state === 'leash';
+    const bob = Math.abs(Math.sin(sh.hop)) * (moving ? 0.07 : 0.0);
+    sh.mesh.position.set(sh.x, (sh.state === 'pen' ? 0 : sheepY(sh)) + bob, sh.z);
+    sh.mesh.rotation.y = -sh.ang;
+  }
+
+  // стрижка и автоматизация
+  if (act) manualShear(dt); else { aimed = false; aimStation = null; }
+  if (ST.helpers > 0) autoShear(dt);
+  if (ST.convInt) { timers.conv += dt; if (timers.conv >= ST.convInt) { timers.conv = 0; fetchToStation(ST.conv >= 4); } }
+  if (ST.dogInt) { timers.dog += dt; if (timers.dog >= ST.dogInt) { timers.dog = 0; if (fetchToStation()) { floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.bark(); } } }
+  if (ST.seller >= 1) { timers.seller += dt; if (timers.seller >= 4) { timers.seller = 0; if (S.stock > 0) sell(false); } }
+  if (ST.seller >= 2) { timers.courier += dt; if (timers.courier >= 6) { timers.courier = 0; if (S.wool > 0) sell(true); } }
+  for (const st of stations) if (st.vox && st.vox.alive <= st.vox.N * ST.finishThr) finishSheep(st);
+  for (const st of stations) if (st.work > 0) st.work -= dt;
+  updateTables(dt, now);
+  if (beltTex && ST.conv >= 3) beltTex.offset.y -= dt * 2.4;
+
+  if (combo.n > 0) { combo.t -= dt; if (combo.t <= 0) combo.n = 0; }
+  shake = Math.max(0, shake - dt * 3.5);
+  timers.snip -= dt; timers.hint -= dt;
+  updateParticles(dt);
+  checkLetters(); tickQuests(dt);
+  timers.save += dt; if (timers.save > 5) { timers.save = 0; save(); }
+  if (S.sheared >= CFG.FLOCK_TOTAL && !S.flags.won) {
+    S.flags.won = true; Sound.win();
+    showModal('ВСЁ СТАДО ОСТРИЖЕНО!', `Вы остригли ${CFG.FLOCK_TOTAL} овец. Деревня гордится вами!<br>Игра продолжается: копите на ${S.flags.autoDone ? 'новые рекорды' : 'АВТОФЕРМУ'}.`);
+  }
+  for (const st of stations) if (st.vox && st.vox.dirty) { st.vox.inst.instanceMatrix.needsUpdate = true; st.vox.dirty = false; }
+}
+
+// ---------- инструмент в руке ----------
+const hand = new THREE.Group(); camera.add(hand);
+let toolMesh = null, toolLevel = -1, toolPhase = 0;
+function buildToolModel(l) {
+  const g = new THREE.Group(), parts = {};
+  const metal = C.lgrey;
+  if (l === 0) { // ножницы
+    parts.b1 = box(null, 0.025, 0.012, 0.3, metal, 0, 0, -0.1); parts.b2 = box(null, 0.025, 0.012, 0.3, '#e8e8f0', 0, 0, -0.1);
+    const p1 = new THREE.Group(), p2 = new THREE.Group(); p1.add(parts.b1); p2.add(parts.b2);
+    box(p1, 0.04, 0.03, 0.07, C.orange, 0, 0, 0.1); box(p2, 0.04, 0.03, 0.07, C.orange, 0, 0, 0.1); p1.rotation.y = 0.06; p2.rotation.y = -0.06; g.add(p1, p2); parts.p1 = p1; parts.p2 = p2;
+  } else if (l === 1) { // нож цирюльника
+    box(g, 0.045, 0.04, 0.2, C.woodL, 0, 0, 0.08); box(g, 0.05, 0.05, 0.03, C.lgrey, 0, 0, -0.03); box(g, 0.03, 0.006, 0.3, '#e8e8f0', 0, 0, -0.2);
+  } else if (l === 2) { // бритвенный станок
+    box(g, 0.035, 0.035, 0.34, C.dgrey, 0, 0, 0.12); box(g, 0.11, 0.025, 0.05, C.lgrey, 0, 0, -0.07); box(g, 0.11, 0.01, 0.02, '#e8e8f0', 0, -0.015, -0.085);
+  } else if (l === 3) { // электромашинка
+    parts.body = box(g, 0.1, 0.09, 0.26, C.blue, 0, 0, 0.06); box(g, 0.11, 0.03, 0.04, C.lgrey, 0, -0.04, -0.09);
+    for (let i = -4; i <= 4; i++) box(g, 0.008, 0.03, 0.04, C.white, i * 0.012, -0.065, -0.11); box(g, 0.04, 0.02, 0.06, C.night, 0, 0.055, 0.04);
+  } else if (l === 4) { // проф. оборудование
+    parts.body = box(g, 0.12, 0.11, 0.34, C.night, 0, 0, 0.08); box(g, 0.125, 0.025, 0.2, C.orange, 0, 0.04, 0.06); box(g, 0.14, 0.04, 0.05, C.lgrey, 0, -0.05, -0.12);
+    for (let i = -5; i <= 5; i++) box(g, 0.008, 0.035, 0.05, C.white, i * 0.012, -0.08, -0.14); box(g, 0.025, 0.025, 0.2, C.dgrey, 0, 0.0, 0.34);
+  } else { // ионный триммер
+    parts.body = box(g, 0.13, 0.12, 0.38, C.plum, 0, 0, 0.08, flat(C.plum)); box(g, 0.14, 0.03, 0.3, C.cyan, 0, 0.065, 0.06, flat(C.cyan));
+    box(g, 0.16, 0.05, 0.06, C.cyan, 0, -0.05, -0.14, flat(C.cyan)); for (let i = -6; i <= 6; i++) box(g, 0.008, 0.04, 0.06, C.white, i * 0.012, -0.09, -0.16, flat(C.white));
+  }
+  g.userData.parts = parts; return g;
+}
+function updateTool(dt) {
+  const l = lvl('tool');
+  if (l !== toolLevel) { if (toolMesh) hand.remove(toolMesh); toolMesh = buildToolModel(l); hand.add(toolMesh); toolLevel = l; }
+  const cutting = toolKick > 0 && mouse.down; toolKick = Math.max(0, toolKick - dt * 6);
+  toolPhase += dt * (cutting ? 38 : 2);
+  const rest = { x: 0.3, y: -0.26, z: -0.55 }, aim = { x: 0.1, y: -0.17, z: -0.62 };
+  const t = aimed ? (mouse.down ? 1 : 0.6) : 0, k = Math.min(1, dt * 10);
+  hand.position.x += ((rest.x + (aim.x - rest.x) * t) - hand.position.x) * k;
+  hand.position.y += ((rest.y + (aim.y - rest.y) * t) - hand.position.y) * k;
+  hand.position.z += ((rest.z + (aim.z - rest.z) * t) - hand.position.z) * k;
+  hand.position.y += player.moving ? Math.sin(player.bob) * 0.012 : Math.sin(toolPhase * 0.3) * 0.002;
+  toolMesh.position.set(0, 0, 0);
+  toolMesh.rotation.set(-0.15 + (cutting ? Math.sin(toolPhase) * 0.03 : 0), (aimed ? 0.05 : 0.25), 0);
+  if (cutting) toolMesh.position.set(Math.sin(toolPhase * 1.3) * 0.004, Math.sin(toolPhase) * 0.004, 0);
+  const P = toolMesh.userData.parts;
+  if (P.p1) { const o = cutting ? 0.07 + (Math.sin(toolPhase) * 0.5 + 0.5) * 0.14 : 0.07; P.p1.rotation.y = o; P.p2.rotation.y = -o; }
+}
+
+// ---------- кадр ----------
+const arrowMat = flat(C.yellow), markMat = flat(C.lime), markMail = flat(C.yellow);
+const _wp = new THREE.Vector3();
+function updateVisuals(dt, now) {
+  const bob = player.moving ? Math.sin(player.bob) * 0.035 : 0;
+  const sx = shake > 0 ? (Math.random() - 0.5) * 0.06 * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * 0.06 * shake : 0;
+  camera.position.set(player.x + sx, 1.62 + player.y + bob + sy, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0);
+  camera.updateMatrixWorld(true);
+  updateTool(dt);
+  if (dog.mesh) {
+    dog.mesh.position.set(dog.x, dog.moving ? Math.abs(Math.sin(now / 80)) * 0.07 : 0, dog.z); dog.mesh.rotation.y = -dog.ang;
+    dog.mesh.userData.tail.rotation.y = Math.sin(now / (S.happy > 0 ? 70 : 220)) * (S.happy > 0 ? 0.8 : 0.3);
+  }
+  helperMeshes.forEach((p, i) => {
+    const st = p.userData.st, working = st && st.vox && st.work > 0;
+    p.userData.arm.rotation.x = working ? -1.1 + Math.sin(now / 70 + i) * 0.5 : -0.2;
+    p.position.y = working ? Math.abs(Math.sin(now / 140 + i)) * 0.03 : 0;
+  });
+  if (sellerMesh) sellerMesh.userData.arm.rotation.x = -0.4 + Math.sin(now / 600) * 0.3;
+  // стрелка над овцой, которую можно взять
+  const c = ctxInfo;
+  if (!arrow) { arrow = box(scene, 0.22, 0.22, 0.22, C.yellow, 0, 0, 0, arrowMat); arrow.rotation.set(0.6, 0, 0.78); arrow.visible = false; }
+  if (c && c.sh && c.sh.mesh.visible) { arrow.visible = true; arrow.position.set(c.sh.x, 1.6 + Math.sin(now / 160) * 0.1, c.sh.z); arrow.rotation.y = now / 400; } else arrow.visible = false;
+  // флажок почтового ящика и маркеры «можно купить»
+  if (mailFlag) mailFlag.rotation.z = angLerp(mailFlag.rotation.z, unread() ? 0 : -Math.PI / 2, Math.min(1, dt * 6));
+  timers.mark -= dt;
+  if (timers.mark <= 0) {
+    timers.mark = 0.4;
+    for (const id in PANELS) aff[id] = PANELS[id].items.some(it => canBuy(ITEMS.find(i => i.id === it)));
+  }
+  for (const id in OBJ) {
+    if (!markers[id]) { const m = box(scene, 0.28, 0.28, 0.28, C.lime, 0, 0, 0, id === 'mail' ? markMail : markMat); m.rotation.set(0.6, 0, 0.78); m.visible = false; markers[id] = m; }
+    const on = id === 'mail' ? unread() > 0 : !!aff[id];
+    const m = markers[id]; m.visible = on;
+    if (on) { OBJ[id].root.getWorldPosition(_wp); m.position.set(_wp.x, OBJ[id].y + 0.6 + Math.sin(now / 200 + id.length) * 0.12, _wp.z); m.rotation.y = now / 350; }
+  }
+  // луч над каждой готовой золотой овцой: видно издалека даже в толпе
+  const gold = sheep.filter(s => s.golden && s.ready && s.state === 'pen');
+  for (let i = 0; i < 12; i++) {
+    if (!goldBeams[i]) { const m = new THREE.Mesh(UNIT, new THREE.MeshBasicMaterial({ color: 0xffec27, transparent: true, opacity: 0.35, depthWrite: false })); m.scale.set(0.16, 4.5, 0.16); scene.add(m); goldBeams[i] = m; }
+    const m = goldBeams[i], s = gold[i]; m.visible = !!s;
+    if (s) m.position.set(s.x, 2.4, s.z);
+  }
+  clouds.forEach((cl, i) => { cl.position.x += dt * (0.5 + i * 0.05); if (cl.position.x > 80) cl.position.x = -80; });
+}
+const goldBeams = [];
+let ctxInfo = null;
+function frameUI() {
+  hov = active() ? hoverObject() : null;
+  ctxInfo = active() ? context() : null;
+  const pr = $('prompt');
+  if (ctxInfo) { pr.textContent = (ctxInfo.noKey ? '' : '[E] ') + ctxInfo.label; pr.style.display = 'block'; }
+  else if (active() && ST.dog && dist2(player.x, player.z, dog.x, dog.z) < 2.4) { pr.textContent = '[F] ПОГЛАДИТЬ ПСА'; pr.style.display = 'block'; }
+  else if (active() && focusStation()) { pr.textContent = '[Z/X] или КОЛЁСИКО — ПОВЕРНУТЬ ОВЦУ'; pr.style.display = 'block'; }
+  else pr.style.display = 'none';
+  const ring = $('ring');
+  ring.className = (aimed ? 'on ' : '') + (mouse.down && active() ? 'down' : '');
+  const dispH = cv.clientHeight || RH, K = dispH / (2 * 1.3 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+  ring.style.width = clamp(ST.w * 2 * K, 10, dispH * 0.6) + 'px'; ring.style.height = clamp(ST.h * 2 * K, 10, dispH * 0.5) + 'px';
+  const cb = $('combo');
+  if (combo.n >= 3 && active()) { cb.style.display = ''; cb.firstChild.textContent = '×' + comboMult().toFixed(1); $('combo-bar').style.width = (100 * combo.t / ST.comboWin) + '%'; }
+  else cb.style.display = 'none';
+}
+
+// ---------- интерфейс (DOM) ----------
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
+function showModal(title, html) {
+  modalOpen = true; try { document.exitPointerLock(); } catch (e) {}
+  $('modal-title').textContent = title; $('modal-body').innerHTML = html; $('modal').classList.remove('hidden'); syncLockHint();
+}
+function closeModal() { modalOpen = false; $('modal').classList.add('hidden'); relock(); syncLockHint(); }
+$('modal-ok').addEventListener('click', closeModal);
+
+let curPanel = null;
+function canBuy(it) {
+  if (!it) return false; const l = lvl(it.id);
+  return l < it.max && !(it.req && it.req()) && S.coins >= it.cost(l);
+}
+function openPanel(id) {
+  curPanel = id; shopOpen = true; $('shop').classList.remove('hidden');
+  try { document.exitPointerLock(); } catch (e) {}
+  renderPanel(); syncLockHint(); Sound.place();
+}
+function closePanel(silent) { shopOpen = false; $('shop').classList.add('hidden'); if (!silent) relock(); syncLockHint(); Sound.place(); save(); }
+function buy(id) {
+  const it = ITEMS.find(i => i.id === id), l = lvl(id);
+  if (!it || l >= it.max || (it.req && it.req())) return;
+  const cost = it.cost(l);
+  if (S.coins < cost) { Sound.error(); return; }
+  S.coins -= cost; S.levels[id] = l + 1; Sound.buy();
+  calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
+  if (id === 'dog') { dog.x = player.x + 1; dog.z = player.z + 1; S.happy = 50; toast('ПЁС СО ВАМИ! ГЛАДЬТЕ ЕГО [F]'); }
+  if (id === 'jump') toast('НАЖИМАЙТЕ ПРОБЕЛ — ПРЫЖОК!');
+  if (id === 'conv') toast(CONV[l + 1].n.toUpperCase() + ' ПОСТРОЕН!');
+  if (id === 'auto') {
+    S.flags.autoDone = true; shopOpen = false; $('shop').classList.add('hidden');
+    showModal('АВТОФЕРМА ЗАПУЩЕНА!', 'Теперь ферма работает сама: подмастерья стригут, конвейер подаёт овец, продавец продаёт.<br>Можно просто смотреть, а можно стричь самому ещё быстрее.');
+    Sound.win();
+  }
+  save(); renderPanel();
+}
+function renderPanel() {
+  const P = PANELS[curPanel]; if (!P) return;
+  $('shop-title').textContent = P.title; $('shop-sub').textContent = P.sub; $('shop-icon').src = iconURL(P.icon);
+  const sheepCard = curPanel !== 'pen' ? '' : (() => {
+    const price = curSheepPrice(), full = S.owned >= ST.penCap, can1 = !full && S.coins >= price;
+    let n5 = 0, sum5 = 0; for (let i = 0; i < 5 && S.owned + i < ST.penCap; i++) { n5++; sum5 += sheepPrice(S.bought + i, staticM()); }
+    const sp = S.kinds.bred + S.kinds.champ;
+    return `<div class="item${can1 ? ' can' : ''}"><img class="ic" src="${iconURL('sheep')}"><div class="body">
+      <div class="ih"><span class="nm">Овцы на ферме</span><span class="pips">${S.owned} / ${ST.penCap}</span></div>
+      <div class="info">У вас ${S.owned} овец${sp ? ' (особых: ' + sp + ')' : ''}. Загон вмещает ${ST.penCap}. Цена новой овцы растёт с каждой купленной и вместе с ценой шерсти. Чем больше овец, тем чаще есть что стричь.</div>
+      <div class="now">СЕЙЧАС: цена овцы ${fmt(price, true)}${full ? ' (загон полон: расширьте загон)' : ''}</div>
+      <div class="rowb"><button class="buy" data-sheep="1" ${can1 ? '' : 'disabled'} title="Цена: ${exact(price)} · у вас: ${exact(S.coins)}">КУПИТЬ ОВЦУ ${fmt(price, true)}</button><button class="buy" data-sheep="5" ${n5 > 1 && S.coins >= sum5 ? '' : 'disabled'}>×${n5 || 5} · ${fmt(sum5 || price * 5, true)}</button></div>
+      </div></div>`;
+  })();
+  const list = sheepCard + P.items.map(id => {
+    const it = ITEMS.find(i => i.id === id);
+    const l = lvl(it.id), maxed = l >= it.max, lock = !maxed && it.req ? it.req() : null;
+    const cost = maxed ? 0 : it.cost(l), can = !maxed && !lock && S.coins >= cost;
+    const ic = iconURL(typeof it.icon === 'function' ? it.icon(l) : it.icon);
+    const pips = it.max <= 12 ? Array.from({ length: it.max }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('') : '';
+    return `<div class="item${can ? ' can' : ''}${maxed ? ' maxed' : ''}">
+      <img class="ic" src="${ic}">
+      <div class="body">
+        <div class="ih"><span class="nm">${it.name}</span><span class="pips">${pips}</span></div>
+        ${it.info ? `<div class="info">${it.info}</div>` : ''}
+        <div class="now">СЕЙЧАС: ${it.now(l)}</div>
+        ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}
+        <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'} title="${maxed ? '' : 'Цена: ' + exact(cost) + ' · у вас: ' + exact(S.coins)}">${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost, true) + (can ? '' : ' · ЕЩЁ ' + fmt(cost - S.coins, true))}</button>
+      </div></div>`;
+  }).join('');
+  const lEl = $('shop-list');
+  if (lEl._h !== list) { const sc = lEl.scrollTop; lEl.innerHTML = list; lEl._h = list; lEl.scrollTop = sc; }
+  $('shop-coins').textContent = fmt(S.coins); $('shop-coins').title = 'Точно: ' + exact(S.coins);
+}
+$('shop').addEventListener('click', e => {
+  const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
+  const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
+  if (e.target.id === 'shop-close') closePanel();
+  if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
+});
+$('btn-sound').addEventListener('click', () => { Sound.toggle(); S.muted = Sound.muted; $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ'; $('btn-sound').blur(); });
+
+let hudT = 0;
+function updateHUD(dt) {
+  hudT -= dt; if (hudT > 0) return; hudT = 0.1;
+  $('h-coins').textContent = fmt(S.coins); $('h-coins').title = 'Точно: ' + exact(S.coins);
+  $('h-bag').textContent = `${fmt(S.wool)}/${fmt(ST.cap)}` + (S.stock > 0 ? ` +${fmt(S.stock)}` : '');
+  $('h-bag').parentElement.classList.toggle('full', S.wool >= ST.cap);
+  $('h-leash').textContent = `${leash.length}/${ST.leash}`;
+  $('h-ready').textContent = sheep.filter(s => s.state === 'pen' && s.ready).length;
+  $('h-flock').textContent = `${S.owned}/${ST.penCap}`;
+  $('h-sheared').textContent = `${fmt(S.sheared)}/${CFG.FLOCK_TOTAL}`;
+  $('h-tool').textContent = TOOLS[lvl('tool')].n.toUpperCase();
+  $('h-combo').textContent = combo.n >= 3 ? '×' + comboMult().toFixed(1) : '×1.0';
+  const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
+  $('h-happy-wrap').style.display = ST.dog ? '' : 'none';
+  $('h-happy').style.width = S.happy + '%';
+  renderTracker();
+  $('h-auto').style.display = ST.auto ? '' : 'none'; $('h-auto').textContent = 'АВТОФЕРМА: ВКЛ'; $('h-auto').title = 'Подмастерья ×2 быстрее, конвейер ×2 чаще, цена шерсти +25%';
+  if (shopOpen) renderPanel();
+}
+
+// ---------- запуск ----------
+function fit() {
+  const hud = $('hud').offsetHeight;
+  const s = Math.max(1, Math.floor(Math.min(innerWidth / RW, (innerHeight - hud - 4) / RH) * 4) / 4);
+  const stage = $('stage'); stage.style.width = RW * s + 'px'; stage.style.height = RH * s + 'px';
+  $('hud').style.width = RW * s + 'px';
+}
+addEventListener('resize', fit);
+let last = performance.now();
+let hudH = 0;
+function frame(now) {
+  const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (started) { update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
+  else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+function start() {
+  if (started) return; started = true;
+  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init();
+  $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
+  relock(); syncLockHint();
+  if (!S.sheared && !S.coins && !S.flags.intro) {
+    S.flags.intro = true;
+    showModal('ФЕРМА В ДОЛГАХ', 'Вы приехали на убыточную ферму в деревне Овсянка. У вас 5 овец, ножницы и огромные долги. Через несколько дней участок пустят с торгов.<br><br>Спасти ферму можно, победив на ежегодном фестивале стригалей. Стригите овец, продавайте шерсть, растите стадо.<br><br>Задания и письма приходят в <b>почтовый ящик</b> у дорожки. Улучшения находятся у объектов в мире.');
+  }
+}
+function initWorld() {
+  if (inited) return;
+  load(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
+  inited = true;
+}
+// ---------- главное меню ----------
+const menu = { items: ['m-new', 'm-load', 'm-exit'], sel: 0, confirm: false, bye: false };
+function menuEnabled(id) { return id !== 'm-load' || !!peekSave(); }
+function menuRender() {
+  const sv = peekSave();
+  $('m-load').disabled = !sv;
+  $('m-save').textContent = sv ? 'СТРИГ. ' + fmt(sv.sheared || 0) + ' · МОНЕТЫ ' + fmt(sv.coins || 0) : 'НЕТ СОХРАНЕНИЯ';
+  menu.items.forEach((id, i) => $(id).classList.toggle('sel', i === menu.sel && !menu.confirm));
+  $('m-confirm').classList.toggle('hidden', !menu.confirm);
+  $('menu').classList.toggle('hidden', menu.confirm);
+}
+function menuMove(d) {
+  for (let k = 0; k < menu.items.length; k++) { menu.sel = (menu.sel + d + menu.items.length) % menu.items.length; if (menuEnabled(menu.items[menu.sel])) break; }
+  menuRender();
+}
+function begin(mode) {
+  if (started) return;
+  if (mode === 'load' && !peekSave()) return;
+  if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+  menu.confirm = false; initWorld(); document.body.classList.add('playing'); start();
+}
+function menuNew() { if (peekSave()) { menu.confirm = true; menuRender(); } else begin('new'); }
+function menuExit() {
+  try { window.close(); } catch (e) {}
+  // вкладку, открытую пользователем, браузер закрыть скриптом не даёт: показываем экран прощания
+  setTimeout(() => { menu.bye = true; $('bye').classList.remove('hidden'); }, 150);
+}
+function toMenu() { save(); inited = false; location.reload(); }   // прогресс уже записан; перезагрузка возвращает чистое меню
+$('m-new').addEventListener('click', menuNew);
+$('m-load').addEventListener('click', () => begin('load'));
+$('m-exit').addEventListener('click', menuExit);
+$('m-yes').addEventListener('click', () => begin('new'));
+$('m-no').addEventListener('click', () => { menu.confirm = false; menuRender(); });
+$('bye-back').addEventListener('click', () => { menu.bye = false; $('bye').classList.add('hidden'); });
+$('btn-menu').addEventListener('click', toMenu);
+$('lock-menu').addEventListener('mousedown', e => { e.stopPropagation(); });
+$('lock-menu').addEventListener('click', e => { e.stopPropagation(); toMenu(); });
+['m-new', 'm-load', 'm-exit'].forEach((id, i) => $(id).addEventListener('mouseenter', () => { if (menuEnabled(id)) { menu.sel = i; menuRender(); } }));
+addEventListener('keydown', e => {
+  if (started) return;
+  e.stopImmediatePropagation();   // клавиши меню не должны попадать в игровой обработчик (иначе Enter закроет вводную модалку)
+  if (menu.bye) { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); $('bye-back').click(); } return; }
+  if (menu.confirm) { if (e.code === 'KeyY') { e.preventDefault(); begin('new'); } else if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); $('m-no').click(); } return; }   // Enter = отмена: стирание только осознанно
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); menuMove(1); }
+  else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); menuMove(-1); }
+  else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); $(menu.items[menu.sel]).click(); }
+}, true);
+menu.sel = peekSave() ? 1 : 0;   // есть сохранение: курсор на «Загрузить», иначе на «Новая игра»
+menuRender();
+fit(); requestAnimationFrame(frame);
+addEventListener('beforeunload', save);
+window.__game = {
+  begin, peekSave, toMenu, menu, S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell, setFree(v) { FREE = v; syncLockHint(); },
+  mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
+  get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
+};
