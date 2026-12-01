@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
   await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); }); await p.waitForTimeout(1500);
   const dots=()=>p.evaluate(()=>[...document.querySelectorAll('.mtab')].map(t=>t.dataset.tab+':'+(t.querySelector('.dot')?1:0)+(t.classList.contains('sel')?'*':'')).join(' '));
+  await p.evaluate(()=>{ S.tut.start=2; });   // стартовое письмо-подсказка здесь не проверяем
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(300);
   ok('3 вкладки', await p.evaluate(()=>document.querySelectorAll('.mtab').length===3), await dots());
   ok('красная точка только у «Задания и итоги» (пришло s1)', (await dots())==='tasks:1* letters:0 tips:0');
