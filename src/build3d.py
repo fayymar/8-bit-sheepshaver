@@ -100,7 +100,8 @@ body='''
 </div>
 '''
 extra='''
-#stage canvas#c { cursor:none; }
+#stage canvas#c { cursor:none; filter:saturate(1.12) contrast(1.05) brightness(1.02); }
+#stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
 #ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
 #ring::after { content:""; position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; background:var(--yellow); box-shadow:0 0 0 1px #000; }
 #ring.on::after { background:var(--lime); } #ring.down::after { background:var(--red); }

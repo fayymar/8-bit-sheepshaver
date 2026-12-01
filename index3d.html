@@ -76,7 +76,8 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 #modal h3 { color:var(--yellow); margin:0 0 10px; font-size:14px; }
 #modal button { margin-top:14px; font:inherit; background:var(--lime); color:var(--night); border:0; padding:8px 14px; cursor:pointer; }
 
-#stage canvas#c { cursor:none; }
+#stage canvas#c { cursor:none; filter:saturate(1.12) contrast(1.05) brightness(1.02); }
+#stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
 #ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
 #ring::after { content:""; position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; background:var(--yellow); box-shadow:0 0 0 1px #000; }
 #ring.on::after { background:var(--lime); } #ring.down::after { background:var(--red); }
@@ -954,7 +955,7 @@ const Comic = (() => {
    ворота загона, столы, рынок, доска найма, почтовый ящик.
    ============================================================ */
 const $ = id => document.getElementById(id);
-const RW = 480, RH = 270;
+const RW = 640, RH = 360;          // разрешение рендера (дальше увеличивается пиксель в пиксель с резкими краями)
 const C = {
   night: '#1d2b53', plum: '#7e2553', green: '#008751', brown: '#ab5236', dgrey: '#5f574f',
   lgrey: '#c2c3c7', white: '#fff1e8', red: '#ff004d', orange: '#ffa300', yellow: '#ffec27',
@@ -971,15 +972,28 @@ const GRAV = 18;
 const cv = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1); renderer.setSize(RW, RH, false);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;      // мягкие тени (cozy low poly)
 const scene = new THREE.Scene();
-const SKY = 0x8fd3ff;
+const SKY = 0xd4efff;                                    // цвет горизонта и тумана
 scene.background = new THREE.Color(SKY);
-scene.fog = new THREE.Fog(SKY, 38, 90);
+scene.fog = new THREE.Fog(SKY, 42, 100);
 const camera = new THREE.PerspectiveCamera(72, RW / RH, 0.05, 140);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0xeaf6ff, 0xb5b08a, 0.85));
-const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40, 15); scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xfff3dc, 0x9bbf86, 0.78));          // тёплое небо, зелёный отсвет земли
+const sun = new THREE.DirectionalLight(0xffe8b8, 0.62); sun.position.set(-26, 38, 20); sun.target.position.set(8, 0, -6);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;
+Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 42, bottom: -42, near: 5, far: 120 }); sun.shadow.camera.updateProjectionMatrix();
+scene.add(sun); scene.add(sun.target);
+// небо: градиентный купол, следует за камерой; ступени цвета как в 32-битных играх
+const skyDome = (() => {
+  const c = document.createElement('canvas'); c.width = 2; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
+  [[0, '#4f9bff'], [0.3, '#7fc4ff'], [0.46, '#b9e3ff'], [0.5, '#d4efff'], [0.56, '#fff0d6'], [1, '#fff0d6']].forEach(([p, col]) => gr.addColorStop(p, col));
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 64);
+  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(112, 20, 14), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
+  m.renderOrder = -10; scene.add(m); return m;
+})();
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
@@ -1095,6 +1109,7 @@ const decal = (hex, n = 1) => _m['d' + hex + n] || (_m['d' + hex + n] =
 const UNIT = new THREE.BoxGeometry(1, 1, 1);
 function box(parent, w, h, d, color, x, y, z, m) {
   const o = new THREE.Mesh(UNIT, m || mat(color)); o.scale.set(w, h, d); o.position.set(x, y, z);
+  o.castShadow = o.receiveShadow = w * h * d > 0.025;           // мелочь тени не отбрасывает
   if (parent) parent.add(o); return o;
 }
 function flatPlane(w, d, hex, x, z, n = 1, y = 0.01, parent = scene) {
@@ -1160,20 +1175,56 @@ function buildPen(level) {
   box(penGroup, 0.35, 1.7, 0.35, C.woodL, -8, 0.85, -1.7); box(penGroup, 0.35, 1.7, 0.35, C.woodL, -8, 0.85, 1.7);
 }
 
-function buildWorld() {
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), mat(C.green));
-  ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  for (let i = 0; i < 110; i++) flatPlane(rnd0(1, 3.5), rnd0(1, 3.5), srnd() < 0.5 ? C.grass2 : C.grass3, rnd0(-45, 45), rnd0(-45, 40), 1);
-  const fcols = [C.white, C.yellow, C.pink, C.blue];
-  for (let i = 0; i < 160; i++) {
-    const x = rnd0(-40, 40), z = rnd0(-30, 30);
-    if (x > -33 && x < -7 && z > -14 && z < 14) continue;      // под загоном (с запасом на максимальный размер)
-    if (x > 12 && x < 26 && z > -19 && z < -5) continue;
-    box(scene, 0.12, 0.14, 0.12, fcols[(srnd() * 4) | 0], x, 0.07, z);
+// ---------- 32-битная детализация: текстуры, цветы, кусты, камни, бабочки ----------
+// маленькая текстура из пикселей без сглаживания (стиль PS1): базовый цвет + разбросанные оттенки
+function pixTex(size, base, shades, speckles, rx, ry) {
+  const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, size, size);
+  for (let i = 0; i < speckles; i++) { g.fillStyle = shades[(srnd() * shades.length) | 0]; g.fillRect((srnd() * size) | 0, (srnd() * size) | 0, 1, srnd() < 0.3 ? 2 : 1); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry || rx); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t;
+}
+const butterflies = [];
+function buildDetails(free) {
+  const place = (n, tries = 20) => { const out = []; for (let i = 0, k = 0; i < n && k < n * tries; k++) { const x = rnd0(-58, 58), z = rnd0(-46, 36); if (free(x, z)) { out.push([x, z]); i++; } } return out; };
+  const inst = (geo, color, items, fn) => {
+    const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), items.length), d = new THREE.Object3D(), col = new THREE.Color();
+    items.forEach((it, i) => { fn(d, col, it, i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, col); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.receiveShadow = true; scene.add(m); return m;
+  };
+  const fcols = [C.white, C.yellow, C.pink, C.blue, '#ff9a3c', '#c77dff'];
+  const fl = place(260);
+  inst(UNIT, 0, fl, (d, col, [x, z], i) => { d.position.set(x, 0.12, z); d.scale.set(0.03, 0.24, 0.03); d.rotation.set(0, 0, 0); col.set('#2f9a52'); });
+  inst(UNIT, 0, fl, (d, col, [x, z], i) => { d.position.set(x, 0.27, z); const s = 0.1 + srnd() * 0.06; d.scale.set(s, s * 0.7, s); d.rotation.set(0, srnd() * 3, 0); col.set(fcols[(srnd() * fcols.length) | 0]); });
+  inst(UNIT, 0, fl, (d, col, [x, z], i) => { d.position.set(x, 0.27, z); d.scale.set(0.05, 0.05, 0.05); d.rotation.set(0, 0, 0); col.set(C.yellow); d.position.y += 0.05; });        // серединка цветка
+  const tf = place(340);                         // пучки травы
+  inst(UNIT, 0, tf, (d, col, [x, z], i) => { const a = srnd() * 6.28; d.position.set(x, 0.13, z); d.scale.set(0.05, 0.26 + srnd() * 0.12, 0.05); d.rotation.set(0.2 * Math.sin(a), a, 0.2 * Math.cos(a)); col.set(srnd() < 0.5 ? '#2f9a52' : '#58cc7c'); });
+  const rk = place(28);                          // камни
+  inst(UNIT, 0, rk, (d, col, [x, z], i) => { const s = 0.3 + srnd() * 0.5; d.position.set(x, s * 0.3, z); d.scale.set(s, s * 0.6, s * (0.8 + srnd() * 0.4)); d.rotation.set(0, srnd() * 3, 0); col.set(srnd() < 0.5 ? '#9a9aa3' : '#b6b6bf'); });
+  for (const [x, z] of place(26)) {              // кусты: три куба с ягодами
+    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = srnd() * 3; scene.add(b);
+    box(b, 1.3, 0.7, 1.0, C.grass3, 0, 0.35, 0); box(b, 0.9, 0.6, 0.8, C.grass2, 0.25, 0.8, 0.05); box(b, 0.5, 0.4, 0.5, '#4fcf7a', -0.3, 0.9, 0);
+    for (let k = 0; k < 4; k++) box(b, 0.11, 0.11, 0.11, srnd() < 0.5 ? C.red : C.pink, rnd0(-0.5, 0.5), rnd0(0.5, 1.0), 0.55);
   }
-  flatPlane(34, 3.2, C.dirt, 8, 0, 2);
-  flatPlane(15, 3.2, C.dirt, 5, -3.6, 2);
-  flatPlane(3.4, 7, C.dirt, 19, -2.5, 2);
+  for (const [x, z] of place(16)) {              // грибы
+    const m = new THREE.Group(); m.position.set(x, 0, z); scene.add(m);
+    box(m, 0.12, 0.22, 0.12, C.white, 0, 0.11, 0); box(m, 0.34, 0.14, 0.34, C.red, 0, 0.27, 0); box(m, 0.07, 0.04, 0.07, C.white, 0.08, 0.35, 0.05); box(m, 0.07, 0.04, 0.07, C.white, -0.07, 0.35, -0.06);
+  }
+  for (const [x, z] of [[16.6, -5.2], [21.4, -5.2]]) {            // фонари у входа в сарай
+    box(scene, 0.12, 2.0, 0.12, C.dgrey, x, 1.0, z); box(scene, 0.42, 0.42, 0.42, '#ffd266', x, 2.1, z, flat('#ffd266')); box(scene, 0.55, 0.12, 0.55, C.night, x, 2.4, z);
+  }
+  for (let i = 0; i < 14; i++) {                 // бабочки
+    const g = new THREE.Group(), wc = [C.yellow, C.pink, C.white, C.orange][i % 4];
+    const w1 = box(g, 0.16, 0.02, 0.12, wc, -0.08, 0, 0, flat(wc)), w2 = box(g, 0.16, 0.02, 0.12, wc, 0.08, 0, 0, flat(wc)); box(g, 0.03, 0.03, 0.14, C.night, 0, 0, 0);
+    const home = place(1)[0] || [0, 0]; g.position.set(home[0], 0.9, home[1]); scene.add(g);
+    butterflies.push({ g, w1, w2, hx: home[0], hz: home[1], ph: srnd() * 6.28, sp: 0.5 + srnd() * 0.6 });
+  }
+}
+function buildWorld() {
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: pixTex(32, '#3fb566', ['#37a95c', '#49c271', '#2f9a52', '#58cc7c'], 150, 130) }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const free = (x, z) => !(x > -33 && x < -7 && z > -14 && z < 14) && !(x > 12 && x < 26 && z > -19 && z < -5) && !(Math.abs(z) < 2 && x > -10 && x < 26) && !(z < -1.5 && z > -5.5 && x > -3 && x < 13);   // не под загоном, сараем и тропинками
+  buildDetails(free);
+  for (const [w, d, x, z] of [[34, 3.2, 8, 0], [15, 3.2, 5, -3.6], [3.4, 7, 19, -2.5]]) {      // тропинки с текстурой гальки
+    const p = flatPlane(w, d, C.dirt, x, z, 2); p.material = new THREE.MeshLambertMaterial({ map: pixTex(16, '#dcbb82', ['#cfa96c', '#e8cd98', '#c49c60', '#b88f55'], 60, Math.round(w / 1.5), Math.round(d / 1.5)), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); p.receiveShadow = true;
+  }
   buildPen(lvl('pen'));
 
   buildBarn(); buildMarket(); buildProps(); buildConveyor();
@@ -1182,9 +1233,19 @@ function buildWorld() {
   for (let i = 0; i < 70; i++) {
     const x = rnd0(-60, 60), z = rnd0(-50, 40);
     if (x > -34 && x < 32 && z > -22 && z < 20) continue;
-    const t = new THREE.Group(); t.position.set(x, 0, z); scene.add(t);
-    const h = rnd0(1.6, 2.8);
-    box(t, 0.5, h, 0.5, C.wood, 0, h / 2, 0); box(t, 2.2, 1.4, 2.2, C.grass2, 0, h + 0.5, 0); box(t, 1.5, 1.2, 1.5, C.green, 0, h + 1.5, 0);
+    const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = rnd0(0, 6.28); scene.add(t);
+    const h = rnd0(1.6, 2.8), kind = srnd();
+    if (kind < 0.34) {            // сосна: ярусы
+      box(t, 0.4, h * 0.6, 0.4, C.wood, 0, h * 0.3, 0);
+      for (let k = 0; k < 4; k++) box(t, 2.4 - k * 0.55, 0.7, 2.4 - k * 0.55, k % 2 ? C.green : '#0a6b3a', 0, h * 0.5 + k * 0.62, 0);
+      box(t, 0.5, 0.5, 0.5, C.green, 0, h * 0.5 + 4 * 0.62, 0);
+    } else if (kind < 0.55) {     // яблоня с красными плодами
+      box(t, 0.55, h, 0.55, C.wood, 0, h / 2, 0); box(t, 2.6, 1.5, 2.6, C.grass2, 0, h + 0.4, 0); box(t, 1.8, 1.2, 1.8, '#4fcf7a', 0, h + 1.4, 0);
+      for (let k = 0; k < 7; k++) box(t, 0.16, 0.16, 0.16, C.red, rnd0(-1.25, 1.25), h + rnd0(0, 1.0), srnd() < 0.5 ? 1.32 : -1.32);
+    } else {                      // обычное дерево, слоями
+      box(t, 0.5, h, 0.5, C.wood, 0, h / 2, 0); box(t, 2.2, 1.4, 2.2, C.grass2, 0, h + 0.5, 0); box(t, 1.5, 1.2, 1.5, C.green, 0, h + 1.5, 0); box(t, 0.9, 0.7, 0.9, '#3fcf72', 0, h + 2.3, 0);
+    }
+    box(t, 0.8, 0.1, 0.8, C.dgrey, 0, 0.05, 0);                  // корни
   }
   for (const [x, z] of [[24, 12], [-26, 12], [30, 5], [-28, -12], [8, 16], [-6, 14], [26, 8]]) {
     box(scene, 1.5, 0.8, 1.2, C.grass2, x, 0.4, z); box(scene, 0.12, 0.12, 0.12, C.red, x + 0.4, 0.6, z + 0.62); box(scene, 0.12, 0.12, 0.12, C.red, x - 0.3, 0.5, z + 0.62);
@@ -1359,6 +1420,9 @@ function makeSheepMesh() {
   const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0, wmat(C.white));
   box(g, 0.3, 0.3, 0.32, C.dgrey, 0.6, 0.82, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, -0.1);
   box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, 0.2); box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, -0.2);
+  box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, 0.1); box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, -0.1);                 // зрачки
+  box(g, 0.1, 0.08, 0.2, C.pink, 0.76, 0.76, 0);                                                                     // нос
+  box(g, 0.18, 0.18, 0.18, C.white, -0.5, 0.78, 0, wmat(C.white));                                                    // хвостик
   for (const [x, z] of [[0.3, 0.2], [0.3, -0.2], [-0.3, 0.2], [-0.3, -0.2]]) box(g, 0.13, 0.4, 0.13, C.night, x, 0.2, z);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
@@ -1388,7 +1452,7 @@ function makeVoxSheep(golden, kind = 'normal') {
     if (e >= 0.5 && e <= 1 && y > -a.y * 0.55) pts.push({ x, y: y + cy, z });
   }
   const N = pts.length;
-  const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x383838 }), N);
+  const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x383838 }), N); inst.castShadow = true;
   inst.frustumCulled = false;
   const coat = SHEEP_KINDS[kind].coat, base = new THREE.Color(golden ? C.yellow : coat), alt = new THREE.Color(golden ? C.orange : (kind === 'normal' ? C.lgrey : C.lav));
   const hp0 = CFG.CELL_HP * WOOL_TOTAL / N * 0.6;
@@ -2284,6 +2348,8 @@ function updateVisuals(dt, now) {
   camera.position.set(player.x + sx, 1.62 + player.y + bob + sy, player.z);
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.updateMatrixWorld(true);
+  skyDome.position.copy(camera.position);
+  for (const b of butterflies) { const t = now / 1000 * b.sp + b.ph; b.g.position.set(b.hx + Math.sin(t * 0.9) * 3.2, 0.8 + Math.sin(t * 1.7) * 0.35, b.hz + Math.cos(t * 0.7) * 3.2); b.g.rotation.y = t * 0.9 + 1.6; const f = Math.sin(now / 55 + b.ph * 3) * 0.9; b.w1.rotation.z = f; b.w2.rotation.z = -f; }
   updateTool(dt);
   if (dog.mesh) {
     dog.mesh.position.set(dog.x, dog.moving ? Math.abs(Math.sin(now / 80)) * 0.07 : 0, dog.z); dog.mesh.rotation.y = -dog.ang;
