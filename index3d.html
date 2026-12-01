@@ -2052,13 +2052,12 @@ function renderPanel() {
   $('shop-title').textContent = P.title; $('shop-sub').textContent = P.sub; $('shop-icon').src = iconURL(P.icon);
   const sheepCard = curPanel !== 'pen' ? '' : (() => {
     const price = curSheepPrice(), full = S.owned >= ST.penCap, can1 = !full && S.coins >= price;
-    let n5 = 0, sum5 = 0; for (let i = 0; i < 5 && S.owned + i < ST.penCap; i++) { n5++; sum5 += sheepPrice(S.bought + i, staticM()); }
     const sp = S.kinds.bred + S.kinds.champ;
     return `<div class="item${can1 ? ' can' : ''}"><img class="ic" src="${iconURL('sheep')}"><div class="body">
       <div class="ih"><span class="nm">Овцы на ферме</span><span class="pips">${S.owned} / ${ST.penCap}</span></div>
       <div class="info">У вас ${S.owned} овец${sp ? ' (особых: ' + sp + ')' : ''}. Загон вмещает ${ST.penCap}. Цена новой овцы растёт с каждой купленной и вместе с ценой шерсти. Чем больше овец, тем чаще есть что стричь.</div>
       <div class="now">СЕЙЧАС: цена овцы ${fmt(price, true)}${full ? ' (загон полон: расширьте загон)' : ''}</div>
-      <div class="rowb"><button class="buy" data-sheep="1" ${can1 ? '' : 'disabled'} title="Цена: ${exact(price)} · у вас: ${exact(S.coins)}">КУПИТЬ ОВЦУ ${fmt(price, true)}</button><button class="buy" data-sheep="5" ${n5 > 1 && S.coins >= sum5 ? '' : 'disabled'}>×${n5 || 5} · ${fmt(sum5 || price * 5, true)}</button></div>
+      <div class="rowb"><button class="buy" data-sheep="1" ${can1 ? '' : 'disabled'} title="Цена: ${exact(price)} · у вас: ${exact(S.coins)}">КУПИТЬ ОВЦУ ${fmt(price, true)}</button></div>
       </div></div>`;
   })();
   const list = sheepCard + P.items.map(id => {

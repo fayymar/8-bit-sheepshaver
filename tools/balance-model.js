@@ -39,6 +39,8 @@ const P = {
 const BASE = { penStart: CFG.PEN_START, penStep: CFG.PEN_STEP, tWalk: 8, regrowBase: CFG.REGROW_BASE, helperBonus: 0.5, helperMode: 'current', convMode: 'conv', sellerGate: true, skillMult: 1, tiers: true,
   startSheep: null, capBase: null, capStep: null, sheep: { price: 60, growth: 1.08, mExp: 1 } };
 const mk = o => Object.assign({}, BASE, o || {});
+const itemsOf = v => v.items || ITEMS;           // сценарий может подменить таблицу улучшений (цены, число уровней)
+const strMaxOf = v => v.strMax || STRMAX;
 
 const Mstatic = L => BREEDS[L.breed || 0].m * STALLS[L.stall || 0].m * SHOPS[L.shop || 0].m;
 function geoCost(it, l, variant, L) {                       // цена с возможной переоценкой умений
@@ -50,7 +52,7 @@ function geoCost(it, l, variant, L) {                       // цена с во�
 function reqOk(it, L, variant) {
   const lv = id => L[id] || 0;
   if (it.id === 'helper' && lv('tool') < 2) return false;
-  if (it.id === 'seller') { if (lv('helper') < 1) return false; if (variant.sellerGate && !(lv('str') >= STRMAX || lv('cart') >= 4)) return false; }
+  if (it.id === 'seller') { if (lv('helper') < 1) return false; if (variant.sellerGate && !(lv('str') >= strMaxOf(variant) || lv('cart') >= 4)) return false; }
   if (it.id === 'sheep') { const cap = variant.capBase + variant.capStep * lv('pen'); if (variant.startSheep + lv('sheep') >= cap) return false; }
   if (['shepherd', 'nose', 'treats'].includes(it.id) && lv('dog') < 1) return false;
   if (it.id === 'auto' && (lv('helper') < 5 || lv('conv') < 4 || lv('seller') < 2)) return false;
@@ -63,7 +65,7 @@ const maxOf = (it, variant) => it.max;
 function derive(L, v) {
   const lv = id => L[id] || 0;
   const t = lv('tool'), w = lv('wide'), sh = lv('sharp'), r = lv('rhythm'), tier = lv('tabletier');
-  const Nt = 1 + lv('stations'), Lh = 1 + lv('herd'), cap = 60 + 40 * Math.min(lv('str'), STRMAX), speed = 1 + CARTS[lv('cart')].sp;
+  const Nt = 1 + lv('stations'), Lh = 1 + lv('herd'), cap = v.capFn ? v.capFn(lv('str')) : 60 + 40 * Math.min(lv('str'), STRMAX), speed = 1 + CARTS[lv('cart')].sp;
   const Pn = v.startSheep == null ? v.penStart + v.penStep * lv('pen') : v.startSheep + lv('sheep'), R = v.regrowBase / (1 + 0.3 * lv('pasture'));
   const auto = lv('auto') > 0, H = lv('helper');
   const convInt = v.convMode === 'drover' ? [0, 10, 5, 2.5][Math.min(3, lv('conv'))] * (auto ? 0.5 : 1) : CONV[lv('conv')].int * (auto ? 0.5 : 1);
@@ -122,7 +124,7 @@ function incomeOf(L, v) { return flow(L, v).income; }
 // На каждом шаге берётся покупка (или связка из двух покупок: «Поводок + Столы», «Помощник + Конвейер», два уровня подряд)
 // с наименьшим сроком окупаемости = цена / прирост дохода. Если выгодных больше нет, докупаются условия АВТОФЕРМЫ и она сама.
 const SHEEP_ITEM = { id: 'sheep', name: 'Овца', max: 1e9, cost: () => 0 };
-const SIM_ITEMS = v => v.startSheep == null ? ITEMS : ITEMS.concat([SHEEP_ITEM]);
+const SIM_ITEMS = v => v.startSheep == null ? itemsOf(v) : itemsOf(v).concat([SHEEP_ITEM]);
 function simulate(v, opts = {}) {
   const L = {}; let coins = 0, time = 0, sheared = 0, auto = false, boundTime = 0;
   const log = [], milestones = {};
@@ -139,7 +141,9 @@ function simulate(v, opts = {}) {
     const inc = flow(L, v).income;
     let best = null;
     const singles = SIM_ITEMS(v).map(it => stepOf(L, it)).filter(Boolean);
-    for (const a of singles) {
+    if (opts.policy === 'cheap' && singles.length) {            // «казуальный» игрок: покупает самое дешёвое из доступного (как тестер, максировавший мешок за 20 минут)
+      best = { seq: [singles.reduce((m, a) => a.cost < m.cost ? a : m)], pay: 0 };
+    } else for (const a of singles) {
       const La = Object.assign({}, L, { [a.it.id]: a.l + 1 }), d1 = incomeOf(La, v) - inc;
       if (d1 > 1e-9) { const pay = a.cost / d1; if (!best || pay < best.pay) best = { seq: [a], pay }; }
       for (const it2 of SIM_ITEMS(v)) {                          // связка из двух шагов
@@ -150,15 +154,15 @@ function simulate(v, opts = {}) {
     }
     if (!best) {
       // выгодных покупок нет: докупаем условия АВТОФЕРМЫ и её саму
-      const gateNeed = v.sellerGate && !((L.str || 0) >= STRMAX || (L.cart || 0) >= 4);
+      const gateNeed = v.sellerGate && !((L.str || 0) >= strMaxOf(v) || (L.cart || 0) >= 4);
       let need = [['helper', 5], ['conv', 4], ['seller', 2], ['auto', 1]];
       if (gateNeed) {                                                   // дешевле: Транспорт до 4 или Сила до 12
         const cc = [0, 1, 2, 3].reduce((sum, l) => sum + (l >= (L.cart || 0) ? ITEMS.find(i => i.id === 'cart').cost(l) : 0), 0);
-        const sc = Array.from({ length: STRMAX }, (_, l) => l >= (L.str || 0) ? geoCost(ITEMS.find(i => i.id === 'str'), l, v) : 0).reduce((x, y) => x + y, 0);
-        need = [[cc <= sc ? 'cart' : 'str', cc <= sc ? 4 : STRMAX], ...need];
+        const sc = Array.from({ length: strMaxOf(v) }, (_, l) => l >= (L.str || 0) ? geoCost(itemsOf(v).find(i => i.id === 'str'), l, v) : 0).reduce((x, y) => x + y, 0);
+        need = [[cc <= sc ? 'cart' : 'str', cc <= sc ? 4 : strMaxOf(v)], ...need];
       }
       let forced = null;
-      for (const [id, n] of need) { if ((L[id] || 0) < n) { const it = ITEMS.find(i => i.id === id); forced = stepOf(L, it) || (id === 'helper' ? stepOf(Object.assign({}, L, { tool: Math.max(L.tool || 0, 2) }), it) : null); break; } }
+      for (const [id, n] of need) { if ((L[id] || 0) < n) { const it = itemsOf(v).find(i => i.id === id); forced = stepOf(L, it) || (id === 'helper' ? stepOf(Object.assign({}, L, { tool: Math.max(L.tool || 0, 2) }), it) : null); break; } }
       if (!forced) break;
       best = { seq: [forced], pay: 0 };
     }
@@ -169,4 +173,4 @@ function simulate(v, opts = {}) {
   return { milestones, log, L, income: flow(L, v).income };
 }
 
-module.exports = { P, BASE, mk, derive, flow, incomeOf, simulate, geoCost, reqOk, ITEMS, PANELS, CFG, BREEDS, STALLS, SHOPS, CARTS, CONV, TABLES, DOG_INT };
+module.exports = { P, BASE, mk, itemsOf, derive, flow, incomeOf, simulate, geoCost, reqOk, ITEMS, PANELS, CFG, BREEDS, STALLS, SHOPS, CARTS, CONV, TABLES, DOG_INT };
