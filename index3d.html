@@ -89,7 +89,23 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 @keyframes flt { 0%{opacity:0;margin-top:0} 10%{opacity:1} 100%{opacity:0;margin-top:-46px} }
 #lockhint { z-index:4; background:rgba(11,13,23,.55); cursor:pointer; }
 #lockhint div { background:var(--night); border:3px solid var(--yellow); padding:12px 18px; color:var(--yellow); }
-#title .keys { max-width:88%; font-size:9px; line-height:2.1; }
+#title .keys { max-width:88%; font-size:8px; line-height:2.1; margin-top:2px; }
+#title { cursor:default; gap:12px; }
+#title h1 { font-size:40px; }
+#menu, #m-confirm { display:flex; flex-direction:column; gap:10px; align-items:stretch; width:300px; }
+#m-confirm p { margin:0 0 4px; color:var(--yellow); font-size:12px; line-height:1.8; } #m-confirm small { color:var(--lgrey); font-size:8px; }
+.mbtn { font:inherit; font-size:13px; color:var(--white); background:#222a4d; border:3px solid #3b4573; padding:11px 14px; cursor:pointer; text-align:center; box-shadow:0 4px 0 #0b0d17; }
+.mbtn small { display:block; margin-top:6px; font-size:8px; color:var(--lgrey); }
+.mbtn.sel, .mbtn:hover:not(:disabled) { background:var(--yellow); color:var(--night); border-color:#fff1e8; } .mbtn.sel small, .mbtn:hover:not(:disabled) small { color:#5f574f; }
+.mbtn:active:not(:disabled) { transform:translateY(3px); box-shadow:0 1px 0 #0b0d17; }
+.mbtn:disabled { color:#5f574f; border-color:#2a3157; cursor:not-allowed; } .mbtn:disabled small { color:#5f574f; }
+.mbtn.danger { background:var(--red); border-color:#fff1e8; } .mbtn.danger:hover { background:#ff6a77; color:#fff; }
+#menu-hint { color:var(--lgrey); font-size:8px; }
+body:not(.playing) #hud { visibility:hidden; }
+#bye { z-index:6; } #bye > div { background:var(--night); border:4px solid var(--yellow); padding:22px 28px; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
+#bye h3 { margin:0; color:var(--yellow); font-size:16px; } #bye p { margin:0; line-height:2; font-size:10px; color:var(--lgrey); }
+#lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
+#hud #btn-menu { background:#5f574f; box-shadow:0 3px 0 #1d2b53; }
 #hud #btn-letters { background:var(--pink); box-shadow:0 3px 0 var(--plum); }
 #hud #btn-letters.blink { animation:blink .6s steps(2) infinite; }
 .ic { width:44px; height:44px; image-rendering:pixelated; image-rendering:crisp-edges; background:#12183a; border:2px solid #3b4573; padding:3px; flex:none; align-self:flex-start; }
@@ -142,6 +158,7 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
     <div class="st"><small>КОМБО</small><b id="h-combo">×1.0</b></div>
     <button id="btn-letters">ПОЧТА</button>
     <button id="btn-sound">ЗВУК: ВКЛ</button>
+    <button id="btn-menu">МЕНЮ</button>
   </div>
   <div id="stage">
     <canvas id="c"></canvas>
@@ -165,17 +182,31 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
     <div id="title" class="overlay">
       <h1>СТРИГАЛЬ</h1>
       <h2>3D-ФЕРМА ШЕРСТИ ОТ ПЕРВОГО ЛИЦА</h2>
+      <div id="menu">
+        <button class="mbtn" id="m-new">НОВАЯ ИГРА</button>
+        <button class="mbtn" id="m-load">ЗАГРУЗИТЬ ИГРУ<small id="m-save"></small></button>
+        <button class="mbtn" id="m-exit">ВЫХОД</button>
+      </div>
+      <div id="m-confirm" class="hidden">
+        <p>НАЧАТЬ ЗАНОВО?<br><small>ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО</small></p>
+        <button class="mbtn danger" id="m-yes">ДА, СТЕРЕТЬ И НАЧАТЬ [Y]</button>
+        <button class="mbtn" id="m-no">ОТМЕНА [ENTER]</button>
+      </div>
       <div class="keys">
         <b>WASD</b> ходить · <b>SHIFT</b> бежать · <b>МЫШЬ</b> осматриваться · <b>ПРОБЕЛ</b> прыжок (купить в мешке)<br>
         <b>E</b> взять овцу · поставить на стол · продать шерсть · открыть улучшения<br>
-        <b>ЛЕВАЯ КНОПКА (держать)</b> стричь; не отпускайте, растёт комбо<br>
-        <b>Z / X / КОЛЁСИКО</b> повернуть овцу на столе<br>
-        <b>F</b> погладить пса · <b>G</b> отпустить овец · <b>L</b> почта · <b>M</b> звук<br>
-        <b>УЛУЧШЕНИЯ — У ОБЪЕКТОВ В МИРЕ:</b> верстак в сарае, мешок, будка, ворота загона, столы, рынок, доска найма. Нажмите E или кликните по объекту. Зелёная стрелка над объектом значит, что можно купить.
+        <b>ЛЕВАЯ КНОПКА (держать)</b> стричь; не отпускайте, растёт комбо · <b>Z / X / КОЛЁСИКО</b> повернуть овцу<br>
+        <b>F</b> погладить пса · <b>G</b> отпустить овец · <b>L</b> почта · <b>M</b> звук · <b>ESC</b> выйти из управления мышью<br>
+        <b>УЛУЧШЕНИЯ — У ОБЪЕКТОВ В МИРЕ:</b> верстак, мешок, будка, ворота загона, столы, рынок, доска найма.
       </div>
-      <div id="title-start">КЛИКНИТЕ ИЛИ НАЖМИТЕ ЛЮБУЮ КЛАВИШУ</div>
+      <div id="menu-hint">↑ ↓ ВЫБОР · ENTER ПОДТВЕРДИТЬ</div>
     </div>
-    <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ</div></div>
+    <div id="bye" class="overlay hidden"><div>
+      <h3>ДО ВСТРЕЧИ НА ФЕРМЕ!</h3>
+      <p>Прогресс сохранён в этом браузере.<br>Браузер не даёт игре закрыть вкладку сам, закройте её вручную.</p>
+      <button class="mbtn" id="bye-back">В МЕНЮ</button>
+    </div></div>
+    <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ<br><button id="lock-menu">В ГЛАВНОЕ МЕНЮ</button></div></div>
   </div>
 </div>
 <script>
@@ -640,7 +671,12 @@ function load() {
   // сколько овец у игрока: новая игра = 5; старое сохранение сохраняет прежнее стадо (было 20 + 6·уровень загона)
   if (S.owned == null) S.owned = (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length) ? 20 + 6 * ((S.levels || {}).pen || 0) : CFG.START_SHEEP;
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+let inited = false;   // мир создан и S загружен: до выбора в меню сохранять нельзя, иначе пустой S затрёт сохранение
+function save() { if (!inited) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+// краткая сводка сохранения для меню (без побочных эффектов); null, если сохранения нет или оно повреждено
+function peekSave() {
+  try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && typeof j === 'object' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
+}
 const lvl = id => S.levels[id] || 0;
 
 // ---------- статистика ----------
@@ -1918,7 +1954,7 @@ $('shop').addEventListener('click', e => {
   const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
   if (e.target.id === 'shop-close') closePanel();
-  if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
+  if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
 });
 $('btn-sound').addEventListener('click', () => { Sound.toggle(); S.muted = Sound.muted; $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ'; $('btn-sound').blur(); });
 
@@ -1951,7 +1987,9 @@ function fit() {
 }
 addEventListener('resize', fit);
 let last = performance.now();
+let hudH = 0;
 function frame(now) {
+  const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (started) { update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
   else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }
@@ -1968,14 +2006,64 @@ function start() {
     showModal('ФЕРМА В ДОЛГАХ', 'Вы приехали на убыточную ферму в деревне Овсянка. У вас 5 овец, ножницы и огромные долги. Через несколько дней участок пустят с торгов.<br><br>Спасти ферму можно, победив на ежегодном фестивале стригалей. Стригите овец, продавайте шерсть, растите стадо.<br><br>Задания и письма приходят в <b>почтовый ящик</b> у дорожки. Улучшения находятся у объектов в мире.');
   }
 }
-load(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
-if (S.coins > 0 || S.sheared > 0) $('title-start').textContent = 'НАЖМИТЕ ЛЮБУЮ КЛАВИШУ, ЧТОБЫ ПРОДОЛЖИТЬ';
-$('title').addEventListener('mousedown', start);
-addEventListener('keydown', e => { if (!started) { e.preventDefault(); start(); } }, true);
+function initWorld() {
+  if (inited) return;
+  load(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
+  inited = true;
+}
+// ---------- главное меню ----------
+const menu = { items: ['m-new', 'm-load', 'm-exit'], sel: 0, confirm: false, bye: false };
+function menuEnabled(id) { return id !== 'm-load' || !!peekSave(); }
+function menuRender() {
+  const sv = peekSave();
+  $('m-load').disabled = !sv;
+  $('m-save').textContent = sv ? 'СТРИГ. ' + fmt(sv.sheared || 0) + ' · МОНЕТЫ ' + fmt(sv.coins || 0) : 'НЕТ СОХРАНЕНИЯ';
+  menu.items.forEach((id, i) => $(id).classList.toggle('sel', i === menu.sel && !menu.confirm));
+  $('m-confirm').classList.toggle('hidden', !menu.confirm);
+  $('menu').classList.toggle('hidden', menu.confirm);
+}
+function menuMove(d) {
+  for (let k = 0; k < menu.items.length; k++) { menu.sel = (menu.sel + d + menu.items.length) % menu.items.length; if (menuEnabled(menu.items[menu.sel])) break; }
+  menuRender();
+}
+function begin(mode) {
+  if (started) return;
+  if (mode === 'load' && !peekSave()) return;
+  if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+  menu.confirm = false; initWorld(); document.body.classList.add('playing'); start();
+}
+function menuNew() { if (peekSave()) { menu.confirm = true; menuRender(); } else begin('new'); }
+function menuExit() {
+  try { window.close(); } catch (e) {}
+  // вкладку, открытую пользователем, браузер закрыть скриптом не даёт: показываем экран прощания
+  setTimeout(() => { menu.bye = true; $('bye').classList.remove('hidden'); }, 150);
+}
+function toMenu() { save(); inited = false; location.reload(); }   // прогресс уже записан; перезагрузка возвращает чистое меню
+$('m-new').addEventListener('click', menuNew);
+$('m-load').addEventListener('click', () => begin('load'));
+$('m-exit').addEventListener('click', menuExit);
+$('m-yes').addEventListener('click', () => begin('new'));
+$('m-no').addEventListener('click', () => { menu.confirm = false; menuRender(); });
+$('bye-back').addEventListener('click', () => { menu.bye = false; $('bye').classList.add('hidden'); });
+$('btn-menu').addEventListener('click', toMenu);
+$('lock-menu').addEventListener('mousedown', e => { e.stopPropagation(); });
+$('lock-menu').addEventListener('click', e => { e.stopPropagation(); toMenu(); });
+['m-new', 'm-load', 'm-exit'].forEach((id, i) => $(id).addEventListener('mouseenter', () => { if (menuEnabled(id)) { menu.sel = i; menuRender(); } }));
+addEventListener('keydown', e => {
+  if (started) return;
+  e.stopImmediatePropagation();   // клавиши меню не должны попадать в игровой обработчик (иначе Enter закроет вводную модалку)
+  if (menu.bye) { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); $('bye-back').click(); } return; }
+  if (menu.confirm) { if (e.code === 'KeyY') { e.preventDefault(); begin('new'); } else if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); $('m-no').click(); } return; }   // Enter = отмена: стирание только осознанно
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); menuMove(1); }
+  else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); menuMove(-1); }
+  else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); $(menu.items[menu.sel]).click(); }
+}, true);
+menu.sel = peekSave() ? 1 : 0;   // есть сохранение: курсор на «Загрузить», иначе на «Новая игра»
+menuRender();
 fit(); requestAnimationFrame(frame);
 addEventListener('beforeunload', save);
 window.__game = {
-  S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell, setFree(v) { FREE = v; syncLockHint(); },
+  begin, peekSave, toMenu, menu, S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell, setFree(v) { FREE = v; syncLockHint(); },
   mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
   get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
 };
