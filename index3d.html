@@ -100,6 +100,13 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 .item .body { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
 .item.can .ic { border-color:var(--lime); }
 .rowb { display:flex; gap:6px; } .rowb .buy { flex:1; }
+#qtrack { position:absolute; left:8px; top:8px; width:230px; display:flex; flex-direction:column; gap:4px; pointer-events:none; }
+.qt { background:rgba(29,43,83,.88); border-left:3px solid var(--yellow); padding:5px 8px; font-size:8px; line-height:1.6; }
+.qt.hot { border-left-color:var(--red); animation:blink .6s steps(2) infinite; }
+.mail-sec { color:var(--yellow); font-size:9px; margin-top:6px; border-bottom:2px solid #3b4573; padding-bottom:3px; }
+.env.quest { border-color:var(--lime); } .env.quest.active { border-color:var(--blue); }
+.paper .ptitle { color:#1d2b53; margin-bottom:8px; font-size:11px; } .paper .qrow { color:#7e2553; font-size:9px; margin-top:6px; }
+.paper .pbtns { display:inline-block; } .paper #mail-accept { margin-top:12px; margin-right:8px; background:#008751; }
 .item .info { color:var(--lgrey); font-size:8px; line-height:1.6; border-left:2px solid #3b4573; padding-left:6px; }
 .buy { margin-top:2px; }
 #mail { z-index:5; }
@@ -140,6 +147,7 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
     <canvas id="c"></canvas>
     <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
     <div id="toast"></div>
+    <div id="qtrack" style="display:none"></div>
 
     <div id="shop" class="overlay hidden">
       <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
@@ -476,6 +484,120 @@ const Sound = (() => {
 <script>
 'use strict';
 /* ============================================================
+   СТРИГАЛЬ 3D — сюжет и задания.
+   Сюжет: убыточная ферма в Овсянке, участок скоро пустят с торгов. Чтобы спасти ферму, нужно вырастить стадо,
+   подготовиться и победить на ежегодном фестивале (чемпионат стригалей, повторяется каждый сезон).
+   Срок продажи, это условность сюжета: настоящего таймера и проигрыша нет.
+
+   Условия (stages[].t):
+     shear  — остричь овец (n штук)            clean — чистых стрижек ПОДРЯД (n)       combo — достичь множителя комбо (n)
+     gold   — остричь золотых овец (n)         pet   — погладить пса (n раз)           sell  — выручить монет с продажи (n)
+     own    — иметь овец (n)                   buy   — улучшение id не ниже уровня n  (id)
+   n может быть числом или функцией: она считается в момент принятия задания и масштабируется под текущую скорость игрока.
+   time — секунд на этап (если нет — без ограничения). Невыполнение ничего не отнимает: задание можно взять снова.
+   reward.coins = { min, sec }: монет не меньше min и не меньше «sec секунд вашего текущего дохода» (так награда растёт с экономикой).
+   reward.sheep = { kind: 'normal' | 'bred' | 'champ', n }.
+   ============================================================ */
+const clampN = (v, a, b) => Math.max(a, Math.min(b, Math.round(v)));
+
+const QUESTS = [
+  // ============ СЮЖЕТ. Глава 1: приезд ============
+  { id: 's1', kind: 'story', ch: 1, who: 'Староста Ермолай', title: 'Первая стрижка',
+    offer: 'Здравствуйте, новый хозяин! Ферма в долгах, а участок хотят пустить с торгов. Спасти её можно одним способом: победить на ежегодном фестивале стригалей. Начнём с малого. Остригите овец: {n}, и сдайте шерсть.',
+    done: 'Рука у вас лёгкая! Так держать. Это только начало.',
+    stages: [{ t: 'shear', n: 3 }], reward: { coins: { min: 40, sec: 60 } }, unlock: {} },
+  { id: 's2', kind: 'story', ch: 1, who: 'Торговка Зинаида', title: 'Первые деньги',
+    offer: 'Шерсть, пока лежит в мешке, денег не стоит. Несите её на рынок и выручите монет: {n}. А я вам овечку подкину в стадо, чтобы веселее было.',
+    done: 'Вот и первые деньги. Овечка ваша, ухаживайте.',
+    stages: [{ t: 'sell', n: 100 }], reward: { sheep: { kind: 'normal', n: 1 } }, unlock: { after: ['s1'] } },
+  { id: 's3', kind: 'story', ch: 1, who: 'Кузнец Прохор', title: 'Инструмент получше',
+    offer: 'Ножницами далеко не уедешь. Загляните в сарай к верстаку и купите инструмент получше: нож цирюльника или выше.',
+    done: 'Другое дело! Хороший инструмент половина успеха.',
+    stages: [{ t: 'buy', id: 'tool', n: 1 }], reward: { coins: { min: 80, sec: 90 } }, unlock: { after: ['s2'] } },
+
+  // ============ Глава 2: стадо растёт ============
+  { id: 's4', kind: 'story', ch: 2, who: 'Староста Ермолай', title: 'Стадо растёт',
+    offer: 'Пять овец это не хозяйство. В загоне у ворот можно купить новых. Доведите стадо до овец: {n}.',
+    done: 'Теперь это похоже на настоящую ферму.',
+    stages: [{ t: 'own', n: 8 }], reward: { coins: { min: 100, sec: 120 } }, unlock: { after: ['s3'], sheared: 8 } },
+  { id: 's5', kind: 'story', ch: 2, who: 'Ваня, 8 лет', title: 'Слух о золотой овце',
+    offer: 'В деревне говорят, что у вас бывают золотые овцы, шерсть у них в десять раз дороже! Остригите золотую овцу. Я хочу посмотреть! Если получится, я дам вам породистую овечку: она стрижётся вдвое богаче.',
+    done: 'Ого, настоящая золотая! Вот вам породистая овечка, как обещал.',
+    stages: [{ t: 'gold', n: 1 }], reward: { sheep: { kind: 'bred', n: 1 } }, unlock: { after: ['s4'], sheared: 20 } },
+  { id: 's6', kind: 'story', ch: 2, who: 'Торговка Зинаида', title: 'Чистая работа',
+    offer: 'Покупатель любит ровную работу. Остригите овец чисто, без пропусков, подряд: {n}. Не торопитесь, вертите овцу, ищите непостриженное.',
+    done: 'Вот это аккуратность! Покупатели оценят.',
+    stages: [{ t: 'clean', n: 3 }], reward: { coins: { min: 150, sec: 180 } }, unlock: { after: ['s5'], sheared: 35 } },
+  { id: 's7', kind: 'story', ch: 2, who: 'Бабушка Матрёна', title: 'Помощник в хозяйстве',
+    offer: 'Спина не железная. Наймите подмастерье на доске у сарая: пусть стрижёт, пока вы заняты. Подмастерье открывается после бритвенного станка.',
+    done: 'Теперь работа пойдёт веселее. Дай бог вам здоровья!',
+    stages: [{ t: 'buy', id: 'helper', n: 1 }], reward: { coins: { min: 300, sec: 300 } }, unlock: { after: ['s6'], sheared: 60 } },
+
+  // ============ Глава 3: готовимся к фестивалю ============
+  { id: 's8', kind: 'story', ch: 3, who: 'Торговка Зинаида', title: 'Заказ к фестивалю',
+    offer: 'К фестивалю нужен большой запас шерсти на продажу. Выручите на рынке монет: {n}. Хватит ли вам хватки?',
+    done: 'Запас что надо. Фестиваль будет нашим!',
+    stages: [{ t: 'sell', n: () => Math.max(500, Math.round(incomeRate() * 420)), time: 900 }], reward: { coins: { min: 400, sec: 420 } }, unlock: { after: ['s7'], sheared: 100 } },
+  { id: 's9', kind: 'story', ch: 3, who: 'Учитель Аристарх', title: 'Лучшая шерсть',
+    offer: 'Судьи на фестивале смотрят на породу. Сначала доведите стадо до овец: {n}. Потом улучшите породу в загоне. Я тем временем подберу вам настоящую породистую овцу.',
+    done: 'Порода налицо. Эту породистую овцу я вам обещал.',
+    stages: [{ t: 'own', n: 14 }, { t: 'buy', id: 'breed', n: 1 }], reward: { sheep: { kind: 'bred', n: 2 } }, unlock: { after: ['s8'], sheared: 130 } },
+  { id: 's10', kind: 'story', ch: 3, who: 'Кузнец Прохор', title: 'Тренировка',
+    offer: 'На фестивале считают скорость. Потренируйтесь: остригите овец: {n} за {t} минут.',
+    done: 'Скорость что надо. Остаётся приехать на фестиваль.',
+    stages: [{ t: 'shear', n: () => clampN(ratePerMin() * 6 * 0.85, 4, 40), time: 360 }], reward: { coins: { min: 500, sec: 400 } }, unlock: { after: ['s9'], sheared: 170 } },
+
+  // ============ Глава 4: фестиваль ============
+  { id: 's11', kind: 'story', ch: 4, who: 'Староста Ермолай', title: 'Приглашение на фестиваль',
+    offer: 'Пришло приглашение: на ежегодный фестиваль стригалей! Победите, и торги придётся отложить. Фестиваль проходит каждый сезон, так что у вас будет не одна попытка. Когда будете готовы, принимайте вызов в ящике.',
+    done: 'Вот и ваш шанс. Удачи!',
+    stages: [], reward: {}, unlock: { after: ['s10'], sheared: 220 }, info: true },
+
+  // ============ ПОБОЧНЫЕ (повторяются) ============
+  { id: 'b1', kind: 'side', who: 'Торговка Зинаида', title: 'Срочный заказ',
+    offer: 'Покупатель торопит! Остригите овец: {n} за {t} минут. Заплачу сразу.',
+    done: 'Успели! Вот расчёт.',
+    stages: [{ t: 'shear', n: () => clampN(ratePerMin() * 5 * 0.9, 3, 40), time: 300 }], reward: { coins: { min: 60, sec: 240 } }, unlock: { sheared: 12 }, repeat: { cooldown: 900 } },
+  { id: 'b2', kind: 'side', who: 'Кузнец Прохор', title: 'Вызов на серию',
+    offer: 'Спорим, не удержите серию? Добейтесь комбо ×{n} за {t} минут, не отпуская кнопку надолго.',
+    done: 'Ловко! Держите награду.',
+    stages: [{ t: 'combo', n: () => Math.max(1.3, Math.min(3.2, +(1 + (ST.comboMax - 1) * 0.7).toFixed(1))), time: 300 }], reward: { coins: { min: 70, sec: 240 } }, unlock: { sheared: 25 }, repeat: { cooldown: 900 } },
+  { id: 'b3', kind: 'side', who: 'Ваня, 8 лет', title: 'Погладь пёсика',
+    offer: 'Пёсик скучает! Погладьте его: {n} раз.',
+    done: 'Пёсик счастлив! Спасибо!',
+    stages: [{ t: 'pet', n: 5 }], reward: { coins: { min: 80, sec: 120 } }, unlock: { dog: 1 }, repeat: { cooldown: 1200 } },
+  { id: 'b4', kind: 'side', who: 'Учитель Аристарх', title: 'Школьная ярмарка',
+    offer: 'Школе нужна шерсть для уроков труда. Выручите на рынке монет: {n} за {t} минут.',
+    done: 'Дети в восторге! Вот ваша награда.',
+    stages: [{ t: 'sell', n: () => Math.max(150, Math.round(incomeRate() * 240 * 0.8)), time: 360 }], reward: { coins: { min: 100, sec: 420 } }, unlock: { sheared: 40 }, repeat: { cooldown: 1200 } },
+  { id: 'b5', kind: 'side', who: 'Ваня, 8 лет', title: 'Золото ищем!',
+    offer: 'Ищем золотую овцу! Если остригёте её за {t} минут, я подарю породистую овечку.',
+    done: 'Нашли! Вот вам породистая овечка.',
+    stages: [{ t: 'gold', n: 1, time: 600 }], reward: { sheep: { kind: 'bred', n: 1 } }, unlock: { sheared: 50 }, repeat: { cooldown: 1800 } },
+  { id: 'b6', kind: 'side', who: 'Торговка Зинаида', title: 'Чистая серия',
+    offer: 'Хочу образцовую шерсть. Остригите овец чисто подряд: {n} за {t} минут.',
+    done: 'Образцовая работа! Вот премия.',
+    stages: [{ t: 'clean', n: 3, time: 480 }], reward: { coins: { min: 100, sec: 300 } }, unlock: { sheared: 55 }, repeat: { cooldown: 900 } },
+  { id: 'b7', kind: 'side', who: 'Староста Ермолай', title: 'Расширяем стадо',
+    offer: 'Деревне нужно больше овец. Купите ещё: доведите стадо до овец: {n} за {t} минут. Загон должен вмещать новых.',
+    done: 'Стадо растёт, деревня довольна. Вот премия.',
+    stages: [{ t: 'own', n: () => S.owned + 2, time: 900 }], reward: { coins: { min: 120, sec: 240 } }, unlock: { sheared: 30, after: ['s4'] }, repeat: { cooldown: 1500 } },
+
+  // ============ ЧЕМПИОНАТ (повторяется каждый сезон; сложность растёт) ============
+  { id: 'champ', kind: 'champ', who: 'Судья фестиваля', title: 'Чемпионат стригалей',
+    offer: 'Фестиваль открыт! Сезон {season}. Три раунда на скорость, чистоту и товар. Ограничение по времени у каждого раунда своё. Проиграете, ничего не потеряете: приходите в следующий раз. Победите, получите чемпионскую овцу и награду.',
+    done: 'Вы чемпион сезона! Овсянка гордится вами.',
+    stages: [
+      { t: 'shear', n: () => clampN(ratePerMin() * 4 * 0.8 * (1 + 0.1 * (S.q.season || 0)), 6, 80), time: 240, name: 'Раунд 1. Скорость' },
+      { t: 'clean', n: () => 3 + Math.min(4, S.q.season || 0), time: 300, name: 'Раунд 2. Чистота' },
+      { t: 'sell', n: () => Math.max(600, Math.round(incomeRate() * 200 * (1 + 0.1 * (S.q.season || 0)))), time: 240, name: 'Раунд 3. Товар' },
+    ],
+    reward: { coins: { min: 800, sec: 900 }, sheep: { kind: 'champ', n: 1 } }, unlock: { after: ['s11'], sheared: 250 }, repeat: { cooldown: 1800, seasonal: true } },
+];
+</script>
+<script>
+'use strict';
+/* ============================================================
    СТРИГАЛЬ 3D — вид от первого лица, пиксельный стиль
    Улучшения живут в мире: верстак в сарае, мешок у двери, будка,
    ворота загона, столы, рынок, доска найма, почтовый ящик.
@@ -510,10 +632,11 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 } };
+const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
+  S.q = Object.assign({ active: {}, done: {}, offered: {}, seen: {}, cd: {}, season: 0, inbox: [] }, S.q || {});
   // сколько овец у игрока: новая игра = 5; старое сохранение сохраняет прежнее стадо (было 20 + 6·уровень загона)
   if (S.owned == null) S.owned = (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length) ? 20 + 6 * ((S.levels || {}).pen || 0) : CFG.START_SHEEP;
 }
@@ -1081,7 +1204,7 @@ function woolValue() { return (S.wool + S.stock) * ST.price; }
 function sell(fromBag = true) {
   const amount = (fromBag ? S.wool : 0) + S.stock; if (amount <= 0) return false;
   const coins = amount * ST.price;
-  S.coins += coins; if (fromBag) S.wool = 0; S.stock = 0;
+  S.coins += coins; if (fromBag) S.wool = 0; S.stock = 0; salesLog.push({ t: gclock, c: coins }); qTrack('sell', coins);
   floater(MARKET.x, 2.4, MARKET.z + 0.4, '+' + fmt(coins), C.yellow);
   emit(MARKET.x, 1.5, 3.4, 12, [C.yellow, C.orange], 2, 0.07, 0.9); Sound.coin();
   return true;
@@ -1121,7 +1244,7 @@ function releaseLeash() {
 function petDog() {
   if (!ST.dog) return;
   if (dist2(player.x, player.z, dog.x, dog.z) > 2.6) { toast('ПЁС СЛИШКОМ ДАЛЕКО'); return; }
-  S.happy = Math.min(100, S.happy + 35);
+  S.happy = Math.min(100, S.happy + 35); qTrack('pet');
   emit(dog.x, 1.0, dog.z, 8, [C.pink, C.red], 1.2, 0.08, 1.1);
   floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.pet();
 }
@@ -1190,7 +1313,7 @@ function cutCube(v, i, by, st) {
   _cd.set(v.pts[i].x, v.pts[i].y, v.pts[i].z); v.g.updateMatrixWorld(true); v.g.localToWorld(_cd);
   const cols = v.golden ? [C.yellow, C.orange, C.white] : [C.white, C.lgrey, C.white];
   if (by === 1) {
-    combo.n += WOOL_TOTAL / v.N; combo.t = ST.comboWin; v.manual++;
+    combo.n += WOOL_TOTAL / v.N; combo.t = ST.comboWin; v.manual++; if (S.q) qTrack('combo', comboMult());
     S.wool = Math.min(ST.cap, S.wool + u * comboMult());
     emit(_cd.x, _cd.y, _cd.z, 3, cols, 1.6, 0.07, 1.0);
     if (Math.floor(combo.n / 10) !== Math.floor((combo.n - WOOL_TOTAL / v.N) / 10)) floater(_cd.x, _cd.y + 0.2, _cd.z, '×' + comboMult().toFixed(1), C.orange);
@@ -1257,9 +1380,11 @@ function finishSheep(st) {
   st.sheep = null; st.vox = null;
   sh.mesh.visible = true; sh.state = 'leave'; const p = randPen(); sh.tx = p.x; sh.tz = p.z; sh.ready = false; sh.keepReady = false;
   const wasGold = sh.golden; sh.golden = false; applyLook(sh);
-  S.sheared++;
+  S.sheared++; shearLog.push(gclock);
+  const cleanShear = v.manual >= v.N * 0.86;
+  qTrack('shear'); qTrack('clean', cleanShear); if (wasGold) qTrack('gold');
   emit(st.x, 1.6, st.z, 14, [C.white, C.pink], 2, 0.08, 1);
-  if (v.manual >= v.N * 0.86) {
+  if (cleanShear) {
     const bonus = Math.round(WOOL_TOTAL * 0.5 * (wasGold ? CFG.GOLD_MULT : 1) * v.kindMult);
     S.stock += bonus; shake = 1; Sound.done();
     floater(st.x, 2.3, st.z + 0.5, 'ЧИСТО! +' + fmt(bonus), C.lime);
@@ -1299,6 +1424,102 @@ function updateTables(dt, now) {
   }
 }
 
+// ---------- задания: сюжетные, побочные, чемпионат ----------
+const QMAP = {}; QUESTS.forEach(q => QMAP[q.id] = q);
+let gclock = 0, qTimer = 0;                                         // игровое время (с), таймер проверки новых заданий
+const salesLog = [], shearLog = [];
+function pruneLogs() { const lim = gclock - 600; while (salesLog.length && salesLog[0].t < lim) salesLog.shift(); while (shearLog.length && shearLog[0] < lim) shearLog.shift(); }
+// текущий доход (монет/с) и темп стрижки (овец/мин) за последние 10 минут: по ним масштабируются цели и награды
+function incomeRate() { pruneLogs(); if (salesLog.length < 2) return 0; return salesLog.reduce((a, e) => a + e.c, 0) / Math.max(60, gclock - salesLog[0].t); }
+function ratePerMin() { pruneLogs(); if (shearLog.length < 3) return 1.2; return clamp(shearLog.length / Math.max(60, gclock - shearLog[0]) * 60, 0.6, 30); }
+const needOf = s => typeof s.n === 'function' ? s.n() : s.n;
+function qUnlocked(q) {
+  const u = q.unlock || {};
+  return !(u.after && !u.after.every(id => S.q.done[id])) && !(u.sheared && S.sheared < u.sheared) && !(u.dog && lvl('dog') < u.dog) && !(u.tool != null && lvl('tool') < u.tool);
+}
+function qAvailable(q) {
+  if (S.q.active[q.id] || S.q.offered[q.id]) return false;
+  if (S.q.done[q.id] && !q.repeat) return false;
+  return !(S.q.cd[q.id] > 0);
+}
+function offerQuest(q) {
+  S.q.offered[q.id] = true; delete S.q.seen[q.id]; S.q.inbox.unshift({ k: 'offer', id: q.id }); S.q.inbox.length = Math.min(S.q.inbox.length, 40);
+  toast((q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : 'НОВОЕ ЗАДАНИЕ: ') + q.title.toUpperCase() + ' (ПОЧТА)'); Sound.ding();
+}
+function checkQuests() {
+  // сюжетные задания и чемпионат предлагаются всегда; побочных одновременно в ожидании не больше трёх, чтобы не заваливать ящик
+  let side = Object.keys(S.q.offered).filter(id => QMAP[id].kind === 'side').length;
+  for (const q of QUESTS) {
+    if (q.kind === 'side' && side >= 3) continue;
+    if (qAvailable(q) && qUnlocked(q)) { offerQuest(q); if (q.kind === 'side') side++; }
+  }
+}
+function startStage(id) { const a = S.q.active[id], st = QMAP[id].stages[a.stage]; a.p = st.t === 'own' ? S.owned : st.t === 'buy' ? lvl(st.id) : 0; a.t = 0; }
+function acceptQuest(id) {
+  const q = QMAP[id]; if (!q || !S.q.offered[id]) return;
+  if (!q.stages.length) { delete S.q.offered[id]; completeQuest(q); return; }         // информационное письмо: «принять» = прочитать
+  if (Object.keys(S.q.active).length >= 3) { toast('УЖЕ 3 АКТИВНЫХ ЗАДАНИЯ: ВЫПОЛНИТЕ ИЛИ ДОЖДИТЕСЬ'); Sound.error(); return; }
+  S.q.active[id] = { stage: 0, p: 0, t: 0, need: q.stages.map(needOf) };
+  delete S.q.offered[id]; startStage(id); toast('ЗАДАНИЕ ПРИНЯТО: ' + q.title.toUpperCase()); Sound.place(); save();
+}
+function qTrack(type, val = 1) {
+  for (const id in S.q.active) {
+    const a = S.q.active[id], st = QMAP[id].stages[a.stage]; if (!st || st.t !== type) continue;
+    if (type === 'combo') a.p = Math.max(a.p, val); else if (type === 'clean') a.p = val ? a.p + 1 : 0; else a.p += val;
+  }
+}
+function failQuest(id) {
+  const q = QMAP[id]; delete S.q.active[id];
+  toast('НЕ УСПЕЛИ: ' + q.title.toUpperCase() + '. НИЧЕГО НЕ ПОТЕРЯНО, ПОПРОБУЙТЕ СНОВА');
+  if (q.repeat) S.q.cd[id] = Math.round(q.repeat.cooldown * (q.kind === 'champ' ? 0.1 : 0.4));          // после неудачи повтор быстрее
+  else { S.q.offered[id] = true; S.q.inbox.unshift({ k: 'offer', id }); }                              // сюжетное: предлагается заново сразу
+  Sound.error();
+}
+function completeQuest(q) {
+  S.q.done[q.id] = (S.q.done[q.id] || 0) + 1;
+  const r = q.reward || {}, parts = [];
+  if (r.coins) { const c = Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))); S.coins += c; parts.push(fmt(c) + ' монет'); }
+  if (r.sheep) { for (let i = 0; i < (r.sheep.n || 1); i++) addSheep(r.sheep.kind); parts.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); }
+  if (q.repeat) { S.q.cd[q.id] = q.repeat.cooldown; if (q.repeat.seasonal) S.q.season++; }
+  S.q.inbox.unshift({ k: 'done', id: q.id, reward: parts.join(' и '), season: S.q.season });
+  S.q.inbox.length = Math.min(S.q.inbox.length, 40);
+  toast((q.stages.length ? 'ЗАДАНИЕ ВЫПОЛНЕНО: ' : 'ПРОЧИТАНО: ') + q.title.toUpperCase() + (parts.length ? '. НАГРАДА: ' + parts.join(' И ').toUpperCase() : '')); Sound.win(); emit(6.4, 2.0, 2.9, 16, [C.yellow, C.lime, C.white], 1.8, 0.08, 1.3);
+  save();
+}
+function tickQuests(dt) {
+  gclock += dt;
+  for (const id in S.q.cd) { S.q.cd[id] -= dt; if (S.q.cd[id] <= 0) delete S.q.cd[id]; }
+  for (const id of Object.keys(S.q.active)) {
+    const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; if (!st) continue;
+    if (st.t === 'own') a.p = S.owned; else if (st.t === 'buy') a.p = lvl(st.id);
+    a.t += dt;
+    if (a.p >= a.need[a.stage] - 1e-9) {
+      a.stage++;
+      if (a.stage >= q.stages.length) { delete S.q.active[id]; completeQuest(q); }
+      else { startStage(id); toast('РАУНД ПРОЙДЕН! ДАЛЬШЕ: ' + (q.stages[a.stage].name || '').toUpperCase()); Sound.done(); }
+    } else if (st.time && a.t > st.time) failQuest(id);
+  }
+  qTimer -= dt; if (qTimer <= 0) { qTimer = 1; checkQuests(); }
+}
+const qFill = (q, a) => {
+  const need = a ? a.need : q.stages.map(needOf), s0 = q.stages.find(s => s.time);
+  return q.offer.replace('{n}', q.stages[0] ? (q.stages[0].t === 'combo' ? '×' + need[0] : q.stages[0].t === 'sell' ? fmt(need[0], true) : need[0]) : '').replace('{t}', s0 ? Math.round(s0.time / 60) : '').replace('{season}', (S.q.season || 0) + 1);
+};
+function fmtProg(st, p, need) { return st.t === 'combo' ? `×${p.toFixed(1)} / ×${need}` : st.t === 'sell' ? `${fmt(p)} / ${fmt(need, true)}` : `${Math.floor(p)} / ${need}`; }
+const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+function rewardText(q) {
+  const r = q.reward || {}, t = []; if (r.coins) { const c = Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))); t.push('монеты (сейчас около ' + fmt(c) + ')'); }
+  if (r.sheep) t.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); return t.join(' + ') || 'нет';
+}
+const QTYPE = { shear: 'остричь овец', clean: 'чистых стрижек подряд', combo: 'комбо', gold: 'золотых овец', pet: 'погладить пса', sell: 'монет с продажи', own: 'овец у вас', buy: 'улучшение' };
+function renderTracker() {
+  const el = $('qtrack'), ids = Object.keys(S.q.active);
+  const html = ids.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage], left = st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : '';
+    const what = st.t === 'buy' ? (ITEMS.find(i => i.id === st.id) || {}).name : QTYPE[st.t];
+    return `<div class="qt${st.time && st.time - a.t < 30 ? ' hot' : ''}"><b>${q.title}${q.stages.length > 1 ? ' (' + (a.stage + 1) + '/' + q.stages.length + ')' : ''}</b><br>${what}: ${fmtProg(st, a.p, a.need[a.stage])}${left}</div>`; }).join('');
+  if (el._h !== html) { el.innerHTML = html; el._h = html; } el.style.display = ids.length ? '' : 'none';
+}
+
 // ---------- письма из деревни Овсянка ----------
 const LETTERS = [
   { at: 3,   who: 'Староста Ермолай', text: 'Дорогой стригаль! Зима близко, а в Овсянке ни одного тёплого носка. Говорят, у вас целое стадо. Остригите сколько сможете, на рынке за шерсть заплатят монетой.' },
@@ -1314,7 +1535,7 @@ const LETTERS = [
   { at: 950, who: 'Староста Ермолай', text: 'Осталось совсем немного. Вся Овсянка вас благодарит. Приходите на праздник первого снега.' },
   { at: 1000, who: 'Вся деревня Овсянка', text: 'Ровно тысяча! Праздник первого снега теперь в вашу честь. В Овсянке тепло. Но овцы отрастают, так что без работы вы не останетесь.' },
 ];
-const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; return n; };
+const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; for (const id in S.q.offered) if (!S.q.seen[id]) n++; return n; };
 function checkLetters() {
   while (S.letters < LETTERS.length && S.sheared >= LETTERS[S.letters].at) {
     S.letters++; toast('В ПОЧТОВОМ ЯЩИКЕ НОВОЕ ПИСЬМО!'); Sound.ding();
@@ -1331,21 +1552,41 @@ function closeMail() { mailOpen = false; clearInterval(typer); $('mail').classLi
 function showMailList() {
   clearInterval(typer);
   const un = unread();
-  $('mail-title').textContent = 'ПОЧТОВЫЙ ЯЩИК (' + S.letters + '/' + LETTERS.length + ')';
-  if (!S.letters) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
-  $('mail-body').innerHTML = (un ? `<div class="mail-hint">Новых писем: ${un}. Нажмите на конверт, чтобы прочитать.</div>` : '') +
-    LETTERS.slice(0, S.letters).map((l, i) => ({ l, i })).reverse().map(({ l, i }) =>
-      `<button class="env${S.readL[i] ? '' : ' new'}" data-l="${i}"><img src="${iconURL('mail')}"><span><b>${l.who}</b><br><small>${S.readL[i] ? 'прочитано' : 'НОВОЕ'}</small></span></button>`).join('');
+  $('mail-title').textContent = 'ПОЧТОВЫЙ ЯЩИК';
+  const offered = Object.keys(S.q.offered), active = Object.keys(S.q.active);
+  const questCards = offered.map(id => { const q = QMAP[id]; return `<button class="env quest${S.q.seen[id] ? '' : ' new'}" data-q="${id}"><img src="${iconURL('helper')}"><span><b>${q.kind === 'champ' ? 'ЧЕМПИОНАТ' : q.kind === 'story' ? 'СЮЖЕТ' : 'ЗАДАНИЕ'}: ${q.title}</b><br><small>${q.who} · ${S.q.seen[id] ? 'ждёт ответа' : 'НОВОЕ'}</small></span></button>`; })
+    .concat(active.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; return `<button class="env quest active" data-q="${id}"><img src="${iconURL('conv')}"><span><b>${q.title}</b><br><small>В РАБОТЕ: ${fmtProg(st, a.p, a.need[a.stage])}${st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : ''}</small></span></button>`; }));
+  const doneRows = S.q.inbox.map((e, i) => ({ e, i })).filter(x => x.e.k === 'done').slice(0, 5);
+  const doneCards = doneRows.map(({ e, i }) => { const q = QMAP[e.id]; return `<button class="env" data-d="${i}"><img src="${iconURL('seller')}"><span><b>ИТОГ: ${q.title}</b><br><small>${q.who} · награда: ${e.reward || 'нет'}</small></span></button>`; });
+  const letterCards = LETTERS.slice(0, S.letters).map((l, i) => ({ l, i })).reverse().map(({ l, i }) =>
+    `<button class="env${S.readL[i] ? '' : ' new'}" data-l="${i}"><img src="${iconURL('mail')}"><span><b>${l.who}</b><br><small>${S.readL[i] ? 'прочитано' : 'НОВОЕ'}</small></span></button>`);
+  if (!questCards.length && !doneCards.length && !letterCards.length) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
+  $('mail-body').innerHTML = (un ? `<div class="mail-hint">Новых: ${un}. Нажмите, чтобы прочитать. Задания принимаются кнопкой в письме.</div>` : '') +
+    (questCards.length ? '<div class="mail-sec">ЗАДАНИЯ</div>' + questCards.join('') : '') +
+    (doneCards.length ? '<div class="mail-sec">ИТОГИ</div>' + doneCards.join('') : '') +
+    (letterCards.length ? '<div class="mail-sec">ПИСЬМА (' + S.letters + '/' + LETTERS.length + ')</div>' + letterCards.join('') : '');
 }
-function showLetter(i) {
-  const l = LETTERS[i]; S.readL[i] = true; Sound.place();
-  $('mail-body').innerHTML = `<div class="paper"><div class="from">ОТ: ${l.who}</div><div class="txt" id="paper-txt"></div><button id="mail-back">К ПИСЬМАМ</button></div>`;
+function showPaper(from, title, text, extraHtml = '') {
+  $('mail-body').innerHTML = `<div class="paper"><div class="from">ОТ: ${from}</div>${title ? `<div class="ptitle">${title}</div>` : ''}<div class="txt" id="paper-txt"></div>${extraHtml}<div class="pbtns"><button id="mail-back">К ПОЧТЕ</button></div></div>`;
   const el = $('paper-txt'); let k = 0; clearInterval(typer);
-  typer = setInterval(() => { k += 2; el.textContent = l.text.slice(0, k); if (k >= l.text.length) clearInterval(typer); }, 22);
+  typer = setInterval(() => { k += 2; el.textContent = text.slice(0, k); if (k >= text.length) clearInterval(typer); }, 18);
 }
+function showLetter(i) { const l = LETTERS[i]; S.readL[i] = true; Sound.place(); showPaper(l.who, '', l.text); }
+function showQuest(id) {
+  const q = QMAP[id], a = S.q.active[id]; S.q.seen[id] = true; Sound.place();
+  const stages = q.stages.map((s, i) => { const nd = a ? a.need[i] : needOf(s); const what = s.t === 'buy' ? (ITEMS.find(x => x.id === s.id) || {}).name + ' ур. ' + nd : QTYPE[s.t] + ': ' + (s.t === 'combo' ? '×' + nd : s.t === 'sell' ? fmt(nd, true) : nd);
+    return `<div class="qrow">${q.stages.length > 1 ? (s.name || 'Этап ' + (i + 1)) + ': ' : 'Условие: '}${what}${s.time ? ' · на это ' + Math.round(s.time / 60) + ' мин' : ''}</div>`; }).join('');
+  const info = stages + `<div class="qrow">Награда: ${rewardText(q)}</div>` + (q.kind === 'champ' ? `<div class="qrow">Сезон ${(S.q.season || 0) + 1}. Проигрыш ничего не отнимает.</div>` : '');
+  const btn = S.q.offered[id] ? `<button id="mail-accept" data-id="${id}">${q.stages.length ? 'ПРИНЯТЬ ЗАДАНИЕ' : 'ПРОЧИТАНО'}</button>` : '';
+  showPaper(q.who, (q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : q.kind === 'story' ? 'СЮЖЕТ: ' : 'ЗАДАНИЕ: ') + q.title, qFill(q, a), info + btn);
+}
+function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, q.done + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
 $('mail').addEventListener('click', e => {
   if (e.target.id === 'mail-close') return closeMail();
   if (e.target.id === 'mail-back') return showMailList();
+  if (e.target.id === 'mail-accept') { acceptQuest(e.target.dataset.id); return showMailList(); }
+  const qb = e.target.closest('[data-q]'); if (qb) return showQuest(qb.dataset.q);
+  const db = e.target.closest('[data-d]'); if (db) return showDone(+db.dataset.d);
   const b = e.target.closest('[data-l]'); if (b) showLetter(+b.dataset.l);
 });
 $('btn-letters').addEventListener('click', () => { if (mailOpen) closeMail(); else openMail(); });
@@ -1484,7 +1725,7 @@ function update(dt, now) {
   shake = Math.max(0, shake - dt * 3.5);
   timers.snip -= dt; timers.hint -= dt;
   updateParticles(dt);
-  checkLetters();
+  checkLetters(); tickQuests(dt);
   timers.save += dt; if (timers.save > 5) { timers.save = 0; save(); }
   if (S.sheared >= CFG.FLOCK_TOTAL && !S.flags.won) {
     S.flags.won = true; Sound.win();
@@ -1696,6 +1937,7 @@ function updateHUD(dt) {
   const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none';
   $('h-happy').style.width = S.happy + '%';
+  renderTracker();
   $('h-auto').style.display = ST.auto ? '' : 'none'; $('h-auto').textContent = 'АВТОФЕРМА: ВКЛ'; $('h-auto').title = 'Подмастерья ×2 быстрее, конвейер ×2 чаще, цена шерсти +25%';
   if (shopOpen) renderPanel();
 }
@@ -1721,7 +1963,10 @@ function start() {
   $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init();
   $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
   relock(); syncLockHint();
-  if (!S.sheared && !S.coins) toast('ОВЦЫ В ЗАГОНЕ СЛЕВА. СТОЛЫ ПО ЦЕНТРУ. УЛУЧШЕНИЯ — У ОБЪЕКТОВ!');
+  if (!S.sheared && !S.coins && !S.flags.intro) {
+    S.flags.intro = true;
+    showModal('ФЕРМА В ДОЛГАХ', 'Вы приехали на убыточную ферму в деревне Овсянка. У вас 5 овец, ножницы и огромные долги. Через несколько дней участок пустят с торгов.<br><br>Спасти ферму можно, победив на ежегодном фестивале стригалей. Стригите овец, продавайте шерсть, растите стадо.<br><br>Задания и письма приходят в <b>почтовый ящик</b> у дорожки. Улучшения находятся у объектов в мире.');
+  }
 }
 load(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
 if (S.coins > 0 || S.sheared > 0) $('title-start').textContent = 'НАЖМИТЕ ЛЮБУЮ КЛАВИШУ, ЧТОБЫ ПРОДОЛЖИТЬ';
