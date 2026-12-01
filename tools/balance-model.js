@@ -31,14 +31,18 @@ const P = {
   BONUS_CLEAN: 18,       // бонус чистой стрижки, шерсти
   WOOL: 36,              // шерсти с овцы
   HAPPY_UPTIME: 0.7,     // доля времени, когда пёс счастлив (допущение)
-  ETA: 1,                // эффективность игрока (1 = как бот); калибруется по плейтесту
+  ETA: 0.251,            // эффективность игрока относительно бота; калибровка по плейтесту («3 часа до 1000 овец» на сборке плейтеста)
   CELL: 1,
 };
 // ---------------- ВАРИАНТЫ СБОРКИ ----------------
-const BASE = { penStart: CFG.PEN_START, penStep: CFG.PEN_STEP, tWalk: 8, regrowBase: CFG.REGROW_BASE, helperBonus: 0, helperMode: 'current', convMode: 'conv', sellerGate: false, skillMult: 1, tiers: true, helperCountMax: 5 };
+// BASE = актуальные правила игры. Покупка овец: startSheep/capBase/capStep/sheep{price,growth} (null = старая схема «загон сам даёт овец»).
+const BASE = { penStart: CFG.PEN_START, penStep: CFG.PEN_STEP, tWalk: 8, regrowBase: CFG.REGROW_BASE, helperBonus: 0.5, helperMode: 'current', convMode: 'conv', sellerGate: true, skillMult: 1, tiers: true,
+  startSheep: null, capBase: null, capStep: null, sheep: { price: 60, growth: 1.08, mExp: 1 } };
 const mk = o => Object.assign({}, BASE, o || {});
 
-function geoCost(it, l, variant) {                       // цена с возможной переоценкой умений
+const Mstatic = L => BREEDS[L.breed || 0].m * STALLS[L.stall || 0].m * SHOPS[L.shop || 0].m;
+function geoCost(it, l, variant, L) {                       // цена с возможной переоценкой умений
+  if (it.id === 'sheep') return Math.round(variant.sheep.price * Math.pow(variant.sheep.growth, l) * Math.pow(Mstatic(L || {}), variant.sheep.mExp));
   let c = it.cost(l);
   if (variant.skillMult !== 1 && ['str', 'wide', 'sharp', 'rhythm', 'herd'].includes(it.id)) c = Math.round(c * Math.pow(variant.skillMult, l));
   return c;
@@ -46,19 +50,21 @@ function geoCost(it, l, variant) {                       // цена с возм
 function reqOk(it, L, variant) {
   const lv = id => L[id] || 0;
   if (it.id === 'helper' && lv('tool') < 2) return false;
-  if (it.id === 'seller') { if (lv('helper') < 1) return false; if (variant.sellerGate && !(lv('str') >= 12 || lv('cart') >= 4)) return false; }
+  if (it.id === 'seller') { if (lv('helper') < 1) return false; if (variant.sellerGate && !(lv('str') >= STRMAX || lv('cart') >= 4)) return false; }
+  if (it.id === 'sheep') { const cap = variant.capBase + variant.capStep * lv('pen'); if (variant.startSheep + lv('sheep') >= cap) return false; }
   if (['shepherd', 'nose', 'treats'].includes(it.id) && lv('dog') < 1) return false;
   if (it.id === 'auto' && (lv('helper') < 5 || lv('conv') < 4 || lv('seller') < 2)) return false;
   return true;
 }
+const STRMAX = ITEMS.find(i => i.id === 'str').max;
 const maxOf = (it, variant) => it.max;
 
 // ---------------- МОДЕЛЬ ПОТОКА ----------------
 function derive(L, v) {
   const lv = id => L[id] || 0;
   const t = lv('tool'), w = lv('wide'), sh = lv('sharp'), r = lv('rhythm'), tier = lv('tabletier');
-  const Nt = 1 + lv('stations'), Lh = 1 + lv('herd'), cap = 60 + 40 * lv('str') + CARTS[lv('cart')].b;
-  const Pn = v.penStart + v.penStep * lv('pen'), R = v.regrowBase / (1 + 0.3 * lv('pasture'));
+  const Nt = 1 + lv('stations'), Lh = 1 + lv('herd'), cap = 60 + 40 * Math.min(lv('str'), STRMAX), speed = 1 + CARTS[lv('cart')].sp;
+  const Pn = v.startSheep == null ? v.penStart + v.penStep * lv('pen') : v.startSheep + lv('sheep'), R = v.regrowBase / (1 + 0.3 * lv('pasture'));
   const auto = lv('auto') > 0, H = lv('helper');
   const convInt = v.convMode === 'drover' ? [0, 10, 5, 2.5][Math.min(3, lv('conv'))] * (auto ? 0.5 : 1) : CONV[lv('conv')].int * (auto ? 0.5 : 1);
   const dogInt = lv('shepherd') ? DOG_INT[lv('shepherd') - 1] : 0;
@@ -75,12 +81,12 @@ function derive(L, v) {
   if (v.helperMode === 'half') hw = 0.5 * P.WOOL / (Tm * P.ETA);                // вариант: помощник = 50% скорости игрока с теми же бонусами
   if (auto) hw *= 2;
   const seller = lv('seller');
-  return { t, Nt, Lh, cap, Pn, R, auto, H, q, comboMax, m, g, M, Tm, hw, seller, tier, convInt, dogInt };
+  return { speed, t, Nt, Lh, cap, Pn, R, auto, H, q, comboMax, m, g, M, Tm, hw, seller, tier, convInt, dogInt };
 }
 // Поток овец и доход (монет/с). Игрок распределяет время между стрижкой (u), походами на рынок (s) и походами за овцами (f = 1 - u - s).
 // Овец на столах не больше, чем доставлено: inflow = автоподача + походы игрока. Стригут игрок (u/Tm) и помощники (Ch).
 function flow(L, v) {
-  const d = derive(L, v), k = Math.min(d.Lh, d.Nt), Th = P.TH / P.ETA, Ts = P.TSELL / P.ETA;
+  const d = derive(L, v), k = Math.min(d.Lh, d.Nt), Th = P.TH / (P.ETA * d.speed), Ts = P.TSELL / (P.ETA * d.speed);
   const supply = d.Pn / d.R;                                    // овец/с, которые успевают отрасти
   const Ch = d.H * d.hw / P.WOOL;                               // сколько овец/с могут остричь помощники
   const wpS = P.WOOL * d.m;                                     // шерсти в мешок с овцы (комбо)
@@ -115,10 +121,12 @@ function incomeOf(L, v) { return flow(L, v).income; }
 // ---------------- ЖАДНАЯ СИМУЛЯЦИЯ ЗАКУПОК ----------------
 // На каждом шаге берётся покупка (или связка из двух покупок: «Поводок + Столы», «Помощник + Конвейер», два уровня подряд)
 // с наименьшим сроком окупаемости = цена / прирост дохода. Если выгодных больше нет, докупаются условия АВТОФЕРМЫ и она сама.
+const SHEEP_ITEM = { id: 'sheep', name: 'Овца', max: 1e9, cost: () => 0 };
+const SIM_ITEMS = v => v.startSheep == null ? ITEMS : ITEMS.concat([SHEEP_ITEM]);
 function simulate(v, opts = {}) {
   const L = {}; let coins = 0, time = 0, sheared = 0, auto = false, boundTime = 0;
   const log = [], milestones = {};
-  const stepOf = (Lc, it) => { const l = Lc[it.id] || 0; return (l >= it.max || !reqOk(it, Lc, v)) ? null : { it, l, cost: geoCost(it, l, v) }; };
+  const stepOf = (Lc, it) => { const l = Lc[it.id] || 0; return (l >= it.max || !reqOk(it, Lc, v)) ? null : { it, l, cost: geoCost(it, l, v, Lc) }; };
   const buy = (c) => {
     const fl = flow(L, v), inc = fl.income;
     const wait = Math.max(0, (c.cost - coins) / Math.max(inc, 1e-9));
@@ -130,11 +138,11 @@ function simulate(v, opts = {}) {
   for (let step = 0; step < 600 && !(auto && sheared >= 1000); step++) {
     const inc = flow(L, v).income;
     let best = null;
-    const singles = ITEMS.map(it => stepOf(L, it)).filter(Boolean);
+    const singles = SIM_ITEMS(v).map(it => stepOf(L, it)).filter(Boolean);
     for (const a of singles) {
       const La = Object.assign({}, L, { [a.it.id]: a.l + 1 }), d1 = incomeOf(La, v) - inc;
       if (d1 > 1e-9) { const pay = a.cost / d1; if (!best || pay < best.pay) best = { seq: [a], pay }; }
-      for (const it2 of ITEMS) {                                 // связка из двух шагов
+      for (const it2 of SIM_ITEMS(v)) {                          // связка из двух шагов
         const b = stepOf(La, it2); if (!b) continue;
         const Lb = Object.assign({}, La, { [b.it.id]: b.l + 1 }), d2 = incomeOf(Lb, v) - inc;
         if (d2 > 1e-9) { const pay = (a.cost + b.cost) / d2; if (!best || pay < best.pay * 0.999) best = { seq: [a, b], pay }; }
@@ -142,12 +150,12 @@ function simulate(v, opts = {}) {
     }
     if (!best) {
       // выгодных покупок нет: докупаем условия АВТОФЕРМЫ и её саму
-      const gateNeed = v.sellerGate && !((L.str || 0) >= 12 || (L.cart || 0) >= 4);
+      const gateNeed = v.sellerGate && !((L.str || 0) >= STRMAX || (L.cart || 0) >= 4);
       let need = [['helper', 5], ['conv', 4], ['seller', 2], ['auto', 1]];
       if (gateNeed) {                                                   // дешевле: Транспорт до 4 или Сила до 12
         const cc = [0, 1, 2, 3].reduce((sum, l) => sum + (l >= (L.cart || 0) ? ITEMS.find(i => i.id === 'cart').cost(l) : 0), 0);
-        const sc = Array.from({ length: 12 }, (_, l) => l >= (L.str || 0) ? geoCost(ITEMS.find(i => i.id === 'str'), l, v) : 0).reduce((x, y) => x + y, 0);
-        need = [[cc <= sc ? 'cart' : 'str', cc <= sc ? 4 : 12], ...need];
+        const sc = Array.from({ length: STRMAX }, (_, l) => l >= (L.str || 0) ? geoCost(ITEMS.find(i => i.id === 'str'), l, v) : 0).reduce((x, y) => x + y, 0);
+        need = [[cc <= sc ? 'cart' : 'str', cc <= sc ? 4 : STRMAX], ...need];
       }
       let forced = null;
       for (const [id, n] of need) { if ((L[id] || 0) < n) { const it = ITEMS.find(i => i.id === id); forced = stepOf(L, it) || (id === 'helper' ? stepOf(Object.assign({}, L, { tool: Math.max(L.tool || 0, 2) }), it) : null); break; } }

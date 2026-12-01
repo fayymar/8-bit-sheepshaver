@@ -99,6 +99,7 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 .item { flex-direction:row; gap:10px; align-items:stretch; }
 .item .body { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
 .item.can .ic { border-color:var(--lime); }
+.rowb { display:flex; gap:6px; } .rowb .buy { flex:1; }
 .item .info { color:var(--lgrey); font-size:8px; line-height:1.6; border-left:2px solid #3b4573; padding-left:6px; }
 .buy { margin-top:2px; }
 #mail { z-index:5; }
@@ -124,6 +125,7 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
     <div class="st"><small>МОНЕТЫ</small><b id="h-coins">0</b></div>
     <div class="st"><small>МЕШОК</small><b id="h-bag">0/60</b></div>
     <div class="st"><small>ОВЦЫ</small><b id="h-leash">0/1</b></div>
+    <div class="st"><small>СТАДО</small><b id="h-flock">5/10</b></div>
     <div class="st"><small>ГОТОВО</small><b id="h-ready">0</b></div>
     <div class="st"><small>СТРИГ.</small><b id="h-sheared">0</b></div>
     <div class="st"><small>ИНСТР</small><b id="h-tool"></b></div>
@@ -177,12 +179,20 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 
 const CFG = {
   FLOCK_TOTAL: 1000,   // размер всего стада (цель «остричь всех»)
-  PEN_START: 20,       // сколько овец в загоне в начале
-  PEN_STEP: 6,         // +овец за уровень «Расширения загона»
-  REGROW_BASE: 45,     // секунд, пока у остриженной овцы отрастёт шерсть
+  START_SHEEP: 5,      // сколько овец у вас в начале (убыточная ферма)
+  PEN_START: 10,       // сколько овец вмещает загон в начале
+  PEN_STEP: 8,         // +мест за уровень «Расширения загона» (максимум 10 + 8·6 = 58)
+  REGROW_BASE: 75,     // секунд, пока у остриженной овцы отрастёт шерсть (было 45; -40% скорости по просьбе тестировщика)
   GOLD_MULT: 10,       // во сколько раз золотая овца богаче
   CELL_HP: 4,          // «прочность» шерсти: больше = дольше стрижка
 };
+
+// Покупка овец: цена = base × growth^(сколько уже куплено) × множитель цены шерсти (порода × прилавок × мастерская).
+// Цена растёт вместе с экономикой, иначе овцы быстро стали бы копеечными (расчёт: отчёт по балансу).
+const SHEEP_PRICE = { base: 60, growth: 1.08 };
+const sheepPrice = (n, M) => Math.round(SHEEP_PRICE.base * Math.pow(SHEEP_PRICE.growth, n) * M);
+// Особые овцы (награды за задания): множитель к шерсти и цвет шерсти
+const SHEEP_KINDS = { normal: { n: 'Обычная', m: 1, coat: '#fff1e8' }, bred: { n: 'Породистая', m: 2, coat: '#d9c6ff' }, champ: { n: 'Чемпионская', m: 4, coat: '#bff3ff' } };
 
 // Инструменты. w, h — полуразмеры области стрижки в метрах (ширина, высота), s — скорость
 const TOOLS = [
@@ -290,7 +300,8 @@ const ITEMS = [
   { id: 'pasture', name: 'Пастбище', max: 8, cost: geo(200, 1.7), icon: 'pasture',
     now: l => `Шерсть отрастает быстрее на ${30 * l}%`, next: () => 'Шерсть отрастает на 30% быстрее' },
   { id: 'pen', name: 'Расширение загона', max: 6, cost: geo(300, 1.8), icon: 'pen',
-    now: l => `Овец в загоне: ${CFG.PEN_START + CFG.PEN_STEP * l}`, next: () => `+${CFG.PEN_STEP} овец в загоне` },
+    info: 'Вместимость загона: сколько овец можно держать. Сами овцы покупаются в карточке «Овцы на ферме» в этом же окне. Загон растёт и физически.',
+    now: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * l} овец`, next: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * (l + 1)} овец (+${CFG.PEN_STEP})` },
   { id: 'conv', name: 'Конвейер', max: 4, cost: arr([1500, 12000, 120000, 1500000]), icon: 'conv',
     now: l => `${CONV[l].n}${CONV[l].int ? ': подача каждые ' + CONV[l].int + ' с' : ''}. ${CONV[l].d}`,
     next: l => `${CONV[l + 1].n}: подача каждые ${CONV[l + 1].int} с. ${CONV[l + 1].d}` },
@@ -499,8 +510,13 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {} };
-function load() { try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {} if (!S.readL) S.readL = {}; }
+const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 } };
+function load() {
+  try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
+  if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
+  // сколько овец у игрока: новая игра = 5; старое сохранение сохраняет прежнее стадо (было 20 + 6·уровень загона)
+  if (S.owned == null) S.owned = (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length) ? 20 + 6 * ((S.levels || {}).pen || 0) : CFG.START_SHEEP;
+}
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 const lvl = id => S.levels[id] || 0;
 
@@ -525,7 +541,7 @@ function calcStats() {
     tier: lvl('tabletier'), tabRot: tab.rot, finishThr: tab.thr,
     price: BREEDS[lvl('breed')].m * STALLS[lvl('stall')].m * SHOPS[lvl('shop')].m * (1 + happyBonus) * (auto ? 1.25 : 1),
     regrow: CFG.REGROW_BASE / (1 + 0.3 * lvl('pasture')),
-    penSize: CFG.PEN_START + CFG.PEN_STEP * lvl('pen'),
+    penCap: CFG.PEN_START + CFG.PEN_STEP * lvl('pen'),
     golden: 0.02 + 0.015 * lvl('nose'),
     helpers: lvl('helper'),
     // подмастерье: скорость по инструменту + ПОЛОВИНА ваших «Острых лезвий» (+15% за ур.) и «Ширины захвата» (+12% за ур.)
@@ -608,15 +624,15 @@ let mailFlag = null, convParts = { chute: [], rail: [], belt: [], lamp: [] }, be
 // Загон растёт вместе с поголовьем: на каждую овцу остаётся не меньше PEN_AREA_PER_SHEEP м² (как на старте: 168 м² на 20 овец).
 const PEN_AREA_PER_SHEEP = 8.4;
 function penDims(level) {
-  const n = CFG.PEN_START + CFG.PEN_STEP * level, area = n * PEN_AREA_PER_SHEEP;
+  const n = Math.max(CFG.PEN_START + CFG.PEN_STEP * level, S.owned), area = n * PEN_AREA_PER_SHEEP;
   return { n, W: Math.round(Math.sqrt(area * 12 / 14) * 2) / 2, H: Math.round(Math.sqrt(area * 14 / 12) * 2) / 2 };
 }
-let penGroup = null, penBuilt = -1;
+let penGroup = null, penBuilt = '';
 function buildPen(level) {
   if (penGroup) scene.remove(penGroup);
   for (let i = colliders.length - 1; i >= 0; i--) if (colliders[i].pen) colliders.splice(i, 1);
-  penGroup = new THREE.Group(); scene.add(penGroup); penBuilt = level;
-  const { W, H } = penDims(level);
+  const { W, H, n: penN } = penDims(level);
+  penGroup = new THREE.Group(); scene.add(penGroup); penBuilt = penN + ':' + level;
   PEN.x1 = -9 - W; PEN.x2 = -9; PEN.z1 = -H / 2; PEN.z2 = H / 2;               // восточная граница (ворота) всегда на месте, растём на запад и в стороны
   const fx1 = PEN.x1 - 1, fx2 = -8, fz1 = PEN.z1 - 1, fz2 = PEN.z2 + 1;
   flatPlane(fx2 - fx1 + 0.6, fz2 - fz1 + 0.6, C.hay, (fx1 + fx2) / 2, (fz1 + fz2) / 2, 2, 0.01, penGroup);
@@ -829,13 +845,13 @@ function makeSheepMesh() {
 }
 function applyLook(s) {
   const w = s.mesh.userData.wool, shorn = !s.ready;
-  w.material = shorn ? mat(C.skin) : wmat(s.golden ? C.yellow : C.white);
+  w.material = shorn ? mat(C.skin) : wmat(s.golden ? C.yellow : SHEEP_KINDS[s.kind || 'normal'].coat);
   w.scale.set(shorn ? 0.82 : 0.95, shorn ? 0.46 : 0.62, shorn ? 0.5 : 0.66);
   w.position.y = shorn ? 0.58 : 0.68;
 }
 
 // воксельная овца на столе: ~240 кубиков шерсти, срезаются по одному
-function makeVoxSheep(golden) {
+function makeVoxSheep(golden, kind = 'normal') {
   const g = new THREE.Group();
   const a = { x: 0.62, y: 0.35, z: 0.33 }, cy = 0.78, step = 0.088, cube = 0.112;
   const skin = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), mat(C.skin));
@@ -853,10 +869,10 @@ function makeVoxSheep(golden) {
   const N = pts.length;
   const inst = new THREE.InstancedMesh(UNIT, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x383838 }), N);
   inst.frustumCulled = false;
-  const base = new THREE.Color(golden ? C.yellow : C.white), alt = new THREE.Color(golden ? C.orange : C.lgrey);
+  const coat = SHEEP_KINDS[kind].coat, base = new THREE.Color(golden ? C.yellow : coat), alt = new THREE.Color(golden ? C.orange : (kind === 'normal' ? C.lgrey : C.lav));
   const hp0 = CFG.CELL_HP * WOOL_TOTAL / N * 0.6;
   const v = { ts: new Float32Array(N), g, inst, N, pts, hp0, hp: new Float32Array(N).fill(hp0), by: new Uint8Array(N), alive: N, a, cy, cube, step, golden,
-              order: [], ptr: 0, manual: 0, dirty: true, glow: false, cent: null, centT: 0 };
+              kindMult: SHEEP_KINDS[kind].m, order: [], ptr: 0, manual: 0, dirty: true, glow: false, cent: null, centT: 0 };
   const dummy = new THREE.Object3D();
   for (let i = 0; i < N; i++) {
     inst.setColorAt(i, (srnd() < 0.3 ? alt : base).clone().lerp(base, srnd() * 0.5));
@@ -941,13 +957,35 @@ function syncStaff() {
 }
 
 function randPen() { return { x: rnd(PEN.x1 + 1.2, PEN.x2 - 1.2), z: rnd(PEN.z1 + 1.2, PEN.z2 - 1.2) }; }
-function newSheep(ready = true) {
+function newSheep(ready = true, kind = 'normal') {
   const p = randPen();
   const s = { x: p.x, z: p.z, tx: p.x, tz: p.z, state: 'pen', ready, golden: false, wait: rnd(0, 3), regrow: ready ? 0 : rnd(5, 40),
-              ang: rnd(0, 6.28), y: 0, hop: rnd(0, 6), st: null, tab: null, keepReady: false, viaB: false, mesh: makeSheepMesh() };
+              ang: rnd(0, 6.28), y: 0, hop: rnd(0, 6), st: null, tab: null, keepReady: false, viaB: false, kind, mesh: makeSheepMesh() };
   applyLook(s); sheep.push(s); return s;
 }
-function syncPen() { if (penBuilt !== lvl('pen')) buildPen(lvl('pen')); while (sheep.length < ST.penSize) newSheep(); }
+// Состав стада: чемпионские, породистые, остальные обычные (порядок при загрузке сохранения)
+function kindForIndex(i) { return i < S.kinds.champ ? 'champ' : i < S.kinds.champ + S.kinds.bred ? 'bred' : 'normal'; }
+function syncPen() {
+  const lv = lvl('pen'); if (penBuilt !== penDims(lv).n + ':' + lv) buildPen(lv);
+  while (sheep.length < S.owned) newSheep(true, kindForIndex(sheep.length));
+}
+// Новая овца в стадо (покупка или награда). Награда может превысить вместимость загона: загон подстроится, купить новых нельзя, пока не расширите.
+function addSheep(kind = 'normal', ready = true) {
+  S.owned++; if (kind !== 'normal') S.kinds[kind] = (S.kinds[kind] || 0) + 1;
+  const s = newSheep(ready, kind); emit(s.x, 1.2, s.z, 10, [C.white, C.yellow, C.pink], 1.4, 0.07, 1); return s;
+}
+const staticM = () => BREEDS[lvl('breed')].m * STALLS[lvl('stall')].m * SHOPS[lvl('shop')].m;
+const curSheepPrice = () => sheepPrice(S.bought, staticM());
+function buySheep(count) {
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    if (S.owned >= ST.penCap) break;
+    const price = curSheepPrice(); if (S.coins < price) break;
+    S.coins -= price; S.bought++; addSheep('normal'); n++;
+  }
+  if (!n) { Sound.error(); toast(S.owned >= ST.penCap ? 'ЗАГОН ПОЛОН: РАСШИРЬТЕ ЗАГОН' : 'НЕ ХВАТАЕТ МОНЕТ НА ОВЦУ'); return; }
+  Sound.buy(); toast(n === 1 ? 'ОВЦА КУПЛЕНА!' : 'КУПЛЕНО ОВЕЦ: ' + n); calcStats(); save(); renderPanel();
+}
 
 // ---------- частицы (клочья шерсти) ----------
 const PMAX = 260;
@@ -1148,7 +1186,7 @@ function comboMult() { return 1 + (ST.comboMax - 1) * Math.min(1, combo.n / 30);
 const _cd = new THREE.Vector3();
 function cutCube(v, i, by, st) {
   v.hp[i] = 0; v.alive--; v.by[i] = by; setCube(v, i);
-  const u = WOOL_TOTAL / v.N * (v.golden ? CFG.GOLD_MULT : 1);
+  const u = WOOL_TOTAL / v.N * (v.golden ? CFG.GOLD_MULT : 1) * v.kindMult;
   _cd.set(v.pts[i].x, v.pts[i].y, v.pts[i].z); v.g.updateMatrixWorld(true); v.g.localToWorld(_cd);
   const cols = v.golden ? [C.yellow, C.orange, C.white] : [C.white, C.lgrey, C.white];
   if (by === 1) {
@@ -1222,7 +1260,7 @@ function finishSheep(st) {
   S.sheared++;
   emit(st.x, 1.6, st.z, 14, [C.white, C.pink], 2, 0.08, 1);
   if (v.manual >= v.N * 0.86) {
-    const bonus = Math.round(WOOL_TOTAL * 0.5 * (wasGold ? CFG.GOLD_MULT : 1));
+    const bonus = Math.round(WOOL_TOTAL * 0.5 * (wasGold ? CFG.GOLD_MULT : 1) * v.kindMult);
     S.stock += bonus; shake = 1; Sound.done();
     floater(st.x, 2.3, st.z + 0.5, 'ЧИСТО! +' + fmt(bonus), C.lime);
     emit(st.x, 1.8, st.z, 22, [C.lime, C.yellow, C.white], 3, 0.09, 1.2);
@@ -1393,7 +1431,7 @@ function update(dt, now) {
       if (belt) { if (stepToward(sh, BELT_B.x, BELT_B.z, 3.6, dt)) sh.viaB = true; }
       else if (stepToward(sh, sh.st.x, sh.st.z, ST.conv >= 3 ? 3.6 : 2.6, dt)) {
         sh.state = 'station'; sh.st.sheep = sh; sh.st.incoming = null; sh.mesh.visible = false;
-        const v = makeVoxSheep(sh.golden); v.g.position.set(sh.st.x, TABLE_TOP, sh.st.z); v.g.rotation.y = 0;
+        const v = makeVoxSheep(sh.golden, sh.kind); v.g.position.set(sh.st.x, TABLE_TOP, sh.st.z); v.g.rotation.y = 0;
         scene.add(v.g); sh.st.vox = v; emit(sh.st.x, 1.8, sh.st.z, 8, [C.white], 1, 0.06, 0.6);
       }
     } else if (sh.state === 'leave') {
@@ -1604,7 +1642,18 @@ function buy(id) {
 function renderPanel() {
   const P = PANELS[curPanel]; if (!P) return;
   $('shop-title').textContent = P.title; $('shop-sub').textContent = P.sub; $('shop-icon').src = iconURL(P.icon);
-  const list = P.items.map(id => {
+  const sheepCard = curPanel !== 'pen' ? '' : (() => {
+    const price = curSheepPrice(), full = S.owned >= ST.penCap, can1 = !full && S.coins >= price;
+    let n5 = 0, sum5 = 0; for (let i = 0; i < 5 && S.owned + i < ST.penCap; i++) { n5++; sum5 += sheepPrice(S.bought + i, staticM()); }
+    const sp = S.kinds.bred + S.kinds.champ;
+    return `<div class="item${can1 ? ' can' : ''}"><img class="ic" src="${iconURL('sheep')}"><div class="body">
+      <div class="ih"><span class="nm">Овцы на ферме</span><span class="pips">${S.owned} / ${ST.penCap}</span></div>
+      <div class="info">У вас ${S.owned} овец${sp ? ' (особых: ' + sp + ')' : ''}. Загон вмещает ${ST.penCap}. Цена новой овцы растёт с каждой купленной и вместе с ценой шерсти. Чем больше овец, тем чаще есть что стричь.</div>
+      <div class="now">СЕЙЧАС: цена овцы ${fmt(price, true)}${full ? ' (загон полон: расширьте загон)' : ''}</div>
+      <div class="rowb"><button class="buy" data-sheep="1" ${can1 ? '' : 'disabled'} title="Цена: ${exact(price)} · у вас: ${exact(S.coins)}">КУПИТЬ ОВЦУ ${fmt(price, true)}</button><button class="buy" data-sheep="5" ${n5 > 1 && S.coins >= sum5 ? '' : 'disabled'}>×${n5 || 5} · ${fmt(sum5 || price * 5, true)}</button></div>
+      </div></div>`;
+  })();
+  const list = sheepCard + P.items.map(id => {
     const it = ITEMS.find(i => i.id === id);
     const l = lvl(it.id), maxed = l >= it.max, lock = !maxed && it.req ? it.req() : null;
     const cost = maxed ? 0 : it.cost(l), can = !maxed && !lock && S.coins >= cost;
@@ -1625,6 +1674,7 @@ function renderPanel() {
   $('shop-coins').textContent = fmt(S.coins); $('shop-coins').title = 'Точно: ' + exact(S.coins);
 }
 $('shop').addEventListener('click', e => {
+  const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
   if (e.target.id === 'shop-close') closePanel();
   if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
@@ -1639,6 +1689,7 @@ function updateHUD(dt) {
   $('h-bag').parentElement.classList.toggle('full', S.wool >= ST.cap);
   $('h-leash').textContent = `${leash.length}/${ST.leash}`;
   $('h-ready').textContent = sheep.filter(s => s.state === 'pen' && s.ready).length;
+  $('h-flock').textContent = `${S.owned}/${ST.penCap}`;
   $('h-sheared').textContent = `${fmt(S.sheared)}/${CFG.FLOCK_TOTAL}`;
   $('h-tool').textContent = TOOLS[lvl('tool')].n.toUpperCase();
   $('h-combo').textContent = combo.n >= 3 ? '×' + comboMult().toFixed(1) : '×1.0';
@@ -1679,7 +1730,7 @@ addEventListener('keydown', e => { if (!started) { e.preventDefault(); start(); 
 fit(); requestAnimationFrame(frame);
 addEventListener('beforeunload', save);
 window.__game = {
-  S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, leash, player, combo, buy, fetchToStation, interact, sell, setFree(v) { FREE = v; syncLockHint(); },
+  S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell, setFree(v) { FREE = v; syncLockHint(); },
   mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
   get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
 };
