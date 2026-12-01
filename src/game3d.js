@@ -34,7 +34,7 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -615,6 +615,8 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyM') { Sound.toggle(); S.muted = Sound.muted; toast(Sound.muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ'); }
   else if (e.code === 'KeyE') interact();
   else if (e.code === 'KeyF') petDog();
+  else if (e.code === 'KeyH') openHelp();
+  else if (e.code === 'KeyT') skipTutorial();
   else if (e.code === 'KeyG') releaseLeash();
   else if (e.code === 'Space') jump();
 });
@@ -622,7 +624,7 @@ addEventListener('keyup', e => { if (e.target && e.target.tagName === 'INPUT') r
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 addEventListener('mousemove', e => {
   if (!locked || !active()) return;
-  player.yaw -= e.movementX * SENS; player.pitch = clamp(player.pitch - e.movementY * SENS, -1.35, 1.35);
+  player.yaw -= e.movementX * SENS; player.pitch = clamp(player.pitch - e.movementY * SENS, -1.35, 1.35); tutLook += (Math.abs(e.movementX) + Math.abs(e.movementY)) * SENS;
 });
 addEventListener('mousedown', e => {
   if (e.button !== 0) return;
@@ -668,7 +670,7 @@ function woolValue() { return (S.wool + S.stock) * ST.price; }
 function sell(fromBag = true) {
   const amount = (fromBag ? S.wool : 0) + S.stock; if (amount <= 0) return false;
   const coins = amount * ST.price;
-  S.coins += coins; if (fromBag) S.wool = 0; S.stock = 0; salesLog.push({ t: gclock, c: coins }); qTrack('sell', coins);
+  S.coins += coins; if (fromBag) S.wool = 0; S.stock = 0; salesLog.push({ t: gclock, c: coins }); qTrack('sell', coins); if (S.tutorial) S.tutorial.sold = true;
   floater(MARKET.x, 2.4, MARKET.z + 0.4, '+' + fmt(coins), C.yellow);
   emit(MARKET.x, 1.5, 3.4, 12, [C.yellow, C.orange], 2, 0.07, 0.9); Sound.coin();
   return true;
@@ -1066,7 +1068,7 @@ function checkLetters() {
 let typer = null;
 function openMail() {
   if (shopOpen) closePanel(true);
-  mailOpen = true; $('mailpop').classList.add('hidden'); try { document.exitPointerLock(); } catch (e) {}
+  mailOpen = true; if (S.tutorial) S.tutorial.mail = true; $('mailpop').classList.add('hidden'); try { document.exitPointerLock(); } catch (e) {}
   const u = mailUnreadBy(); if (!u[mailTab]) { const k = ['tasks', 'letters', 'tips'].find(t => u[t]); if (k) mailTab = k; }
   $('mail').classList.remove('hidden'); syncLockHint(); Sound.place(); showMailList();
 }
@@ -1162,7 +1164,7 @@ function update(dt, now) {
     const l = Math.hypot(mx, mz), sp = ST.move * (keys.ShiftLeft || keys.ShiftRight ? 1.5 : 1);
     const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
     player.x += (fx * mz + rx * mx) / l * sp * dt; player.z += (fz * mz + rz * mx) / l * sp * dt;
-    player.bob += dt * 9 * (sp / ST.move);
+    player.bob += dt * 9 * (sp / ST.move); tutWalk += sp * dt;
   }
   collide(player, 0.4, player.y);
   player.vy -= GRAV * dt; player.y += player.vy * dt;
@@ -1393,6 +1395,47 @@ function showModal(title, html) {
   modalOpen = true; try { document.exitPointerLock(); } catch (e) {}
   $('modal-title').textContent = title; $('modal-body').innerHTML = html; $('modal').classList.remove('hidden'); syncLockHint();
 }
+// ---------- обучение, справка ----------
+const TUT_STEPS = [
+  { t: 'ОСМОТРИТЕСЬ: ПОВЕРНИТЕ МЫШЬ', ok: () => tutLook > 1.2 },
+  { t: 'ХОДИТЕ: W A S D (SHIFT — БЕЖАТЬ)', ok: () => tutWalk > 6 },
+  { t: 'ПОДОЙДИТЕ К ОВЦЕ В ЗАГОНЕ (СЛЕВА) И НАЖМИТЕ E', ok: () => leash.length > 0 || stations.some(st => st.sheep) || S.sheared > 0 },
+  { t: 'ОТВЕДИТЕ ОВЦУ К СТОЛУ И НАЖМИТЕ E', ok: () => stations.some(st => st.sheep) || S.sheared > 0 },
+  { t: 'ЗАЖМИТЕ ЛЕВУЮ КНОПКУ МЫШИ И ВОДИТЕ ПРИЦЕЛОМ ПО ШЕРСТИ (Z/X ВРАЩАЮТ ОВЦУ)', ok: () => S.wool > 0 || S.sheared > 0 },
+  { t: 'ОСТРИГИТЕ ОВЦУ ДО КОНЦА: КОГДА ШЕРСТИ НЕ ОСТАНЕТСЯ, ОНА УЙДЁТ', ok: () => S.sheared > 0 },
+  { t: 'ОТНЕСИТЕ ШЕРСТЬ НА РЫНОК (ЮГО-ВОСТОК) И НАЖМИТЕ E У ПРИЛАВКА', ok: () => !!(S.tutorial && S.tutorial.sold) },
+  { t: 'ОТКРОЙТЕ ПОЧТУ: КЛАВИША L', ok: () => !!(S.tutorial && S.tutorial.mail) },
+];
+let tutLook = 0, tutWalk = 0;
+function tutTick() {
+  const T = S.tutorial, box = $('tut'); if (!T || T.done) { box.classList.add('hidden'); document.body.classList.remove('tut-on'); return; }
+  while (T.step < TUT_STEPS.length && TUT_STEPS[T.step].ok()) { T.step++; Sound.ding(); toast('ШАГ ВЫПОЛНЕН: ' + T.step + ' ИЗ ' + TUT_STEPS.length); }
+  if (T.step >= TUT_STEPS.length) { T.done = true; toast('ОБУЧЕНИЕ ПРОЙДЕНО! СПРАВКА: КЛАВИША H'); Sound.win(); save(); tutTick(); return; }
+  const html = `<h4>ОБУЧЕНИЕ ${T.step + 1} / ${TUT_STEPS.length}</h4>` + TUT_STEPS.map((s, i) => i < T.step ? `<div class="ts ok">${s.t.split(':')[0]}</div>` : i === T.step ? `<div class="ts cur">${s.t}</div>` : '').join('') + '<div class="th">T — ПРОПУСТИТЬ · H — СПРАВКА</div>';
+  if (box._h !== html) { box.innerHTML = html; box._h = html; }
+  box.classList.remove('hidden'); document.body.classList.add('tut-on');
+}
+function skipTutorial() { if (S.tutorial && !S.tutorial.done) { S.tutorial.done = true; toast('ОБУЧЕНИЕ ПРОПУЩЕНО. СПРАВКА: КЛАВИША H'); save(); tutTick(); } }
+function restartTutorial() { S.tutorial = { step: 0, done: false, sold: false, mail: false }; tutLook = 0; tutWalk = 0; $('tut')._h = ''; tutTick(); toast('ОБУЧЕНИЕ НАЧАТО ЗАНОВО'); }
+function openHelp() {
+  const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
+  showModal('СПРАВКА', `<div class="help">
+    <h4>УПРАВЛЕНИЕ</h4><table>
+    ${row('W A S D', 'ходить; SHIFT — бежать')}${row('МЫШЬ', 'осматриваться (первый клик по игре захватывает курсор)')}
+    ${row('ЛЕВАЯ КНОПКА', 'держать: стричь; не отпускайте, растёт комбо')}${row('E', 'взять овцу · поставить на стол · продать шерсть · открыть улучшения')}
+    ${row('Z X / КОЛЁСИКО', 'повернуть овцу на столе')}${row('G', 'отпустить овец с поводка')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок (после покупки); закрывает окна')}
+    ${row('L', 'почта')}${row('M', 'звук')}${row('H', 'эта справка')}${row('T', 'пропустить обучение')}${row('ESC', 'отпустить мышь (из игры) или закрыть окно')}</table>
+    <h4>КАК ЗАРАБАТЫВАТЬ</h4>
+    <p>Стригите овец: шерсть падает в мешок. Мешок надо донести до рынка (юго-восток) и нажать E у прилавка, тогда шерсть превратится в монеты. Мешок вмещает ограниченное количество шерсти, а когда он полон, стрижка останавливается.</p>
+    <h4>ЧТО ПОКУПАТЬ</h4>
+    <p>Улучшения стоят у объектов. Сарай (северо-восток): верстак (инструмент и стрижка), мешок (снаряжение), будка (питомец), доска найма (помощники, продавцы, автоферма), банкомат. Загон у ворот: стадо и конвейер. Столы в центре: станции и модели столов. Рынок: прилавок и мастерская. Зелёная стрелка над объектом значит «можно купить».</p>
+    <h4>ЦЕЛЬ</h4>
+    <p>Выкупить ферму: 25 000 000 монет. Вносить можно в любое время и любыми суммами через банкомат в сарае. Прогресс виден справа вверху.</p>
+    <h4>ПОЧТА</h4>
+    <p>Вкладки: «Задания и итоги», «Письма», «Подсказки». Письма-подсказки открывают новые механики. Задания необязательны и без таймеров.</p>
+    <div style="text-align:center;margin-top:12px"><button id="help-tut" class="mbtn" style="font-size:10px;padding:9px 14px">ПОВТОРИТЬ ОБУЧЕНИЕ</button></div></div>`);
+  $('modal-body').className = 'helpwrap';
+}
 // ---------- ввод имени собаки ----------
 let nameMode = false;
 function cleanName(v, max, fallback) { v = String(v || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); return v || fallback; }
@@ -1408,8 +1451,11 @@ function closeNameBox(save) {
 $('namebox-ok').addEventListener('click', () => closeNameBox(true));
 $('namebox-no').addEventListener('click', () => closeNameBox(false));
 $('namebox-in').addEventListener('keydown', e => { if (e.code === 'Enter') { e.preventDefault(); closeNameBox(true); } else if (e.code === 'Escape') { e.preventDefault(); closeNameBox(false); } });
-function closeModal() { modalOpen = false; $('modal').classList.add('hidden'); relock(); syncLockHint(); }
+function closeModalCls() { $('modal-body').className = ''; }
+function closeModal() {
+  closeModalCls(); modalOpen = false; $('modal').classList.add('hidden'); relock(); syncLockHint(); }
 $('modal-ok').addEventListener('click', closeModal);
+$('modal').addEventListener('click', e => { if (e.target.id === 'help-tut') { closeModal(); restartTutorial(); } });
 
 let curPanel = null;
 function canBuy(it) {
@@ -1563,7 +1609,7 @@ function updateHUD(dt) {
   const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none'; $('h-dogname').textContent = dogName().toUpperCase();
   $('h-happy').style.width = S.happy + '%';
-  renderTracker();
+  renderTracker(); tutTick();
   { const left = atmLeft(), paid = BUYOUT - left; $('debt-t').textContent = left <= 0 ? 'ФЕРМА ВАША!' : fmt(paid) + ' / ' + fmt(BUYOUT); $('debt-l').textContent = left <= 0 ? 'ВЫКУП ЗАВЕРШЁН' : 'ВЫКУП ФЕРМЫ'; $('debt').classList.toggle('done', left <= 0); $('debt-bar').firstChild.style.width = Math.min(100, paid / BUYOUT * 100) + '%'; $('debt').title = 'Осталось погасить: ' + num(left); }
   $('h-auto').style.display = ST.auto ? '' : 'none'; $('h-auto').textContent = 'АВТОФЕРМА: ВКЛ'; $('h-auto').title = 'Подмастерья ×2 быстрее, конвейер ×2 чаще, цена шерсти +25%';
   if (shopOpen) renderPanel();
@@ -1622,6 +1668,7 @@ function begin(mode, hero) {
   if (mode === 'load' && !peekSave()) return;
   if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
   menu.confirm = false; initWorld();
+  if (mode === 'new') S.tutorial = { step: 0, done: false, sold: false, mail: false };
   if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm' } : { name: 'Стригаль', gender: 'm' };
   document.body.classList.add('playing'); start();
 }

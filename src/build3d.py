@@ -31,6 +31,7 @@ body='''
     <canvas id="c"></canvas>
     <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
     <div id="debt"><small id="debt-l">ВЫКУП ФЕРМЫ</small><b id="debt-t"></b><div id="debt-bar"><div></div></div></div>
+    <div id="tut" class="hidden"></div>
     <div id="toast"></div>
     <div id="mailpop" class="hidden"><b>ПРОВЕРЬТЕ ПОЧТУ</b> [L]<span id="mailpop-t"></span></div>
     <div id="reward"></div>
@@ -63,13 +64,7 @@ body='''
         <button class="mbtn danger" id="m-yes">ДА, СТЕРЕТЬ И НАЧАТЬ [Y]</button>
         <button class="mbtn" id="m-no">ОТМЕНА [ENTER]</button>
       </div>
-      <div class="keys">
-        <b>WASD</b> ходить · <b>SHIFT</b> бежать · <b>МЫШЬ</b> осматриваться · <b>ПРОБЕЛ</b> прыжок (купить в мешке)<br>
-        <b>E</b> взять овцу · поставить на стол · продать шерсть · открыть улучшения<br>
-        <b>ЛЕВАЯ КНОПКА (держать)</b> стричь; не отпускайте, растёт комбо · <b>Z / X / КОЛЁСИКО</b> повернуть овцу<br>
-        <b>F</b> погладить пса · <b>G</b> отпустить овец · <b>L</b> почта · <b>M</b> звук · <b>ESC</b> выйти из управления мышью<br>
-        <b>УЛУЧШЕНИЯ — У ОБЪЕКТОВ В МИРЕ:</b> верстак, мешок, будка, ворота загона, столы, рынок, доска найма.
-      </div>
+      <div class="keys">Управление и механики объясняет обучение прямо в игре.<br>В любой момент нажмите <b>H</b>, чтобы открыть справку.</div>
       <div id="menu-hint">↑ ↓ ВЫБОР · ENTER ПОДТВЕРДИТЬ</div>
     </div>
     <div id="hero" class="overlay hidden"><div id="hero-box">
@@ -157,6 +152,13 @@ body:not(.playing) #hud { visibility:hidden; }
 .hero-btns { display:flex; gap:10px; width:100%; } .hero-btns .mbtn { flex:1; font-size:11px; }
 .kcard { grid-column:1/-1; display:flex; align-items:center; gap:10px; background:#222a4d; border:2px solid var(--pink); padding:8px 12px; font-size:9px; } .kcard b { color:var(--yellow); font-weight:normal; font-size:12px; flex:1; }
 .kcard button { font:inherit; font-size:9px; background:var(--plum); color:#fff; border:0; padding:8px 10px; cursor:pointer; }
+#tut { position:absolute; left:8px; top:8px; width:250px; background:rgba(29,43,83,.92); border-left:4px solid var(--lime); padding:8px 10px; font-size:8px; line-height:1.7; pointer-events:none; z-index:2; }
+#tut h4 { margin:0 0 6px; color:var(--lime); font-size:9px; } #tut .ts { color:var(--lgrey); } #tut .ts.ok { color:#5f574f; text-decoration:line-through; } #tut .ts.cur { color:var(--yellow); font-size:9px; line-height:1.8; margin:4px 0; animation:blink 1.1s steps(2) infinite; }
+#tut .th { margin-top:6px; color:var(--lgrey); font-size:7px; }
+body.tut-on #qtrack { top:190px; }
+.help h4 { color:var(--yellow); font-size:10px; margin:12px 0 4px; } .help table { width:100%; border-collapse:collapse; font-size:9px; } .help td { padding:3px 6px; border-bottom:1px solid #2a3157; vertical-align:top; } .help td:first-child { color:var(--yellow); white-space:nowrap; width:34%; }
+.help p { margin:4px 0; font-size:9px; line-height:1.8; text-align:left; }
+#modal-body.helpwrap { max-height:62vh; overflow:auto; text-align:left; }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }
