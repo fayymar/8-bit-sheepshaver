@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
     // провал: сложность не падает и не растёт
     failQuest('b1'); delete S.q.cd.b1; S.q.offered.b1=true; acceptQuest('b1'); out.push(S.q.active.b1.need[0]); return out; });
   ok('028 второй повтор тяжелее по числу овец', r28[3]>r28[0], `n: ${r28[0]} → ${r28[3]}`);
-  ok('028 время сжалось', r28[4]<r28[1], `t: ${r28[1]} → ${r28[4]}`);
+  ok('028 у побочных заданий нет таймера', r28[1]===0 && r28[4]===0, `t: ${r28[1]} → ${r28[4]}`);
   ok('028 после провала цель не падает', r28[5]>=r28[3], `n: ${r28[5]}`);
   ok('031 «погладь пёсика» не повторяется', await p.evaluate(()=>{ S.levels.dog=1; S.q.offered.b3=true; acceptQuest('b3'); const a=S.q.active.b3; a.p=a.need[0]; tickQuests(0.01); delete S.q.cd.b3; return !!S.q.done.b3 && !qAvailable(QMAP.b3); }));
   // 032 пёс
@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>{ window.__frames=0; }); await p.waitForTimeout(300);
   const dd=()=>p.evaluate(()=>{ const g=__game; return Math.hypot(g.player.x-dog.x,g.player.z-dog.z); }).catch(()=>-1);
   console.log('dist after start', await p.evaluate(()=>Math.hypot(__game.player.x-(window.dog?dog.x:0),__game.player.z-(window.dog?dog.z:0))).catch(()=>'n/a'));
-  await p.evaluate(()=>{ const g=__game; g.player.x=15; g.player.z=-3; }); await p.waitForTimeout(3500);
+  await p.evaluate(()=>{ const g=__game; g.player.x=15; g.player.z=-3; }); for (let i=0;i<40;i++) { await p.waitForTimeout(400); if (await p.evaluate(()=>Math.hypot(__game.player.x-dog.x,__game.player.z-dog.z))<3.3) break; } await p.waitForTimeout(600);
   const d1=await p.evaluate(()=>Math.hypot(__game.player.x-dog.x,__game.player.z-dog.z)); ok('032 пёс догнал после рывка игрока, держится в 1,2–3,3 м', d1>1.0&&d1<3.4, 'd='+d1.toFixed(2));
   for (let i=0;i<30 && await p.evaluate(()=>dog.chase); i++) await p.waitForTimeout(300);
   const pos0=await p.evaluate(()=>[dog.x,dog.z]); await p.evaluate(()=>{ __game.player.yaw+=Math.PI; }); await p.waitForTimeout(800);

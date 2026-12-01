@@ -82,8 +82,8 @@ const PANELS = {
   kennel:  { title: 'БУДКА',        sub: 'Питомец',                      icon: 'dog',      items: ['dog', 'shepherd', 'nose', 'treats'] },
   pen:     { title: 'ЗАГОН',        sub: 'Стадо и конвейер',             icon: 'pen',      items: ['breed', 'pasture', 'pen', 'conv'] },
   tables:  { title: 'СТОЛЫ',        sub: 'Станции стрижки',              icon: 'stations', items: ['stations', 'tabletier'] },
-  market:  { title: 'РЫНОК',        sub: 'Торговля и продавцы',          icon: 'stall',    items: ['stall', 'shop', 'seller'] },
-  board:   { title: 'ДОСКА НАЙМА',  sub: 'Помощники и автоферма',        icon: 'helper',   items: ['helper', 'auto'] },
+  market:  { title: 'РЫНОК',        sub: 'Торговля',                     icon: 'stall',    items: ['stall', 'shop'] },
+  board:   { title: 'ДОСКА НАЙМА',  sub: 'Помощники, продавцы и автоферма',        icon: 'helper',   items: ['helper', 'seller', 'auto'] },
 };
 
 // ---------- улучшения ----------

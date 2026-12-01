@@ -39,7 +39,7 @@ function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
   const hadQ = !!S.q;
-  S.q = Object.assign({ active: {}, done: {}, offered: {}, seen: {}, cd: {}, season: 0, inbox: [], last: {}, tier: {} }, S.q || {});
+  S.q = Object.assign({ active: {}, done: {}, offered: {}, seen: {}, cd: {}, season: 0, inbox: [], last: {}, tier: {}, since: 1e9 }, S.q || {});
   if (!S.q.last) S.q.last = {}; if (!S.q.tier) S.q.tier = {};
   // золотые овцы появляются только после задания о золоте; сохранения до заданий и с уже принятым заданием сохраняют золото
   if (!S.flags) S.flags = {};
@@ -900,15 +900,18 @@ function qAvailable(q) {
   return !(S.q.cd[q.id] > 0);
 }
 function offerQuest(q) {
-  S.q.offered[q.id] = true; delete S.q.seen[q.id]; S.q.inbox.unshift({ k: 'offer', id: q.id }); S.q.inbox.length = Math.min(S.q.inbox.length, 40);
+  S.q.since = 0; S.q.offered[q.id] = true; delete S.q.seen[q.id]; S.q.inbox.unshift({ k: 'offer', id: q.id }); S.q.inbox.length = Math.min(S.q.inbox.length, 40);
   toast((q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : 'НОВОЕ ЗАДАНИЕ: ') + q.title.toUpperCase() + ' (ПОЧТА)'); Sound.ding();
 }
+// Спокойный темп (медитативная игра): после любого предложенного задания следующее сюжетное приходит не раньше, чем через
+// QUEST_GAP_STORY секунд игры, побочное и чемпионат не раньше QUEST_GAP_SIDE; одновременно ждут ответа не больше двух побочных.
+const QUEST_GAP_STORY = 120, QUEST_GAP_SIDE = 900, SIDE_PENDING_MAX = 2;
 function checkQuests() {
-  // сюжетные задания и чемпионат предлагаются всегда; побочных одновременно в ожидании не больше трёх, чтобы не заваливать ящик
-  let side = Object.keys(S.q.offered).filter(id => QMAP[id].kind === 'side').length;
+  const side = Object.keys(S.q.offered).filter(id => QMAP[id].kind === 'side').length;
   for (const q of QUESTS) {
-    if (q.kind === 'side' && side >= 3) continue;
-    if (qAvailable(q) && qUnlocked(q)) { offerQuest(q); if (q.kind === 'side') side++; }
+    if (q.kind === 'side' && side >= SIDE_PENDING_MAX) continue;
+    if (S.q.since < (q.kind === 'story' ? QUEST_GAP_STORY : QUEST_GAP_SIDE)) continue;
+    if (qAvailable(q) && qUnlocked(q)) { offerQuest(q); return; }       // не больше одного предложения за раз
   }
 }
 function startStage(id) { const a = S.q.active[id], st = QMAP[id].stages[a.stage]; a.p = st.t === 'own' ? S.owned : st.t === 'buy' ? lvl(st.id) : 0; a.t = 0; }
@@ -954,14 +957,14 @@ function completeQuest(q, need) {
   if (r.coins) { S.coins += questCoins(q); plain.push(fmt(questCoins(q)) + ' монет'); }
   if (r.sheep) { for (let i = 0; i < (r.sheep.n || 1); i++) addSheep(r.sheep.kind); plain.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); }
   if (q.repeat) { S.q.cd[q.id] = q.repeat.cooldown; if (q.repeat.seasonal) S.q.season++; }
-  S.q.inbox.unshift({ k: 'done', id: q.id, reward: plain.join(' и '), season: S.q.season });
+  S.q.inbox.unshift({ k: 'done', id: q.id, reward: plain.join(' и '), season: S.q.season, new: true });
   S.q.inbox.length = Math.min(S.q.inbox.length, 40);
   if (q.stages.length && parts.length) showReward(q, parts); else toast((q.stages.length ? 'ЗАДАНИЕ ВЫПОЛНЕНО: ' : 'ПРОЧИТАНО: ') + q.title.toUpperCase());
   Sound.win(); emit(6.4, 2.0, 2.9, 16, [C.yellow, C.lime, C.white], 1.8, 0.08, 1.3);
   save();
 }
 function tickQuests(dt) {
-  gclock += dt;
+  gclock += dt; S.q.since += dt;
   for (const id in S.q.cd) { S.q.cd[id] -= dt; if (S.q.cd[id] <= 0) delete S.q.cd[id]; }
   for (const id of Object.keys(S.q.active)) {
     const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; if (!st) continue;
@@ -1009,7 +1012,16 @@ const LETTERS = [
   { at: 950, who: 'Староста Ермолай', text: 'Осталось совсем немного. Вся Овсянка вас благодарит. Приходите на праздник первого снега.' },
   { at: 1000, who: 'Вся деревня Овсянка', text: 'Ровно тысяча! Праздник первого снега теперь в вашу честь. В Овсянке тепло. Но овцы отрастают, так что без работы вы не останетесь.' },
 ];
-const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; for (const id in S.q.offered) if (!S.q.seen[id]) n++; for (const id in S.tut) if (S.tut[id] === 1) n++; return n; };
+function mailUnreadBy() {
+  let tasks = 0, letters = 0, tips = 0;
+  for (const id in S.q.offered) if (!S.q.seen[id]) tasks++;
+  for (const e of S.q.inbox) if (e.k === 'done' && e.new) tasks++;     // непрочитанный итог выполненного задания
+  for (let i = 0; i < S.letters; i++) if (!S.readL[i]) letters++;
+  for (const id in S.tut) if (S.tut[id] === 1) tips++;
+  return { tasks, letters, tips };
+}
+const unread = () => { const u = mailUnreadBy(); return u.tasks + u.letters + u.tips; };
+let mailTab = 'tasks';          // вкладка почтового ящика: tasks (задания и итоги) | letters (письма) | tips (письма-подсказки)
 function checkLetters() {
   for (const t of TUTORS) {
     if (!S.tut[t.id] && S.sheared >= t.at && (!t.cond || t.cond())) {
@@ -1026,6 +1038,7 @@ let typer = null;
 function openMail() {
   if (shopOpen) closePanel(true);
   mailOpen = true; try { document.exitPointerLock(); } catch (e) {}
+  const u = mailUnreadBy(); if (!u[mailTab]) { const k = ['tasks', 'letters', 'tips'].find(t => u[t]); if (k) mailTab = k; }
   $('mail').classList.remove('hidden'); syncLockHint(); Sound.place(); showMailList();
 }
 function closeMail() { mailOpen = false; clearInterval(typer); $('mail').classList.add('hidden'); relock(); syncLockHint(); save(); }
@@ -1035,18 +1048,21 @@ function showMailList() {
   $('mail-title').textContent = 'ПОЧТОВЫЙ ЯЩИК';
   const offered = Object.keys(S.q.offered), active = Object.keys(S.q.active);
   const questCards = offered.map(id => { const q = QMAP[id]; return `<button class="env quest${S.q.seen[id] ? '' : ' new'}" data-q="${id}"><img src="${iconURL('helper')}"><span><b>${q.kind === 'champ' ? 'ЧЕМПИОНАТ' : q.kind === 'story' ? 'СЮЖЕТ' : 'ЗАДАНИЕ'}: ${q.title}</b><br><small>${q.who} · ${S.q.seen[id] ? 'ждёт ответа' : 'НОВОЕ'}</small></span></button>`; })
-    .concat(active.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; return `<button class="env quest active" data-q="${id}"><img src="${iconURL('conv')}"><span><b>${q.title}</b><br><small>В РАБОТЕ: ${fmtProg(st, a.p, a.need[a.stage])}${st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : ''}</small></span></button>`; }));
+    .concat(active.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; return `<button class="env quest active" data-q="${id}"><img src="${iconURL('conv')}"><span><b>${q.title}</b><br><small>В РАБОТЕ: ${fmtProg(st, a.p, a.need[a.stage])}${a.tm && a.tm[a.stage] ? ' · ' + mmss(Math.max(0, a.tm[a.stage] - a.t)) : ''}</small></span></button>`; }));
   const doneRows = S.q.inbox.map((e, i) => ({ e, i })).filter(x => x.e.k === 'done').slice(0, 5);
-  const doneCards = doneRows.map(({ e, i }) => { const q = QMAP[e.id]; return `<button class="env" data-d="${i}"><img src="${iconURL('seller')}"><span><b>ИТОГ: ${q.title}</b><br><small>${q.who} · награда: ${e.reward || 'нет'}</small></span></button>`; });
+  const doneCards = doneRows.map(({ e, i }) => { const q = QMAP[e.id]; return `<button class="env${e.new ? ' new' : ''}" data-d="${i}"><img src="${iconURL('seller')}"><span><b>ИТОГ: ${q.title}</b><br><small>${q.who} · награда: ${e.reward || 'нет'}</small></span></button>`; });
   const tutCards = TUTORS.filter(t => S.tut[t.id]).reverse().map(t => `<button class="env${S.tut[t.id] === 1 ? ' new' : ''}" data-t="${t.id}"><img src="${iconURL('mail')}"><span><b>ПИСЬМО: ${t.title}</b><br><small>${t.who} · ${S.tut[t.id] === 1 ? 'НОВОЕ' : 'прочитано'}</small></span></button>`);
   const letterCards = LETTERS.slice(0, S.letters).map((l, i) => ({ l, i })).reverse().map(({ l, i }) =>
     `<button class="env${S.readL[i] ? '' : ' new'}" data-l="${i}"><img src="${iconURL('mail')}"><span><b>${l.who}</b><br><small>${S.readL[i] ? 'прочитано' : 'НОВОЕ'}</small></span></button>`);
-  if (!questCards.length && !doneCards.length && !letterCards.length && !tutCards.length) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
-  $('mail-body').innerHTML = (un ? `<div class="mail-hint">Новых: ${un}. Нажмите, чтобы прочитать. Задания принимаются кнопкой в письме.</div>` : '') +
-    (tutCards.length ? '<div class="mail-sec">ПИСЬМА-ПОДСКАЗКИ</div>' + tutCards.join('') : '') +
-    (questCards.length ? '<div class="mail-sec">ЗАДАНИЯ</div>' + questCards.join('') : '') +
-    (doneCards.length ? '<div class="mail-sec">ИТОГИ</div>' + doneCards.join('') : '') +
-    (letterCards.length ? '<div class="mail-sec">ПИСЬМА (' + S.letters + '/' + LETTERS.length + ')</div>' + letterCards.join('') : '');
+  const u = mailUnreadBy();
+  const tabs = [['tasks', 'ЗАДАНИЯ И ИТОГИ'], ['letters', 'ПИСЬМА'], ['tips', 'ПОДСКАЗКИ']];
+  const bar = '<div class="mtabs">' + tabs.map(([k, n]) => `<button class="mtab${mailTab === k ? ' sel' : ''}" data-tab="${k}">${n}${u[k] ? '<i class="dot" title="Есть непрочитанное"></i>' : ''}</button>`).join('') + '</div>';
+  const empty = t => `<div class="mail-empty">${t}</div>`;
+  let body;
+  if (mailTab === 'tasks') body = (questCards.length ? '<div class="mail-sec">ЗАДАНИЯ</div>' + questCards.join('') : '') + (doneCards.length ? '<div class="mail-sec">ИТОГИ</div>' + doneCards.join('') : '') || empty('Заданий пока нет. Они приходят не слишком часто, торопиться некуда.');
+  else if (mailTab === 'letters') body = letterCards.length ? letterCards.join('') : empty('Писем пока нет. Остригите первых овец, и деревня напишет вам.');
+  else body = tutCards.length ? tutCards.join('') : empty('Писем-подсказок пока нет. Они приходят, когда пора узнать что-то новое.');
+  $('mail-body').innerHTML = bar + (u[mailTab] ? `<div class="mail-hint">Непрочитанных: ${u[mailTab]}. Нажмите, чтобы прочитать.${mailTab === 'tasks' ? ' Задания принимаются кнопкой в письме.' : ''}</div>` : '') + body;
 }
 function showPaper(from, title, text, extraHtml = '') {
   $('mail-body').innerHTML = `<div class="paper"><div class="from">ОТ: ${from}</div>${title ? `<div class="ptitle">${title}</div>` : ''}<div class="txt" id="paper-txt"></div>${extraHtml}<div class="pbtns"><button id="mail-back">К ПОЧТЕ</button></div></div>`;
@@ -1068,7 +1084,7 @@ function showQuest(id) {
   const btn = S.q.offered[id] ? `<button id="mail-accept" data-id="${id}">${q.stages.length ? 'ПРИНЯТЬ ЗАДАНИЕ' : 'ПРОЧИТАНО'}</button>` : '';
   showPaper(q.who, (q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : q.kind === 'story' ? 'СЮЖЕТ: ' : 'ЗАДАНИЕ: ') + q.title, qFill(q, a), info + btn);
 }
-function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, q.done + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
+function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; e.new = false; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, q.done + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
 $('mail').addEventListener('click', e => {
   if (e.target.id === 'mail-close') return closeMail();
   if (e.target.id === 'mail-back') return showMailList();
@@ -1076,6 +1092,7 @@ $('mail').addEventListener('click', e => {
   const qb = e.target.closest('[data-q]'); if (qb) return showQuest(qb.dataset.q);
   const db = e.target.closest('[data-d]'); if (db) return showDone(+db.dataset.d);
   const tb = e.target.closest('[data-t]'); if (tb) return showTutor(tb.dataset.t);
+  const tab = e.target.closest('[data-tab]'); if (tab) { mailTab = tab.dataset.tab; return showMailList(); }
   const b = e.target.closest('[data-l]'); if (b) showLetter(+b.dataset.l);
 });
 $('btn-letters').addEventListener('click', () => { if (mailOpen) closeMail(); else openMail(); });
