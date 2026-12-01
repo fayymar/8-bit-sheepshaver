@@ -105,6 +105,15 @@ body:not(.playing) #hud { visibility:hidden; }
 #bye { z-index:6; } #bye > div { background:var(--night); border:4px solid var(--yellow); padding:22px 28px; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
 #bye h3 { margin:0; color:var(--yellow); font-size:16px; } #bye p { margin:0; line-height:2; font-size:10px; color:var(--lgrey); }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
+#reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
+.rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }
+.rw .rt { color:var(--lime); font-size:10px; letter-spacing:1px; } .rw .rq { color:var(--white); font-size:12px; margin:6px 0 10px; line-height:1.6; }
+.rw .rl { display:flex; align-items:center; justify-content:center; gap:10px; color:var(--yellow); font-size:16px; margin-top:6px; } .rw .rl img { width:28px; height:28px; image-rendering:pixelated; }
+@keyframes rwpop { 0%{transform:scale(.6);opacity:0} 70%{transform:scale(1.06)} 100%{transform:scale(1);opacity:1} }
+@keyframes rwout { to { opacity:0; transform:translateY(-14px) } }
+.qt .qrw { color:var(--lime); }
+#hud .st.gain b { color:var(--lime); animation:gainp .35s steps(2) 4; }
+@keyframes gainp { 50% { color:#fff; } }
 #hud #btn-menu { background:#5f574f; box-shadow:0 3px 0 #1d2b53; }
 #hud #btn-letters { background:var(--pink); box-shadow:0 3px 0 var(--plum); }
 #hud #btn-letters.blink { animation:blink .6s steps(2) infinite; }
@@ -164,6 +173,7 @@ body:not(.playing) #hud { visibility:hidden; }
     <canvas id="c"></canvas>
     <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
     <div id="toast"></div>
+    <div id="reward"></div>
     <div id="qtrack" style="display:none"></div>
 
     <div id="shop" class="overlay hidden">
@@ -303,17 +313,18 @@ const ITEMS = [
   { id: 'sharp', name: 'Острые лезвия', max: 8, cost: geo(100, 1.6), icon: 'sharp',
     now: l => `Скорость стрижки +${15 * l}%`, next: () => 'Шерсть срезается на 15% быстрее' },
   { id: 'rhythm', name: 'Ритм', max: 5, cost: geo(300, 1.8), icon: 'rhythm',
-    info: 'Пока вы стрижёте без пауз, цена срезанной шерсти растёт: от ×1 до потолка серии. Потолок набирается примерно за 30 единиц шерсти (меньше одной овцы). Пауза дольше допустимой обнуляет серию. Работает только при ручной стрижке.',
+    info: 'Стригите без пауз, и серия растёт: каждая следующая шерстинка стоит дороже, до потолка серии. Потолок набирается примерно за 30 единиц шерсти, меньше чем за одну овцу. Сделаете паузу слишком долгой, и серия сгорит. Работает только при ручной стрижке.',
     now: l => `Потолок серии ×${(2 + 0.4 * l).toFixed(1)}, пауза не дольше ${(1.5 + 0.25 * l).toFixed(2)} с`,
     next: l => `Потолок серии ×${(2.4 + 0.4 * l).toFixed(1)}, пауза не дольше ${(1.75 + 0.25 * l).toFixed(2)} с` },
 
   // ===== МЕШОК =====
   { id: 'str', name: 'Сила', max: STR_MAX, cost: geo(40, 1.55), icon: 'str',
-    info: 'Это единственное улучшение вместимости мешка: сколько шерсти влезает, пока не нужно идти на рынок. «Транспорт» мешок НЕ увеличивает.',
-    now: l => `Мешок вмещает ${60 + 40 * l} шерсти (+${40 * l})`, next: l => `Мешок вмещает ${100 + 40 * l} шерсти (+40)` },
+    info: 'Крепкие руки носят больше: в мешок влезает больше шерсти, а на рынок можно ходить реже.',
+    now: l => `Мешок на ${60 + 40 * l} шерсти`, next: l => `Мешок на ${100 + 40 * l} шерсти (+40)` },
   { id: 'cart', name: 'Транспорт', max: 4, cost: arr([200, 2500, 30000, 400000]), icon: 'cart',
-    info: 'Ускоряет ходьбу и бег: меньше времени на дорогу между загоном, столами и рынком. На вместимость мешка не влияет (это «Сила»).',
-    now: l => `${CARTS[l].n}: ходьба и бег +${Math.round(CARTS[l].sp * 100)}%`, next: l => `${CARTS[l + 1].n}: ходьба и бег +${Math.round(CARTS[l + 1].sp * 100)}% (сейчас +${Math.round(CARTS[l].sp * 100)}%)` },
+    info: 'Быстрее ходите и бегаете: дорога от загона к столам и рынку занимает меньше времени.',
+    now: l => l ? `${CARTS[l].n}: ходьба и бег быстрее на ${Math.round(CARTS[l].sp * 100)}%` : 'Пока вы ходите пешком, скорость обычная',
+    next: l => `${CARTS[l + 1].n}: ходьба и бег быстрее на ${Math.round(CARTS[l + 1].sp * 100)}%` + (l ? ` (сейчас на ${Math.round(CARTS[l].sp * 100)}%)` : '') },
   { id: 'herd', name: 'Поводок', max: 5, cost: arr([120, 700, 4500, 28000, 150000]), icon: 'herd',
     now: l => `Овец за раз: ${1 + l}`, next: l => `Овец за раз: ${2 + l}` },
   { id: 'jump', name: 'Прыжок', max: 3, cost: arr([150, 2500, 40000]), icon: 'jump',
@@ -329,7 +340,7 @@ const ITEMS = [
   { id: 'nose', name: 'Нюх на золото', max: 5, cost: geo(700, 1.9), req: needDog, icon: 'nose',
     now: l => `Шанс золотой овцы +${1.5 * l}%`, next: () => 'Шанс золотой овцы +1,5%' },
   { id: 'treats', name: 'Лакомства', max: 3, cost: arr([800, 7000, 60000]), req: needDog, icon: 'treats',
-    info: 'Только про пса. Пока пёс счастлив (шкала «ПЁС» вверху не пуста), цена шерсти выше. Лакомства поднимают этот бонус и замедляют падение шкалы. Гладьте пса [F], чтобы шкала не опустела.',
+    info: 'Пёс с лакомствами счастлив дольше. Пока шкала «ПЁС» вверху не пуста, шерсть продаётся дороже, а лакомства добавляют к этой надбавке. Гладьте пса [F], чтобы шкала не опустела.',
     now: l => `Пока пёс счастлив: цена шерсти +${10 + 10 * l}%, шкала падает на ${25 * l}% медленнее`, next: l => `Пока пёс счастлив: цена шерсти +${20 + 10 * l}%, шкала падает на ${25 * (l + 1)}% медленнее` },
 
   // ===== ЗАГОН =====
@@ -339,7 +350,7 @@ const ITEMS = [
   { id: 'pasture', name: 'Пастбище', max: 8, cost: geo(200, 1.7), icon: 'pasture',
     now: l => `Шерсть отрастает быстрее на ${30 * l}%`, next: () => 'Шерсть отрастает на 30% быстрее' },
   { id: 'pen', name: 'Расширение загона', max: 6, cost: geo(300, 1.8), icon: 'pen',
-    info: 'Вместимость загона: сколько овец можно держать. Сами овцы покупаются в карточке «Овцы на ферме» в этом же окне. Загон растёт и физически.',
+    info: 'Загон побольше: в нём помещается больше овец, и он заметно разрастается. Сами овцы покупаются в этом же окне, в карточке «Овцы на ферме».',
     now: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * l} овец`, next: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * (l + 1)} овец (+${CFG.PEN_STEP})` },
   { id: 'conv', name: 'Конвейер', max: 4, cost: arr([1500, 12000, 120000, 1500000]), icon: 'conv',
     now: l => `${CONV[l].n}${CONV[l].int ? ': подача каждые ' + CONV[l].int + ' с' : ''}. ${CONV[l].d}`,
@@ -355,7 +366,7 @@ const ITEMS = [
   { id: 'stall', name: 'Прилавок', max: 4, cost: arr([500, 8000, 150000, 3000000]), icon: 'stall',
     now: l => `${STALLS[l].n}: цена ×${STALLS[l].m}`, next: l => `${STALLS[l + 1].n}: цена ×${STALLS[l + 1].m}` },
   { id: 'shop', name: 'Мастерская', max: 4, cost: arr([1500, 25000, 400000, 8000000]), icon: 'shop',
-    info: 'Перерабатывает шерсть в более дорогие товары: пряжу, ткань, одежду, бутик. Постоянно умножает цену ВСЕЙ проданной шерсти (и вашей, и помощников). Складывается с породой и прилавком. Не связана с питомцем.',
+    info: 'В мастерской шерсть превращается в пряжу, ткань, одежду, а потом и в бутик. Вся проданная шерсть, и ваша, и помощников, стоит дороже. Надбавка складывается с породой и прилавком.',
     now: l => `${SHOPS[l].n}: цена шерсти ×${SHOPS[l].m}`, next: l => `${SHOPS[l + 1].n}: цена шерсти ×${SHOPS[l + 1].m} (сейчас ×${SHOPS[l].m})` },
   { id: 'seller', name: 'Продавец', max: 2, cost: arr([5000, 80000]), icon: 'seller',
     req: () => (lvl('helper') < 1 ? 'Сначала наймите подмастерье' : (lvl('str') < STR_MAX && lvl('cart') < 4) ? 'Сначала «Сила» или «Транспорт» на максимум' : null),
@@ -365,7 +376,7 @@ const ITEMS = [
   // ===== ДОСКА НАЙМА =====
   { id: 'helper', name: 'Подмастерье', max: 5, cost: arr([4000, 25000, 150000, 1000000, 6000000]), icon: 'helper',
     req: () => (lvl('tool') < 2 ? 'Сначала бритвенный станок' : null),
-    info: 'Стрижёт овец на столах сам. Получает ПОЛОВИНУ ваших улучшений «Острые лезвия» и «Ширина захвата». Комбо и бонус чистой стрижки только у вас. Подмастерьев упирается в подачу овец (конвейер, пёс): лишние стоят без дела.',
+    info: 'Подмастерье сам стрижёт овец на столах и перенимает половину ваших «Острых лезвий» и «Ширины захвата». Комбо и бонус за чистую стрижку остаются только у вас. Если овец на столах не хватает (помогают конвейер и пёс), лишние подмастерья стоят без дела.',
     now: l => `Подмастерьев: ${l}. Скорость каждого растёт вместе с вашими «Лезвиями» и «Шириной» (половина бонуса)`, next: () => 'Ещё один подмастерье стрижёт сам' },
   { id: 'auto', name: 'АВТОФЕРМА', max: 1, cost: () => 30000000, icon: 'auto',
     req: () => (lvl('helper') < 5 || lvl('conv') < 4 || lvl('seller') < 2) ? 'Нужны: подмастерья 5, автоконвейер, продавец 2' : null,
@@ -394,6 +405,7 @@ const ICONS = {
   shepherd: ['..........', '.ggggggg..', 'gwwwwwwgg.', 'gwkkkkwgo.', 'gwwwwwwgo.', '.ggggggg.o', '.........o'],
   nose:  ['.aa..aa...', '.aa..aa...', '..........', 'aa.aaaa.aa', 'aa.aaaa.aa', '..aaaaaa.y', '..aaaaaayy', '...aaaa..y'],
   treats: ['..........', '.ww....ww.', 'wwwwwwwwww', 'wwwwwwwwww', '.ww....ww.'],
+  coin:  ['..........', '...yyyy...', '..yoooyy..', '.yoyyyoyy.', '.yoyooyoy.', '.yoyooyoy.', '.yoyyyoyy.', '..yoooyy..', '...yyyy...'],
   sheep: ['..........', '..wwww....', '.wwwwwwdd.', 'wwwwwwwddd', 'wwwwwwwdd.', '.wwwwww...', '..k.k.k...', '..k.k.k...'],
   pasture: ['..e..e..e.', '..e.ee.ee.', '.ee.ee.ee.', '.eeeleeeee', 'eeeeeeeeee', 'nnnnnnnnnn', 'nnnnnnnnnn'],
   pen:   ['..........', '.n..n..n..', '.n..n..n..', 'nnnnnnnnnn', '.n..n..n..', '.n..n..n..', 'nnnnnnnnnn', '.n..n..n..', '.n..n..n..', '.k..k..k..'],
@@ -1513,15 +1525,30 @@ function failQuest(id) {
   else { S.q.offered[id] = true; S.q.inbox.unshift({ k: 'offer', id }); }                              // сюжетное: предлагается заново сразу
   Sound.error();
 }
+// части награды: {ic, text}. final = true считает монеты по текущему доходу (так же, как при выдаче)
+function questCoins(q) { const r = q.reward || {}; return r.coins ? Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))) : 0; }
+function rewardParts(q) {
+  const r = q.reward || {}, parts = [], c = questCoins(q);
+  if (c) parts.push({ ic: 'coin', text: '+' + fmt(c) + ' монет' });
+  if (r.sheep) parts.push({ ic: 'sheep', text: (r.sheep.n > 1 ? '+' + r.sheep.n + ' овцы' : '+1 овца') + ': ' + SHEEP_KINDS[r.sheep.kind].n.toLowerCase() });
+  return parts;
+}
+function showReward(q, parts) {
+  const box = $('reward'), el = document.createElement('div'); el.className = 'rw';
+  el.innerHTML = `<div class="rt">ЗАДАНИЕ ВЫПОЛНЕНО</div><div class="rq">${q.title}</div>` + parts.map(p => `<div class="rl"><img src="${iconURL(p.ic)}"><span>${p.text.toUpperCase()}</span></div>`).join('');
+  box.appendChild(el); setTimeout(() => el.remove(), 6900);
+  const hc = $('h-coins').parentElement; hc.classList.remove('gain'); void hc.offsetWidth; hc.classList.add('gain'); setTimeout(() => hc.classList.remove('gain'), 1600);
+}
 function completeQuest(q) {
   S.q.done[q.id] = (S.q.done[q.id] || 0) + 1;
-  const r = q.reward || {}, parts = [];
-  if (r.coins) { const c = Math.max(r.coins.min || 0, Math.round(incomeRate() * (r.coins.sec || 0))); S.coins += c; parts.push(fmt(c) + ' монет'); }
-  if (r.sheep) { for (let i = 0; i < (r.sheep.n || 1); i++) addSheep(r.sheep.kind); parts.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); }
+  const r = q.reward || {}, parts = rewardParts(q), plain = [];
+  if (r.coins) { S.coins += questCoins(q); plain.push(fmt(questCoins(q)) + ' монет'); }
+  if (r.sheep) { for (let i = 0; i < (r.sheep.n || 1); i++) addSheep(r.sheep.kind); plain.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); }
   if (q.repeat) { S.q.cd[q.id] = q.repeat.cooldown; if (q.repeat.seasonal) S.q.season++; }
-  S.q.inbox.unshift({ k: 'done', id: q.id, reward: parts.join(' и '), season: S.q.season });
+  S.q.inbox.unshift({ k: 'done', id: q.id, reward: plain.join(' и '), season: S.q.season });
   S.q.inbox.length = Math.min(S.q.inbox.length, 40);
-  toast((q.stages.length ? 'ЗАДАНИЕ ВЫПОЛНЕНО: ' : 'ПРОЧИТАНО: ') + q.title.toUpperCase() + (parts.length ? '. НАГРАДА: ' + parts.join(' И ').toUpperCase() : '')); Sound.win(); emit(6.4, 2.0, 2.9, 16, [C.yellow, C.lime, C.white], 1.8, 0.08, 1.3);
+  if (q.stages.length && parts.length) showReward(q, parts); else toast((q.stages.length ? 'ЗАДАНИЕ ВЫПОЛНЕНО: ' : 'ПРОЧИТАНО: ') + q.title.toUpperCase());
+  Sound.win(); emit(6.4, 2.0, 2.9, 16, [C.yellow, C.lime, C.white], 1.8, 0.08, 1.3);
   save();
 }
 function tickQuests(dt) {
@@ -1554,7 +1581,7 @@ function renderTracker() {
   const el = $('qtrack'), ids = Object.keys(S.q.active);
   const html = ids.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage], left = st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : '';
     const what = st.t === 'buy' ? (ITEMS.find(i => i.id === st.id) || {}).name : QTYPE[st.t];
-    return `<div class="qt${st.time && st.time - a.t < 30 ? ' hot' : ''}"><b>${q.title}${q.stages.length > 1 ? ' (' + (a.stage + 1) + '/' + q.stages.length + ')' : ''}</b><br>${what}: ${fmtProg(st, a.p, a.need[a.stage])}${left}</div>`; }).join('');
+    return `<div class="qt${st.time && st.time - a.t < 30 ? ' hot' : ''}"><b>${q.title}${q.stages.length > 1 ? ' (' + (a.stage + 1) + '/' + q.stages.length + ')' : ''}</b><br>${what}: ${fmtProg(st, a.p, a.need[a.stage])}${left}<br><span class="qrw">Награда: ${rewardParts(q).map(p => p.text.replace('+', '')).join(' + ') || 'нет'}</span></div>`; }).join('');
   if (el._h !== html) { el.innerHTML = html; el._h = html; } el.style.display = ids.length ? '' : 'none';
 }
 
