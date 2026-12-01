@@ -34,7 +34,7 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -615,6 +615,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyM') { Sound.toggle(); S.muted = Sound.muted; toast(Sound.muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ'); }
   else if (e.code === 'KeyE') interact();
   else if (e.code === 'KeyF') petDog();
+  else if (e.code === 'KeyN') { const on = Sound.toggleMusic(); S.musicOff = !on; toast(on ? 'МУЗЫКА ВКЛ' : 'МУЗЫКА ВЫКЛ'); }
   else if (e.code === 'KeyH') openHelp();
   else if (e.code === 'KeyT') skipTutorial();
   else if (e.code === 'KeyG') releaseLeash();
@@ -1424,7 +1425,7 @@ function openHelp() {
     ${row('W A S D', 'ходить; SHIFT — бежать')}${row('МЫШЬ', 'осматриваться (первый клик по игре захватывает курсор)')}
     ${row('ЛЕВАЯ КНОПКА', 'держать: стричь; не отпускайте, растёт комбо')}${row('E', 'взять овцу · поставить на стол · продать шерсть · открыть улучшения')}
     ${row('Z X / КОЛЁСИКО', 'повернуть овцу на столе')}${row('G', 'отпустить овец с поводка')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок (после покупки); закрывает окна')}
-    ${row('L', 'почта')}${row('M', 'звук')}${row('H', 'эта справка')}${row('T', 'пропустить обучение')}${row('ESC', 'отпустить мышь (из игры) или закрыть окно')}</table>
+    ${row('L', 'почта')}${row('M', 'весь звук (музыка и эффекты)')}${row('N', 'только музыка')}${row('H', 'эта справка')}${row('T', 'пропустить обучение')}${row('ESC', 'отпустить мышь (из игры) или закрыть окно')}</table>
     <h4>КАК ЗАРАБАТЫВАТЬ</h4>
     <p>Стригите овец: шерсть падает в мешок. Мешок надо донести до рынка (юго-восток) и нажать E у прилавка, тогда шерсть превратится в монеты. Мешок вмещает ограниченное количество шерсти, а когда он полон, стрижка останавливается.</p>
     <h4>ЧТО ПОКУПАТЬ</h4>
@@ -1635,7 +1636,7 @@ function frame(now) {
 }
 function start() {
   if (started) return; started = true;
-  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init();
+  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init(); Sound.setMusic(!S.musicOff);
   $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
   relock(); syncLockHint();
   if (!S.sheared && !S.coins && !S.flags.intro) {

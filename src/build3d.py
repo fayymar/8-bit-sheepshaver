@@ -5,6 +5,10 @@ css=re.search(r'<style>\n(.*?)</style>',src,re.S).group(1)
 scripts=re.findall(r'<script>\n(.*?)</script>',src,re.S)
 audio=scripts[1]
 assert "    done()  {" in audio
+eng=open(os.path.join(HERE,'music_engine.js')).read()
+ma=audio.index("  // ---- музыка:"); mb=audio.index("  const api = {")
+audio=audio[:ma]+eng+audio[mb:]
+audio=audio.replace("    init,\n","    init,\n    get musicOn() { return musicOn; },\n    setMusic(on) { musicOn = on; if (musicGain) musicGain.gain.setTargetAtTime(on ? MUSIC_VOL : 0, ac.currentTime, 0.35); },\n    toggleMusic() { api.setMusic(!musicOn); return musicOn; },\n",1)
 audio=audio.replace("    done()  {","""    bleat() { const f = 330 + Math.random() * 70; for (let i = 0; i < 9; i++) tone(f * (1 + 0.06 * Math.sin(i * 1.9)) - i * 8, 0.07, 'sawtooth', 0.16 * (1 - i * 0.07), i * 0.05); noise(0.12, 0.05, 0.02, 900); },
     jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
     ding()  { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.35, i * 0.12)); },
