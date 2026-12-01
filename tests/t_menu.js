@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
   // 1. нет сохранения
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   let s=await st(); ok('нет сохранения: «Загрузить» отключена', s.loadDis && /НЕТ/.test(s.save)); ok('курсор на «Новая игра»', s.sel===0);
-  ok('HUD скрыт в меню', await p.evaluate(()=>getComputedStyle(document.getElementById('hud')).visibility==='hidden')); await p.screenshot({path:'menu1.png'});
+  ok('HUD скрыт в меню', await p.evaluate(()=>getComputedStyle(document.getElementById('hud')).visibility==='hidden')); await p.screenshot({path:require('os').tmpdir()+'/menu1.png'});
   await p.keyboard.press('ArrowDown'); s=await st(); ok('стрелка вниз пропускает отключённый пункт (на «Выход»)', s.sel===2);
   await p.keyboard.press('ArrowDown'); s=await st(); ok('цикл обратно на «Новая игра»', s.sel===0);
   ok('сохранение в меню не создаётся', await p.evaluate(k=>localStorage.getItem(k)===null,KEY));
@@ -27,9 +27,9 @@ const { chromium } = require('playwright');
   ok('Esc/пауза: экран «Кликните» с кнопкой «В главное меню»', await p.evaluate(()=>!document.getElementById('lockhint').classList.contains('hidden')));
   const bb=await p.evaluate(()=>{const r=document.getElementById('lock-menu').getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2];}); await p.mouse.click(bb[0],bb[1]); await p.waitForTimeout(1500);
   s=await st(); ok('после МЕНЮ: игра не идёт, меню показано', !s.started); ok('«Загрузить» доступна и показывает сводку', !s.loadDis && /77/.test(s.save) && /1234/.test(s.save)); ok('курсор на «Загрузить»', s.sel===1);
-  await p.screenshot({path:'menu2.png'});
+  await p.screenshot({path:require('os').tmpdir()+'/menu2.png'});
   // 4. новая игра при наличии сохранения -> подтверждение
-  await p.click('#m-new'); s=await st(); ok('подтверждение стирания показано', s.conf); await p.screenshot({path:'menu3.png'});
+  await p.click('#m-new'); s=await st(); ok('подтверждение стирания показано', s.conf); await p.screenshot({path:require('os').tmpdir()+'/menu3.png'});
   await p.keyboard.press('Enter'); s=await st(); ok('Enter в подтверждении отменяет, сохранение цело', !s.conf && await p.evaluate(k=>JSON.parse(localStorage.getItem(k)).coins===1234,KEY));
   // 5. загрузка
   await p.click('#m-load'); await p.waitForTimeout(700); s=await st();
@@ -41,7 +41,7 @@ const { chromium } = require('playwright');
   console.log(JSON.stringify(s)); ok('новая игра поверх сохранения: чистое состояние', s.started && s.coins===0 && s.sheared===0 && s.owned===5);
   // 7. выход
   await p.reload(); await p.waitForTimeout(500); await p.evaluate(()=>{ window.close=()=>{}; }); await p.click('#m-exit'); await p.waitForTimeout(400); s=await st();
-  ok('выход: экран прощания показан', s.bye); await p.screenshot({path:'menu4.png'});
+  ok('выход: экран прощания показан', s.bye); await p.screenshot({path:require('os').tmpdir()+'/menu4.png'});
   await p.keyboard.press('Enter'); s=await st(); ok('Enter на прощании возвращает в меню', !s.bye);
   // 8. сброс прогресса из магазина не воскресает
   await p.evaluate(k=>localStorage.setItem(k,JSON.stringify({coins:500,sheared:3,levels:{}})),KEY); await p.reload(); await p.waitForTimeout(500); await p.click('#m-load'); await p.waitForTimeout(500); await p.evaluate(()=>{ S.coins=500; });
