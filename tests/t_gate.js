@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
   const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
   const card=(id)=>p.evaluate(id=>{ const el=document.querySelector(`#shop-list [data-id="${id}"]`); return el?{t:el.textContent.trim(), dis:el.disabled}:null; },id);
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); S.coins=1e7; __game.openPanel('bench'); }); await p.waitForTimeout(400);
   let c=await card('rhythm'); ok('030 Ритм закрыт до письма', c&&c.dis&&/ЖДИТЕ/.test(c.t), JSON.stringify(c));
   await p.screenshot({path:'ui_gate_locked.png'});

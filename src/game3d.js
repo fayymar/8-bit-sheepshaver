@@ -635,7 +635,7 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 addEventListener('wheel', e => { if (active()) rotateFocus(Math.sign(e.deltaY) * 0.45 * ST.tabRot); }, { passive: true });
 document.addEventListener('contextmenu', e => e.preventDefault());
-function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && document.pointerLockElement !== cv) cv.requestPointerLock(); } catch (e) {} }
+function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && document.pointerLockElement !== cv) { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }
 // Esc не считается браузером «действием пользователя», поэтому захват мыши после закрытия окна через Esc не возвращается сам.
 // Вместо большой плашки показываем маленькую подсказку; клик по сцене возвращает управление.
 let softResume = false;
@@ -1677,7 +1677,13 @@ let heroG = 'm';
 function heroPick(g) { heroG = g; document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.classList.toggle('sel', b.dataset.g === g)); $('hero-pic').src = iconURL(g === 'f' ? 'hero_f' : 'hero_m'); }
 function showHero() { menu.confirm = false; menuRender(); menu.hero = true; $('hero').classList.remove('hidden'); heroPick(heroG); const i = $('hero-name'); i.value = ''; setTimeout(() => i.focus(), 30); }
 function heroBack() { menu.hero = false; $('hero').classList.add('hidden'); }
-function heroOk() { const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'); menu.hero = false; $('hero').classList.add('hidden'); begin('new', { name, gender: heroG }); }
+function heroOk() {
+  const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'), h = { name, gender: heroG };
+  menu.hero = false; $('hero').classList.add('hidden');
+  const txH = str => str.replace(/\{имя\}/g, h.name).replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m, a, b) => h.gender === 'f' ? b : a);
+  Comic.start(h, () => begin('new', h), txH);            // комикс-вступление, затем игра
+}
+$('comic-next').addEventListener('click', () => Comic.next()); $('comic-skip').addEventListener('click', () => Comic.finish());
 document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.addEventListener('click', () => heroPick(b.dataset.g)));
 $('hero-ok').addEventListener('click', heroOk); $('hero-back').addEventListener('click', heroBack);
 $('hero-name').addEventListener('keydown', e => { if (e.code === 'Enter') { e.preventDefault(); heroOk(); } else if (e.code === 'Escape') { e.preventDefault(); heroBack(); } });
@@ -1700,7 +1706,7 @@ $('lock-menu').addEventListener('click', e => { e.stopPropagation(); toMenu(); }
 ['m-new', 'm-load', 'm-exit'].forEach((id, i) => $(id).addEventListener('mouseenter', () => { if (menuEnabled(id)) { menu.sel = i; menuRender(); } }));
 addEventListener('keydown', e => {
   if (started) return;
-  if (menu.hero) return;          // экран персонажа: ввод имени и клавиши обрабатывает сам экран
+  if (menu.hero || Comic.open) return;          // экран персонажа и комикс обрабатывают клавиши сами
   e.stopImmediatePropagation();   // клавиши меню не должны попадать в игровой обработчик (иначе Enter закроет вводную модалку)
   if (menu.bye) { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); $('bye-back').click(); } return; }
   if (menu.confirm) { if (e.code === 'KeyY') { e.preventDefault(); showHero(); } else if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); $('m-no').click(); } return; }   // Enter = отмена: стирание только осознанно

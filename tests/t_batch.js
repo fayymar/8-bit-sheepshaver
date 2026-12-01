@@ -7,7 +7,7 @@ const fs=require('fs');
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
   const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); S.coins=1e6; }); await p.waitForTimeout(500);
   const card=id=>p.evaluate(id=>{ const el=document.querySelector(`#shop-list [data-id="${id}"]`); return el?{t:el.textContent.trim(),dis:el.disabled}:null; },id);
   // 10. нож цирюльника закрыт до письма

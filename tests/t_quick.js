@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
   const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '';
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); }); await p.waitForTimeout(300);
   // 027 золото
   ok('027 новая игра: шанс золота 0', await p.evaluate(()=>{ calcStats(); return __game.ST.golden===0; }));

@@ -18,7 +18,7 @@ const { chromium } = require('playwright');
   await p.fill('#hero-name','Ася'); await p.click('#hero-gender [data-g="f"]'); await p.waitForTimeout(100);
   ok('выбран пол «Она»', await p.evaluate(()=>document.querySelector('#hero-gender [data-g="f"]').classList.contains('sel')));
   await p.screenshot({path:require('os').tmpdir()+'/hero.png'});
-  await p.click('#hero-ok'); await p.waitForTimeout(700);
+  await p.click('#hero-ok'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(700);
   ok('игра началась с героем', await p.evaluate(()=>S.hero && S.hero.name==='Ася' && S.hero.gender==='f'), await p.evaluate(()=>JSON.stringify(S.hero)));
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); });
   // подстановка в письма

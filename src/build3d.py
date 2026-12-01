@@ -67,6 +67,11 @@ body='''
       <div class="keys">Управление и механики объясняет обучение прямо в игре.<br>В любой момент нажмите <b>H</b>, чтобы открыть справку.</div>
       <div id="menu-hint">↑ ↓ ВЫБОР · ENTER ПОДТВЕРДИТЬ</div>
     </div>
+    <div id="comic" class="overlay hidden"><div id="comic-box">
+      <canvas id="comic-c" width="256" height="144"></canvas>
+      <div id="comic-cap"></div>
+      <div id="comic-bar"><span id="comic-dots"></span><button id="comic-skip" class="mbtn">ПРОПУСТИТЬ [ESC]</button><button id="comic-next" class="mbtn">ДАЛЬШЕ [ПРОБЕЛ]</button></div>
+    </div></div>
     <div id="hero" class="overlay hidden"><div id="hero-box">
       <h2>СОЗДАНИЕ ПЕРСОНАЖА</h2>
       <img id="hero-pic" class="ic big" alt="">
@@ -141,6 +146,12 @@ body:not(.playing) #hud { visibility:hidden; }
 .atm-btns { display:flex; gap:10px; } .atm-btns .buy { flex:1; font-size:11px; padding:12px; } .atm-btns .full { background:var(--plum); }
 .atm-done { text-align:center; color:var(--lime); font-size:12px; padding:20px; }
 #hero, #namebox { z-index:6; }
+#comic { z-index:8; background:#0b0d17; }
+#comic-box { width:min(90%,900px); display:flex; flex-direction:column; gap:12px; }
+#comic-c { width:100%; aspect-ratio:16/9; image-rendering:pixelated; image-rendering:crisp-edges; border:4px solid var(--yellow); background:#000; box-shadow:0 0 0 3px #000; }
+#comic-c.flash { animation:cflash .5s ease-out; } @keyframes cflash { 0%{ filter:brightness(2.2); } 100%{ filter:none; } }
+#comic-cap { min-height:62px; background:var(--night); border:3px solid #3b4573; padding:12px 16px; font-size:11px; line-height:1.9; color:var(--white); }
+#comic-bar { display:flex; gap:10px; align-items:center; } #comic-dots { flex:1; color:var(--yellow); font-size:10px; letter-spacing:2px; } #comic-bar .mbtn { font-size:9px; padding:9px 12px; }
 #hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:380px; }
 #hero-box h2, #namebox-box h3 { margin:0; color:var(--yellow); font-size:14px; }
 #hero-pic { width:84px; height:84px; image-rendering:pixelated; align-self:center !important; }
@@ -214,6 +225,7 @@ three=open(os.path.join(HERE,'vendor','three.min.js')).read()
 cfg=open(os.path.join(HERE,'config3d.js')).read()
 game=open(os.path.join(HERE,'game3d.js')).read()
 story=open(os.path.join(HERE,'story3d.js')).read()
+comic=open(os.path.join(HERE,'comic3d.js')).read()
 html=f'''<!doctype html>
 <html lang="ru">
 <head>
@@ -234,6 +246,8 @@ html=f'''<!doctype html>
 {three}</script>
 <script>
 {story}</script>
+<script>
+{comic}</script>
 <script>
 {game}</script>
 </body>
