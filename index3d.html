@@ -314,10 +314,10 @@ const ITEMS = [
     now: l => `Ширина захвата +${12 * l}%`, next: () => 'Захват инструмента шире на 12%' },
   { id: 'sharp', name: 'Острые лезвия', max: 8, cost: geo(100, 1.6), icon: 'sharp',
     now: l => `Скорость стрижки +${15 * l}%`, next: () => 'Шерсть срезается на 15% быстрее' },
-  { id: 'rhythm', name: 'Ритм', max: 5, cost: geo(300, 1.8), icon: 'rhythm',
-    info: 'Стригите без пауз, и серия растёт: каждая следующая шерстинка стоит дороже, до потолка серии. Потолок набирается примерно за 30 единиц шерсти, меньше чем за одну овцу. Сделаете паузу слишком долгой, и серия сгорит. Работает только при ручной стрижке.',
-    now: l => `Потолок серии ×${(2 + 0.4 * l).toFixed(1)}, пауза не дольше ${(1.5 + 0.25 * l).toFixed(2)} с`,
-    next: l => `Потолок серии ×${(2.4 + 0.4 * l).toFixed(1)}, пауза не дольше ${(1.75 + 0.25 * l).toFixed(2)} с` },
+  { id: 'rhythm', name: 'Ритм', max: 5, cost: geo(300, 1.8), gate: 'rhythm', icon: 'rhythm',
+    info: 'Стригите, не отрываясь от овцы: чем дольше без остановки, тем дороже каждая следующая шерстинка (цифра «×» в центре экрана). Остановились надолго, и цифра падает до единицы. «Ритм» поднимает потолок цифры и позволяет отдыхать подольше.',
+    now: l => `Цена шерсти растёт до ×${(2 + 0.4 * l).toFixed(1)}, можно отдыхать до ${(1.5 + 0.25 * l).toFixed(2)} с`,
+    next: l => `Цена шерсти растёт до ×${(2.4 + 0.4 * l).toFixed(1)}, можно отдыхать до ${(1.75 + 0.25 * l).toFixed(2)} с` },
 
   // ===== МЕШОК =====
   { id: 'str', name: 'Сила', max: STR_MAX, cost: geo(40, 1.55), icon: 'str',
@@ -329,19 +329,19 @@ const ITEMS = [
     next: l => `${CARTS[l + 1].n}: ходьба и бег быстрее на ${Math.round(CARTS[l + 1].sp * 100)}%` + (l ? ` (сейчас на ${Math.round(CARTS[l].sp * 100)}%)` : '') },
   { id: 'herd', name: 'Поводок', max: 5, cost: arr([120, 700, 4500, 28000, 150000]), icon: 'herd',
     now: l => `Овец за раз: ${1 + l}`, next: l => `Овец за раз: ${2 + l}` },
-  { id: 'jump', name: 'Прыжок', max: 3, cost: arr([150, 2500, 40000]), icon: 'jump',
+  { id: 'jump', name: 'Прыжок', max: 3, cost: arr([150, 2500, 40000]), gate: 'jump', icon: 'jump',
     now: l => l ? `Пробел: прыжок на ${JUMPS[l]} м` : 'Прыгать пока не умеете',
     next: l => l ? `Прыжок на ${JUMPS[l + 1]} м: можно запрыгнуть на стол` : 'Пробел: прыжок на 0,7 м' },
 
   // ===== БУДКА =====
-  { id: 'dog', name: 'Щенок', max: 1, cost: () => 500, icon: 'dog',
+  { id: 'dog', name: 'Щенок', max: 1, cost: () => 500, gate: 'dog', icon: 'dog',
     now: () => 'Будка пока пуста', next: () => 'Пёс ходит за вами. Гладьте его [F]: он принесёт удачу' },
-  { id: 'shepherd', name: 'Пастушья выучка', max: 3, cost: arr([900, 8000, 70000]), req: needDog, icon: 'shepherd',
+  { id: 'shepherd', name: 'Пастушья выучка', max: 3, cost: arr([900, 8000, 70000]), req: needDog, gate: 'dog2', icon: 'shepherd',
     now: l => l ? `Пёс гонит овцу на стол каждые ${DOG_INT[l - 1]} с` : 'Не обучен',
     next: l => `Пёс гонит овцу на стол каждые ${DOG_INT[l]} с` },
-  { id: 'nose', name: 'Нюх на золото', max: 5, cost: geo(700, 1.9), req: needDog, icon: 'nose',
+  { id: 'nose', name: 'Нюх на золото', max: 5, cost: geo(700, 1.9), req: needDog, gate: 'gold', icon: 'nose',
     now: l => `Шанс золотой овцы +${1.5 * l}%`, next: () => 'Шанс золотой овцы +1,5%' },
-  { id: 'treats', name: 'Лакомства', max: 3, cost: arr([800, 7000, 60000]), req: needDog, icon: 'treats',
+  { id: 'treats', name: 'Лакомства', max: 3, cost: arr([800, 7000, 60000]), req: needDog, gate: 'dog2', icon: 'treats',
     info: 'Пёс с лакомствами счастлив дольше. Пока шкала «ПЁС» вверху не пуста, шерсть продаётся дороже, а лакомства добавляют к этой надбавке. Гладьте пса [F], чтобы шкала не опустела.',
     now: l => `Пока пёс счастлив: цена шерсти +${10 + 10 * l}%, шкала падает на ${25 * l}% медленнее`, next: l => `Пока пёс счастлив: цена шерсти +${20 + 10 * l}%, шкала падает на ${25 * (l + 1)}% медленнее` },
 
@@ -354,29 +354,29 @@ const ITEMS = [
   { id: 'pen', name: 'Расширение загона', max: 6, cost: geo(300, 1.8), icon: 'pen',
     info: 'Загон побольше: в нём помещается больше овец, и он заметно разрастается. Сами овцы покупаются в этом же окне, в карточке «Овцы на ферме».',
     now: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * l} овец`, next: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * (l + 1)} овец (+${CFG.PEN_STEP})` },
-  { id: 'conv', name: 'Конвейер', max: 4, cost: arr([1500, 12000, 120000, 1500000]), icon: 'conv',
+  { id: 'conv', name: 'Конвейер', max: 4, cost: arr([1500, 12000, 120000, 1500000]), gate: 'conv', icon: 'conv',
     now: l => `${CONV[l].n}${CONV[l].int ? ': подача каждые ' + CONV[l].int + ' с' : ''}. ${CONV[l].d}`,
     next: l => `${CONV[l + 1].n}: подача каждые ${CONV[l + 1].int} с. ${CONV[l + 1].d}` },
 
   // ===== СТОЛЫ =====
   { id: 'stations', name: 'Станции стрижки', max: 3, cost: arr([250, 4000, 60000]), icon: 'stations',
     now: l => `Столов: ${1 + l}`, next: l => `Столов: ${2 + l}` },
-  { id: 'tabletier', name: 'Модель стола', max: 4, cost: arr([600, 6000, 60000, 600000]), icon: 'tabletier',
+  { id: 'tabletier', name: 'Модель стола', max: 4, cost: arr([600, 6000, 60000, 600000]), gate: 'table', icon: 'tabletier',
     now: l => `${TABLES[l].n}. ${TABLES[l].d}`, next: l => `${TABLES[l + 1].n}. ${TABLES[l + 1].d}` },
 
   // ===== РЫНОК =====
   { id: 'stall', name: 'Прилавок', max: 4, cost: arr([500, 8000, 150000, 3000000]), icon: 'stall',
     now: l => `${STALLS[l].n}: цена ×${STALLS[l].m}`, next: l => `${STALLS[l + 1].n}: цена ×${STALLS[l + 1].m}` },
-  { id: 'shop', name: 'Мастерская', max: 4, cost: arr([1500, 25000, 400000, 8000000]), icon: 'shop',
+  { id: 'shop', name: 'Мастерская', max: 4, cost: arr([1500, 25000, 400000, 8000000]), gate: 'shop', icon: 'shop',
     info: 'В мастерской шерсть превращается в пряжу, ткань, одежду, а потом и в бутик. Вся проданная шерсть, и ваша, и помощников, стоит дороже. Надбавка складывается с породой и прилавком.',
     now: l => `${SHOPS[l].n}: цена шерсти ×${SHOPS[l].m}`, next: l => `${SHOPS[l + 1].n}: цена шерсти ×${SHOPS[l + 1].m} (сейчас ×${SHOPS[l].m})` },
-  { id: 'seller', name: 'Продавец', max: 2, cost: arr([5000, 80000]), icon: 'seller',
+  { id: 'seller', name: 'Продавец', max: 2, cost: arr([5000, 80000]), gate: 'seller', icon: 'seller',
     req: () => (lvl('helper') < 1 ? 'Сначала наймите подмастерье' : (lvl('str') < STR_MAX && lvl('cart') < 4) ? 'Сначала «Сила» или «Транспорт» на максимум' : null),
     now: l => ['Нет', 'Сам продаёт склад', 'Склад + курьер забирает мешок'][l],
     next: l => ['Сам продаёт шерсть со склада', 'Курьер забирает и мешок'][l] },
 
   // ===== ДОСКА НАЙМА =====
-  { id: 'helper', name: 'Подмастерье', max: 5, cost: arr([4000, 25000, 150000, 1000000, 6000000]), icon: 'helper',
+  { id: 'helper', name: 'Подмастерье', max: 5, cost: arr([4000, 25000, 150000, 1000000, 6000000]), gate: 'q:s7', icon: 'helper',
     req: () => (lvl('tool') < 2 ? 'Сначала бритвенный станок' : null),
     info: 'Подмастерье сам стрижёт овец на столах и перенимает половину ваших «Острых лезвий» и «Ширины захвата». Комбо и бонус за чистую стрижку остаются только у вас. Если овец на столах не хватает (помогают конвейер и пёс), лишние подмастерья стоят без дела.',
     now: l => `Подмастерьев: ${l}. Скорость каждого растёт вместе с вашими «Лезвиями» и «Шириной» (половина бонуса)`, next: () => 'Ещё один подмастерье стрижёт сам' },
@@ -639,6 +639,31 @@ const QUESTS = [
     ],
     reward: { coins: { min: 800, sec: 900 }, sheep: { kind: 'champ', n: 1 } }, unlock: { after: ['s11'], sheared: 250 }, repeat: { cooldown: 1800, seasonal: true } },
 ];
+
+/* ============================================================
+   ПИСЬМА-ОБУЧЕНИЯ. Каждое открывает одну механику: пока письмо не прочитано, улучшение в окне закрыто («Ждите письмо»).
+   at   — после скольких стрижек письмо приходит; cond — дополнительное условие (необязательно).
+   Сохранения до этой версии: у кого уровень улучшения уже куплен, оно открыто; у старых сохранений без заданий письма считаются прочитанными.
+   ============================================================ */
+const TUTORS = [
+  { id: 'rhythm', at: 8, who: 'Кузнец Прохор', title: 'Про серию',
+    text: 'Здорово, стригаль! Это Прохор. Смотрю, ты щёлкаешь ножницами: чик… пауза… чик… пауза. Не дело! Мы в кузне как? Пока железо горячее, бьём без остановки.\n\nС шерстью так же: стриги не отрываясь, и каждая следующая шерстинка станет дороже. Цифра «×» посреди экрана растёт. Остановился слишком надолго, и она падает обратно до единицы.\n\nУ меня на верстаке есть «Ритм»: он поднимает потолок цифры и даёт дольше отдыхать, не теряя серию. Заходи.' },
+  { id: 'table', at: 35, who: 'Кузнец Прохор', title: 'Столы получше',
+    text: 'Стригаль, столы у тебя как дрова. Овца вертится, ты вертишься, шерсть разлетается. На указателе «СТОЛЫ» можно взять модель получше: поворотный круг крутит овцу быстрее, подсветка показывает, где осталась шерсть, а авто-поворот сам разворачивает овцу нужным боком.\n\nА самый последний стол роботизированный: стрижёт быстрее и сам добривает остатки. Дорого, но вещь!' },
+  { id: 'jump', at: 18, who: 'Староста Ермолай', title: 'Прыжки',
+    text: 'Дорогой стригаль! Вчера видел, как вы обходили стол по кругу, минут десять. Решил подсказать: в мешке у сарая продаётся «Прыжок». Нажимаете пробел, и вы в воздухе.\n\nПервый уровень поднимает на 0,7 м, а со вторым (1,2 м) можно запрыгнуть прямо на стол и срезать путь. Овцам не показывайте, они тоже захотят.' },
+  { id: 'dog', at: 25, who: 'Ваня, 8 лет', title: 'Щенок!',
+    text: 'Здравствуйте, это Ваня! У нашей Белки родились щенки, и папа сказал: «Один пусть живёт у стригаля, а то у него овцы без присмотра».\n\nПёсик будет ходить за вами. Гладьте его кнопкой F! И я знаю секрет: чем счастливее пёс, тем выше стоимость шерсти! Только он быстро грустит, поэтому следите за шкалой «ПЁС» сверху. Берите его в будке у дорожки.' },
+  { id: 'dog2', at: 45, cond: () => lvl('dog') > 0, who: 'Бабушка Матрёна', title: 'Учим пса',
+    text: 'Внучек, пёс у тебя что надо, только бездельник: бегает да хвостом машет. Я в молодости корову научила за нами с вёдрами ходить, так что и пса научишь.\n\nВ будке есть «Пастушья выучка»: пёс сам гонит овцу на стол. А ещё «Лакомства»: от них пёс дольше весёлый, а весёлый пёс, сам знаешь, шерсть дороже делает. Не жалей косточек.' },
+  { id: 'conv', at: 60, who: 'Кузнец Прохор', title: 'Лента для овец',
+    text: 'Стригаль, ты опять бегаешь за овцами? Ноги не казённые. У ворот загона я могу поставить лоток, потом рампу, а там и настоящий конвейер: овцы сами поедут к столам, а ты только стриги.\n\nЗаказывать у вывески «ЗАГОН». Только овец подкармливай: пустой конвейер, грустное зрелище.' },
+  { id: 'shop', at: 70, who: 'Торговка Зинаида', title: 'Мастерская',
+    text: 'Стригаль, слушай. Мы шерсть продаём сырой, как дураки. А если прясть, ткать и шить, то из того же клубка выходит товар заметно дороже.\n\nНа рынке у меня есть «Мастерская»: пряжа, потом ткань, одежда, а там и бутик. Цена поднимается у всей вашей шерсти, и у вашей, и у шерсти подмастерьев. Приходите, договоримся.' },
+  { id: 'seller', at: 110, who: 'Торговка Зинаида', title: 'Продавец',
+    text: 'Стригаль, мне вас жалко: стрижёте, потом бежите с мешком на рынок, потом обратно. Наймите продавца! Первый сам сдаёт шерсть со склада, а второй вообще курьер: сам забирает мешок.\n\nПравда, берут не всякого. Нужен подмастерье в хозяйстве, а вы сами должны быть в силе (мешок на максимум) или на колёсах (транспорт на максимум).' },
+];
+const TMAP = Object.fromEntries(TUTORS.map(t => [t.id, t]));
 </script>
 <script>
 'use strict';
@@ -686,6 +711,7 @@ function load() {
   if (!S.q.last) S.q.last = {}; if (!S.q.tier) S.q.tier = {};
   // золотые овцы появляются только после задания о золоте; сохранения до заданий и с уже принятым заданием сохраняют золото
   if (!S.flags) S.flags = {};
+  if (!S.tut) { S.tut = {}; if (!hadQ && (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length)) for (const t of TUTORS) S.tut[t.id] = 2; }   // сохранения до заданий: письма-обучения считаются прочитанными
   for (const id in S.q.active) { const a = S.q.active[id]; if (!a.tm && QMAP[id]) a.tm = timeFor(QMAP[id]); }   // сохранения до этой версии
   if (!S.flags.gold && ((!hadQ && S.sheared > 0) || ['s5', 'b5'].some(id => S.q.done[id] || S.q.active[id]))) S.flags.gold = true;
   // сколько овец у игрока: новая игра = 5; старое сохранение сохраняет прежнее стадо (было 20 + 6·уровень загона)
@@ -698,6 +724,23 @@ function peekSave() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && typeof j === 'object' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
 }
 const lvl = id => S.levels[id] || 0;
+// блокировка улучшений до письма: gate = id письма-обучения, 'gold' (принято задание о золоте) или 'q:ID' (задание принято)
+function gateOpen(g) {
+  if (!g) return true;
+  if (g === 'gold') return !!S.flags.gold;
+  if (g.startsWith('q:')) return !!(S.q.done[g.slice(2)] || S.q.active[g.slice(2)]);
+  return S.tut[g] === 2;
+}
+function itemLock(it) {
+  if (it.gate && lvl(it.id) === 0 && !gateOpen(it.gate)) return 'ЖДИТЕ ПИСЬМО';
+  return it.req ? it.req() : null;
+}
+function gateNote(it) {
+  const g = it.gate;
+  if (g === 'gold') return 'Откроется после письма Вани про золотую овцу.';
+  if (g.startsWith('q:')) return 'Откроется после письма: ' + QMAP[g.slice(2)].who + '.';
+  return 'Откроется после письма: ' + TMAP[g].who + '. Письма приходят в почтовый ящик у дорожки.';
+}
 
 // ---------- статистика ----------
 let ST = {};
@@ -1634,8 +1677,14 @@ const LETTERS = [
   { at: 950, who: 'Староста Ермолай', text: 'Осталось совсем немного. Вся Овсянка вас благодарит. Приходите на праздник первого снега.' },
   { at: 1000, who: 'Вся деревня Овсянка', text: 'Ровно тысяча! Праздник первого снега теперь в вашу честь. В Овсянке тепло. Но овцы отрастают, так что без работы вы не останетесь.' },
 ];
-const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; for (const id in S.q.offered) if (!S.q.seen[id]) n++; return n; };
+const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; for (const id in S.q.offered) if (!S.q.seen[id]) n++; for (const id in S.tut) if (S.tut[id] === 1) n++; return n; };
 function checkLetters() {
+  for (const t of TUTORS) {
+    if (!S.tut[t.id] && S.sheared >= t.at && (!t.cond || t.cond())) {
+      S.tut[t.id] = 1; toast('ПИСЬМО: ' + t.title.toUpperCase() + ' (ПОЧТА)'); Sound.ding();
+      emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
+    }
+  }
   while (S.letters < LETTERS.length && S.sheared >= LETTERS[S.letters].at) {
     S.letters++; toast('В ПОЧТОВОМ ЯЩИКЕ НОВОЕ ПИСЬМО!'); Sound.ding();
     emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
@@ -1657,10 +1706,12 @@ function showMailList() {
     .concat(active.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; return `<button class="env quest active" data-q="${id}"><img src="${iconURL('conv')}"><span><b>${q.title}</b><br><small>В РАБОТЕ: ${fmtProg(st, a.p, a.need[a.stage])}${st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : ''}</small></span></button>`; }));
   const doneRows = S.q.inbox.map((e, i) => ({ e, i })).filter(x => x.e.k === 'done').slice(0, 5);
   const doneCards = doneRows.map(({ e, i }) => { const q = QMAP[e.id]; return `<button class="env" data-d="${i}"><img src="${iconURL('seller')}"><span><b>ИТОГ: ${q.title}</b><br><small>${q.who} · награда: ${e.reward || 'нет'}</small></span></button>`; });
+  const tutCards = TUTORS.filter(t => S.tut[t.id]).reverse().map(t => `<button class="env${S.tut[t.id] === 1 ? ' new' : ''}" data-t="${t.id}"><img src="${iconURL('mail')}"><span><b>ПИСЬМО: ${t.title}</b><br><small>${t.who} · ${S.tut[t.id] === 1 ? 'НОВОЕ' : 'прочитано'}</small></span></button>`);
   const letterCards = LETTERS.slice(0, S.letters).map((l, i) => ({ l, i })).reverse().map(({ l, i }) =>
     `<button class="env${S.readL[i] ? '' : ' new'}" data-l="${i}"><img src="${iconURL('mail')}"><span><b>${l.who}</b><br><small>${S.readL[i] ? 'прочитано' : 'НОВОЕ'}</small></span></button>`);
-  if (!questCards.length && !doneCards.length && !letterCards.length) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
+  if (!questCards.length && !doneCards.length && !letterCards.length && !tutCards.length) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
   $('mail-body').innerHTML = (un ? `<div class="mail-hint">Новых: ${un}. Нажмите, чтобы прочитать. Задания принимаются кнопкой в письме.</div>` : '') +
+    (tutCards.length ? '<div class="mail-sec">ПИСЬМА-ПОДСКАЗКИ</div>' + tutCards.join('') : '') +
     (questCards.length ? '<div class="mail-sec">ЗАДАНИЯ</div>' + questCards.join('') : '') +
     (doneCards.length ? '<div class="mail-sec">ИТОГИ</div>' + doneCards.join('') : '') +
     (letterCards.length ? '<div class="mail-sec">ПИСЬМА (' + S.letters + '/' + LETTERS.length + ')</div>' + letterCards.join('') : '');
@@ -1669,6 +1720,12 @@ function showPaper(from, title, text, extraHtml = '') {
   $('mail-body').innerHTML = `<div class="paper"><div class="from">ОТ: ${from}</div>${title ? `<div class="ptitle">${title}</div>` : ''}<div class="txt" id="paper-txt"></div>${extraHtml}<div class="pbtns"><button id="mail-back">К ПОЧТЕ</button></div></div>`;
   const el = $('paper-txt'); let k = 0; clearInterval(typer);
   typer = setInterval(() => { k += 2; el.textContent = text.slice(0, k); if (k >= text.length) clearInterval(typer); }, 18);
+  el.style.cursor = 'pointer'; el.title = 'Клик: показать письмо целиком'; el.onclick = () => { clearInterval(typer); el.textContent = text; };
+}
+function showTutor(id) {
+  const t = TMAP[id], first = S.tut[id] === 1; S.tut[id] = 2; Sound.place();
+  showPaper(t.who, 'ПИСЬМО: ' + t.title, t.text);
+  if (first) { toast('ОТКРЫТА НОВАЯ ВОЗМОЖНОСТЬ'); save(); }
 }
 function showLetter(i) { const l = LETTERS[i]; S.readL[i] = true; Sound.place(); showPaper(l.who, '', l.text); }
 function showQuest(id) {
@@ -1686,6 +1743,7 @@ $('mail').addEventListener('click', e => {
   if (e.target.id === 'mail-accept') { acceptQuest(e.target.dataset.id); return showMailList(); }
   const qb = e.target.closest('[data-q]'); if (qb) return showQuest(qb.dataset.q);
   const db = e.target.closest('[data-d]'); if (db) return showDone(+db.dataset.d);
+  const tb = e.target.closest('[data-t]'); if (tb) return showTutor(tb.dataset.t);
   const b = e.target.closest('[data-l]'); if (b) showLetter(+b.dataset.l);
 });
 $('btn-letters').addEventListener('click', () => { if (mailOpen) closeMail(); else openMail(); });
@@ -1964,7 +2022,7 @@ $('modal-ok').addEventListener('click', closeModal);
 let curPanel = null;
 function canBuy(it) {
   if (!it) return false; const l = lvl(it.id);
-  return l < it.max && !(it.req && it.req()) && S.coins >= it.cost(l);
+  return l < it.max && !itemLock(it) && S.coins >= it.cost(l);
 }
 function openPanel(id) {
   softResume = false; curPanel = id; shopOpen = true; $('shop').classList.remove('hidden');
@@ -1974,7 +2032,7 @@ function openPanel(id) {
 function closePanel(silent) { shopOpen = false; $('shop').classList.add('hidden'); if (!silent) relock(); syncLockHint(); Sound.place(); save(); }
 function buy(id) {
   const it = ITEMS.find(i => i.id === id), l = lvl(id);
-  if (!it || l >= it.max || (it.req && it.req())) return;
+  if (!it || l >= it.max || itemLock(it)) return;
   const cost = it.cost(l);
   if (S.coins < cost) { Sound.error(); return; }
   S.coins -= cost; S.levels[id] = l + 1; Sound.buy();
@@ -2005,7 +2063,7 @@ function renderPanel() {
   })();
   const list = sheepCard + P.items.map(id => {
     const it = ITEMS.find(i => i.id === id);
-    const l = lvl(it.id), maxed = l >= it.max, lock = !maxed && it.req ? it.req() : null;
+    const l = lvl(it.id), maxed = l >= it.max, lock = !maxed ? itemLock(it) : null, gated = lock === 'ЖДИТЕ ПИСЬМО';
     const cost = maxed ? 0 : it.cost(l), can = !maxed && !lock && S.coins >= cost;
     const ic = iconURL(typeof it.icon === 'function' ? it.icon(l) : it.icon);
     const pips = it.max <= 12 ? Array.from({ length: it.max }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('') : '';
@@ -2013,9 +2071,9 @@ function renderPanel() {
       <img class="ic" src="${ic}">
       <div class="body">
         <div class="ih"><span class="nm">${it.name}</span><span class="pips">${pips}</span></div>
-        ${it.info ? `<div class="info">${it.info}</div>` : ''}
+        ${gated ? `<div class="info">${gateNote(it)}</div>` : `${it.info ? `<div class="info">${it.info}</div>` : ''}
         <div class="now">СЕЙЧАС: ${it.now(l)}</div>
-        ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}
+        ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}`}
         <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'} title="${maxed ? '' : 'Цена: ' + exact(cost) + ' · у вас: ' + exact(S.coins)}">${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost, true) + (can ? '' : ' · ЕЩЁ ' + fmt(cost - S.coins, true))}</button>
       </div></div>`;
   }).join('');

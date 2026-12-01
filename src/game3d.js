@@ -43,6 +43,7 @@ function load() {
   if (!S.q.last) S.q.last = {}; if (!S.q.tier) S.q.tier = {};
   // золотые овцы появляются только после задания о золоте; сохранения до заданий и с уже принятым заданием сохраняют золото
   if (!S.flags) S.flags = {};
+  if (!S.tut) { S.tut = {}; if (!hadQ && (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length)) for (const t of TUTORS) S.tut[t.id] = 2; }   // сохранения до заданий: письма-обучения считаются прочитанными
   for (const id in S.q.active) { const a = S.q.active[id]; if (!a.tm && QMAP[id]) a.tm = timeFor(QMAP[id]); }   // сохранения до этой версии
   if (!S.flags.gold && ((!hadQ && S.sheared > 0) || ['s5', 'b5'].some(id => S.q.done[id] || S.q.active[id]))) S.flags.gold = true;
   // сколько овец у игрока: новая игра = 5; старое сохранение сохраняет прежнее стадо (было 20 + 6·уровень загона)
@@ -55,6 +56,23 @@ function peekSave() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && typeof j === 'object' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
 }
 const lvl = id => S.levels[id] || 0;
+// блокировка улучшений до письма: gate = id письма-обучения, 'gold' (принято задание о золоте) или 'q:ID' (задание принято)
+function gateOpen(g) {
+  if (!g) return true;
+  if (g === 'gold') return !!S.flags.gold;
+  if (g.startsWith('q:')) return !!(S.q.done[g.slice(2)] || S.q.active[g.slice(2)]);
+  return S.tut[g] === 2;
+}
+function itemLock(it) {
+  if (it.gate && lvl(it.id) === 0 && !gateOpen(it.gate)) return 'ЖДИТЕ ПИСЬМО';
+  return it.req ? it.req() : null;
+}
+function gateNote(it) {
+  const g = it.gate;
+  if (g === 'gold') return 'Откроется после письма Вани про золотую овцу.';
+  if (g.startsWith('q:')) return 'Откроется после письма: ' + QMAP[g.slice(2)].who + '.';
+  return 'Откроется после письма: ' + TMAP[g].who + '. Письма приходят в почтовый ящик у дорожки.';
+}
 
 // ---------- статистика ----------
 let ST = {};
@@ -991,8 +1009,14 @@ const LETTERS = [
   { at: 950, who: 'Староста Ермолай', text: 'Осталось совсем немного. Вся Овсянка вас благодарит. Приходите на праздник первого снега.' },
   { at: 1000, who: 'Вся деревня Овсянка', text: 'Ровно тысяча! Праздник первого снега теперь в вашу честь. В Овсянке тепло. Но овцы отрастают, так что без работы вы не останетесь.' },
 ];
-const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; for (const id in S.q.offered) if (!S.q.seen[id]) n++; return n; };
+const unread = () => { let n = 0; for (let i = 0; i < S.letters; i++) if (!S.readL[i]) n++; for (const id in S.q.offered) if (!S.q.seen[id]) n++; for (const id in S.tut) if (S.tut[id] === 1) n++; return n; };
 function checkLetters() {
+  for (const t of TUTORS) {
+    if (!S.tut[t.id] && S.sheared >= t.at && (!t.cond || t.cond())) {
+      S.tut[t.id] = 1; toast('ПИСЬМО: ' + t.title.toUpperCase() + ' (ПОЧТА)'); Sound.ding();
+      emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
+    }
+  }
   while (S.letters < LETTERS.length && S.sheared >= LETTERS[S.letters].at) {
     S.letters++; toast('В ПОЧТОВОМ ЯЩИКЕ НОВОЕ ПИСЬМО!'); Sound.ding();
     emit(6.4, 2.0, 2.9, 14, [C.yellow, C.white, C.pink], 1.6, 0.08, 1.2);
@@ -1014,10 +1038,12 @@ function showMailList() {
     .concat(active.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; return `<button class="env quest active" data-q="${id}"><img src="${iconURL('conv')}"><span><b>${q.title}</b><br><small>В РАБОТЕ: ${fmtProg(st, a.p, a.need[a.stage])}${st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : ''}</small></span></button>`; }));
   const doneRows = S.q.inbox.map((e, i) => ({ e, i })).filter(x => x.e.k === 'done').slice(0, 5);
   const doneCards = doneRows.map(({ e, i }) => { const q = QMAP[e.id]; return `<button class="env" data-d="${i}"><img src="${iconURL('seller')}"><span><b>ИТОГ: ${q.title}</b><br><small>${q.who} · награда: ${e.reward || 'нет'}</small></span></button>`; });
+  const tutCards = TUTORS.filter(t => S.tut[t.id]).reverse().map(t => `<button class="env${S.tut[t.id] === 1 ? ' new' : ''}" data-t="${t.id}"><img src="${iconURL('mail')}"><span><b>ПИСЬМО: ${t.title}</b><br><small>${t.who} · ${S.tut[t.id] === 1 ? 'НОВОЕ' : 'прочитано'}</small></span></button>`);
   const letterCards = LETTERS.slice(0, S.letters).map((l, i) => ({ l, i })).reverse().map(({ l, i }) =>
     `<button class="env${S.readL[i] ? '' : ' new'}" data-l="${i}"><img src="${iconURL('mail')}"><span><b>${l.who}</b><br><small>${S.readL[i] ? 'прочитано' : 'НОВОЕ'}</small></span></button>`);
-  if (!questCards.length && !doneCards.length && !letterCards.length) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
+  if (!questCards.length && !doneCards.length && !letterCards.length && !tutCards.length) { $('mail-body').innerHTML = '<div class="mail-empty">Ящик пуст. Остригите первых овец, и деревня напишет вам.</div>'; return; }
   $('mail-body').innerHTML = (un ? `<div class="mail-hint">Новых: ${un}. Нажмите, чтобы прочитать. Задания принимаются кнопкой в письме.</div>` : '') +
+    (tutCards.length ? '<div class="mail-sec">ПИСЬМА-ПОДСКАЗКИ</div>' + tutCards.join('') : '') +
     (questCards.length ? '<div class="mail-sec">ЗАДАНИЯ</div>' + questCards.join('') : '') +
     (doneCards.length ? '<div class="mail-sec">ИТОГИ</div>' + doneCards.join('') : '') +
     (letterCards.length ? '<div class="mail-sec">ПИСЬМА (' + S.letters + '/' + LETTERS.length + ')</div>' + letterCards.join('') : '');
@@ -1026,6 +1052,12 @@ function showPaper(from, title, text, extraHtml = '') {
   $('mail-body').innerHTML = `<div class="paper"><div class="from">ОТ: ${from}</div>${title ? `<div class="ptitle">${title}</div>` : ''}<div class="txt" id="paper-txt"></div>${extraHtml}<div class="pbtns"><button id="mail-back">К ПОЧТЕ</button></div></div>`;
   const el = $('paper-txt'); let k = 0; clearInterval(typer);
   typer = setInterval(() => { k += 2; el.textContent = text.slice(0, k); if (k >= text.length) clearInterval(typer); }, 18);
+  el.style.cursor = 'pointer'; el.title = 'Клик: показать письмо целиком'; el.onclick = () => { clearInterval(typer); el.textContent = text; };
+}
+function showTutor(id) {
+  const t = TMAP[id], first = S.tut[id] === 1; S.tut[id] = 2; Sound.place();
+  showPaper(t.who, 'ПИСЬМО: ' + t.title, t.text);
+  if (first) { toast('ОТКРЫТА НОВАЯ ВОЗМОЖНОСТЬ'); save(); }
 }
 function showLetter(i) { const l = LETTERS[i]; S.readL[i] = true; Sound.place(); showPaper(l.who, '', l.text); }
 function showQuest(id) {
@@ -1043,6 +1075,7 @@ $('mail').addEventListener('click', e => {
   if (e.target.id === 'mail-accept') { acceptQuest(e.target.dataset.id); return showMailList(); }
   const qb = e.target.closest('[data-q]'); if (qb) return showQuest(qb.dataset.q);
   const db = e.target.closest('[data-d]'); if (db) return showDone(+db.dataset.d);
+  const tb = e.target.closest('[data-t]'); if (tb) return showTutor(tb.dataset.t);
   const b = e.target.closest('[data-l]'); if (b) showLetter(+b.dataset.l);
 });
 $('btn-letters').addEventListener('click', () => { if (mailOpen) closeMail(); else openMail(); });
@@ -1321,7 +1354,7 @@ $('modal-ok').addEventListener('click', closeModal);
 let curPanel = null;
 function canBuy(it) {
   if (!it) return false; const l = lvl(it.id);
-  return l < it.max && !(it.req && it.req()) && S.coins >= it.cost(l);
+  return l < it.max && !itemLock(it) && S.coins >= it.cost(l);
 }
 function openPanel(id) {
   softResume = false; curPanel = id; shopOpen = true; $('shop').classList.remove('hidden');
@@ -1331,7 +1364,7 @@ function openPanel(id) {
 function closePanel(silent) { shopOpen = false; $('shop').classList.add('hidden'); if (!silent) relock(); syncLockHint(); Sound.place(); save(); }
 function buy(id) {
   const it = ITEMS.find(i => i.id === id), l = lvl(id);
-  if (!it || l >= it.max || (it.req && it.req())) return;
+  if (!it || l >= it.max || itemLock(it)) return;
   const cost = it.cost(l);
   if (S.coins < cost) { Sound.error(); return; }
   S.coins -= cost; S.levels[id] = l + 1; Sound.buy();
@@ -1362,7 +1395,7 @@ function renderPanel() {
   })();
   const list = sheepCard + P.items.map(id => {
     const it = ITEMS.find(i => i.id === id);
-    const l = lvl(it.id), maxed = l >= it.max, lock = !maxed && it.req ? it.req() : null;
+    const l = lvl(it.id), maxed = l >= it.max, lock = !maxed ? itemLock(it) : null, gated = lock === 'ЖДИТЕ ПИСЬМО';
     const cost = maxed ? 0 : it.cost(l), can = !maxed && !lock && S.coins >= cost;
     const ic = iconURL(typeof it.icon === 'function' ? it.icon(l) : it.icon);
     const pips = it.max <= 12 ? Array.from({ length: it.max }, (_, k) => `<i class="${k < l ? 'on' : ''}"></i>`).join('') : '';
@@ -1370,9 +1403,9 @@ function renderPanel() {
       <img class="ic" src="${ic}">
       <div class="body">
         <div class="ih"><span class="nm">${it.name}</span><span class="pips">${pips}</span></div>
-        ${it.info ? `<div class="info">${it.info}</div>` : ''}
+        ${gated ? `<div class="info">${gateNote(it)}</div>` : `${it.info ? `<div class="info">${it.info}</div>` : ''}
         <div class="now">СЕЙЧАС: ${it.now(l)}</div>
-        ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}
+        ${maxed ? '<div class="nx">МАКСИМУМ</div>' : `<div class="nx">ДАЛЕЕ: ${it.next(l)}</div>`}`}
         <button class="buy" data-id="${it.id}" ${can ? '' : 'disabled'} title="${maxed ? '' : 'Цена: ' + exact(cost) + ' · у вас: ' + exact(S.coins)}">${maxed ? 'МАКС' : lock ? lock : 'КУПИТЬ ' + fmt(cost, true) + (can ? '' : ' · ЕЩЁ ' + fmt(cost - S.coins, true))}</button>
       </div></div>`;
   }).join('');
