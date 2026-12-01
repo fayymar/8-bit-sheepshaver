@@ -1,6 +1,7 @@
   // ---- музыка: ambient / lo-fi, деревенская, 8 бит (генеративная, без файлов) ----
   // Медленный темп, мажорные септаккорды, мягкие импульсные тембры через фильтр и «реверб», тихий ритм, ветер, птицы, колокольчик овцы.
   // Прогрессия и мотив меняются каждые 8–32 тактов, поэтому один и тот же кусок не повторяется.
+  let vMaster = 1, vMusic = 1, vSfx = 1;
   const MUSIC_VOL = 0.5, BPM = 74, STEP = 60 / BPM / 2, SWING = 0.16;     // шаг — восьмая нота
   let musicOn = true, bus = null, mStep = 0, mNext = 0, prog = 0, motif = [], deg = 4, lastBird = 0, lastBell = 0, windGain = null, nextCrack = 0;
   const CH = {   // аккорды: корень (MIDI) и ступени
@@ -18,6 +19,12 @@
     for (let k = 1; k < n; k++) { re[k] = 2 * Math.sin(2 * Math.PI * k * d) / (Math.PI * k); im[k] = 2 * (1 - Math.cos(2 * Math.PI * k * d)) / (Math.PI * k); }
     return (waves[d] = ac.createPeriodicWave(re, im));
   }
+  function applyVol() {          // громкости из настроек (0..1): общая, музыка, эффекты; mute и «музыка выкл» тоже учитываются
+    if (!ac) return; const t = ac.currentTime;
+    if (master) master.gain.setTargetAtTime(muted ? 0 : 0.5 * vMaster, t, 0.05);
+    if (sfxGain) sfxGain.gain.setTargetAtTime(0.5 * vSfx, t, 0.05);
+    if (musicGain) musicGain.gain.setTargetAtTime(musicOn ? MUSIC_VOL * vMusic : 0, t, 0.2);
+  }
   function ensureBus() {
     if (bus) return;
     bus = ac.createGain(); bus.gain.value = 1;
@@ -27,7 +34,7 @@
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
     conv.buffer = ir;
     bus.connect(lp); lp.connect(dry); lp.connect(conv); conv.connect(wet); dry.connect(musicGain); wet.connect(musicGain);
-    musicGain.gain.value = musicOn ? MUSIC_VOL : 0;
+    applyVol();
     // ветер: шум через полосовой фильтр, громкость плавно гуляет
     const nl = ac.sampleRate * 2, nb = ac.createBuffer(1, nl, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nl; i++) nd[i] = Math.random() * 2 - 1;
     const ns = ac.createBufferSource(); ns.buffer = nb; ns.loop = true; const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 520; bp.Q.value = 0.7;

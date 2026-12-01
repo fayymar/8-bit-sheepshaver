@@ -28,8 +28,8 @@ const { chromium } = require('playwright');
   // 3. в меню из игры
   ok('кнопка МЕНЮ в HUD есть', await p.evaluate(()=>!!document.getElementById('btn-menu')));
   await p.evaluate(()=>{ document.exitPointerLock(); __game.setFree(false); }); await p.waitForTimeout(300);
-  ok('Esc/пауза: экран «Кликните» с кнопкой «В главное меню»', await p.evaluate(()=>!document.getElementById('lockhint').classList.contains('hidden')));
-  const bb=await p.evaluate(()=>{const r=document.getElementById('lock-menu').getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2];}); await p.mouse.click(bb[0],bb[1]); await p.waitForTimeout(1500);
+  ok('Esc/пауза: открыто меню паузы с кнопкой «В главное меню»', await p.evaluate(()=>!document.getElementById('pause').classList.contains('hidden') && !!document.querySelector('#pause [data-p="menu"]')));
+  await p.click('#pause [data-p="menu"]'); await p.waitForTimeout(1500);
   s=await st(); ok('после МЕНЮ: игра не идёт, меню показано', !s.started); ok('«Загрузить» доступна и показывает сводку', !s.loadDis && /77/.test(s.save) && /1234/.test(s.save)); ok('курсор на «Загрузить»', s.sel===1);
   await p.screenshot({path:require('os').tmpdir()+'/menu2.png'});
   // 4. новая игра при наличии сохранения -> подтверждение

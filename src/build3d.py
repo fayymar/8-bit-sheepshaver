@@ -5,10 +5,13 @@ css=re.search(r'<style>\n(.*?)</style>',src,re.S).group(1)
 scripts=re.findall(r'<script>\n(.*?)</script>',src,re.S)
 audio=scripts[1]
 assert "    done()  {" in audio
+audio=audio.replace("toggle() { muted = !muted; if (master) master.gain.value = muted ? 0 : 0.5; return muted; },","toggle() { muted = !muted; applyVol(); return muted; },",1)
+audio=audio.replace("setMuted(m) { muted = m; if (master) master.gain.value = muted ? 0 : 0.5; },","setMuted(m) { muted = m; applyVol(); },",1)
+audio=audio.replace("timer = setInterval(schedule, 80);","applyVol(); timer = setInterval(schedule, 80);",1)
 eng=open(os.path.join(HERE,'music_engine.js')).read()
 ma=audio.index("  // ---- музыка:"); mb=audio.index("  const api = {")
 audio=audio[:ma]+eng+audio[mb:]
-audio=audio.replace("    init,\n","    init,\n    get musicOn() { return musicOn; },\n    setMusic(on) { musicOn = on; if (musicGain) musicGain.gain.setTargetAtTime(on ? MUSIC_VOL : 0, ac.currentTime, 0.35); },\n    toggleMusic() { api.setMusic(!musicOn); return musicOn; },\n",1)
+audio=audio.replace("    init,\n","    init,\n    get musicOn() { return musicOn; },\n    setVolumes(m, mu, sf) { vMaster = m; vMusic = mu; vSfx = sf; applyVol(); },\n    setMusic(on) { musicOn = on; applyVol(); },\n    toggleMusic() { api.setMusic(!musicOn); return musicOn; },\n",1)
 audio=audio.replace("    done()  {","""    bleat() {                                  // «бэээ»: пила с вибрато через два формантных фильтра, ~0,7 с, заметно громче эффектов
       if (!ac) return; const t = ac.currentTime, f0 = 290 + Math.random() * 70, dur = 0.7;
       const o = ac.createOscillator(), o2 = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), out = ac.createGain();
@@ -106,6 +109,8 @@ body='''
       <p>Прогресс сохранён в этом браузере.<br>Браузер не даёт игре закрыть вкладку сам, закройте её вручную.</p>
       <button class="mbtn" id="bye-back">В МЕНЮ</button>
     </div></div>
+    <div id="pause" class="overlay hidden"><div id="pause-box"><h2 id="pause-t">ПАУЗА</h2><div id="pause-view"></div></div></div>
+    <div id="savemark">СОХРАНЕНО</div>
     <div id="softhint" class="hidden">КЛИК — ПРОДОЛЖИТЬ</div>
     <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ<br><button id="lock-menu">В ГЛАВНОЕ МЕНЮ</button></div></div>
   </div>
@@ -190,6 +195,16 @@ body.tut-on #qtrack { top:190px; }
 .help h4 { color:var(--yellow); font-size:10px; margin:12px 0 4px; } .help table { width:100%; border-collapse:collapse; font-size:9px; } .help td { padding:3px 6px; border-bottom:1px solid #2a3157; vertical-align:top; } .help td:first-child { color:var(--yellow); white-space:nowrap; width:34%; }
 .help p { margin:4px 0; font-size:9px; line-height:1.8; text-align:left; }
 #modal-body.helpwrap { max-height:62vh; overflow:auto; text-align:left; }
+#pause { z-index:7; background:rgba(11,13,23,.82); }
+#pause-box { background:var(--night); border:4px solid var(--yellow); box-shadow:0 0 0 3px #000; padding:20px 30px; width:min(520px,92%); display:flex; flex-direction:column; gap:12px; max-height:92%; overflow:auto; }
+#pause-box h2 { margin:0; text-align:center; color:var(--yellow); font-size:16px; letter-spacing:2px; }
+#pause-view { display:flex; flex-direction:column; gap:10px; } #pause-view .mbtn { font-size:11px; padding:12px; }
+.pause-note { margin-top:6px; padding:10px; background:#12183a; border-left:4px solid var(--lime); color:var(--lgrey); font-size:8px; line-height:1.9; } .pause-note b { color:var(--lime); font-weight:normal; }
+.vol { display:grid; grid-template-columns:1fr 54px; gap:4px 10px; align-items:center; font-size:9px; color:var(--white); } .vol label { grid-column:1/-1; color:var(--lgrey); }
+.vol input[type=range] { width:100%; accent-color:var(--lime); height:22px; cursor:pointer; } .vol output { text-align:right; color:var(--yellow); }
+.ptog { display:flex; gap:10px; } .ptog .mbtn { flex:1; }
+.ptab { width:100%; border-collapse:collapse; font-size:9px; } .ptab td { padding:4px 6px; border-bottom:1px solid #2a3157; vertical-align:top; } .ptab td:first-child { color:var(--yellow); white-space:nowrap; width:36%; }
+#savemark { position:absolute; left:10px; bottom:10px; color:var(--lime); font-size:8px; background:rgba(29,43,83,.8); padding:4px 8px; opacity:0; pointer-events:none; transition:opacity .4s; z-index:2; } #savemark.on { opacity:1; }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }

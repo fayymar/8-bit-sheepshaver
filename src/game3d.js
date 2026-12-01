@@ -47,7 +47,7 @@ const skyDome = (() => {
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -63,7 +63,7 @@ function load() {
   if (S.owned == null) S.owned = (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length) ? 20 + 6 * ((S.levels || {}).pen || 0) : CFG.START_SHEEP;
 }
 let inited = false;   // мир создан и S загружен: до выбора в меню сохранять нельзя, иначе пустой S затрёт сохранение
-function save() { if (!inited) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function save(flash) { if (!inited) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); lastSave = performance.now(); if (flash === true) { const m = document.getElementById('savemark'); if (m) { m.classList.add('on'); clearTimeout(save._t); save._t = setTimeout(() => m.classList.remove('on'), 1300); } } } catch (e) {} }
 // краткая сводка сохранения для меню (без побочных эффектов); null, если сохранения нет или оно повреждено
 function peekSave() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && typeof j === 'object' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
@@ -660,15 +660,17 @@ function floater(x, y, z, text, color = C.white) {
 
 // ---------- ввод ----------
 const keys = {}, mouse = { down: false };
+let pauseOpenEarly = false;
 let started = false, shopOpen = false, modalOpen = false, mailOpen = false, locked = false, FREE = false;
 const SENS = 0.0022;
-const active = () => started && !shopOpen && !modalOpen && !mailOpen && (locked || FREE);
+const active = () => started && !shopOpen && !modalOpen && !mailOpen && !pauseOpen && (locked || FREE);
 let rotIdle = 0;
 addEventListener('keydown', e => {
   if (!started || (e.target && e.target.tagName === 'INPUT')) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
+  if (pauseOpen) return;
   if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'Space') { closeMail(); softAfterEsc(e); } return; }
   if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) { closeModal(); softAfterEsc(e); } return; }
   if (shopOpen) {
@@ -681,6 +683,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyN') { const on = Sound.toggleMusic(); S.musicOff = !on; toast(on ? 'МУЗЫКА ВКЛ' : 'МУЗЫКА ВЫКЛ'); }
   else if (e.code === 'KeyH') openHelp();
   else if (e.code === 'KeyT') skipTutorial();
+  else if (e.code === 'Escape') openPause();
   else if (e.code === 'KeyG') releaseLeash();
   else if (e.code === 'Space') jump();
 });
@@ -688,7 +691,7 @@ addEventListener('keyup', e => { if (e.target && e.target.tagName === 'INPUT') r
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 addEventListener('mousemove', e => {
   if (!locked || !active()) return;
-  player.yaw -= e.movementX * SENS; player.pitch = clamp(player.pitch - e.movementY * SENS, -1.35, 1.35); tutLook += (Math.abs(e.movementX) + Math.abs(e.movementY)) * SENS;
+  const sens = SENS * (S.sens || 1); player.yaw -= e.movementX * sens; player.pitch = clamp(player.pitch - e.movementY * sens, -1.35, 1.35); tutLook += (Math.abs(e.movementX) + Math.abs(e.movementY)) * sens;
 });
 addEventListener('mousedown', e => {
   if (e.button !== 0) return;
@@ -699,7 +702,7 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 addEventListener('wheel', e => { if (active()) rotateFocus(Math.sign(e.deltaY) * 0.45 * ST.tabRot); }, { passive: true });
 document.addEventListener('contextmenu', e => e.preventDefault());
-function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && document.pointerLockElement !== cv) { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }
+function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && !pauseOpen && document.pointerLockElement !== cv) { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }
 // Esc не считается браузером «действием пользователя», поэтому захват мыши после закрытия окна через Esc не возвращается сам.
 // Вместо большой плашки показываем маленькую подсказку; клик по сцене возвращает управление.
 let softResume = false;
@@ -708,9 +711,13 @@ function softAfterEsc(e) {
   softResume = true; syncLockHint();
   setTimeout(() => { if (locked) softResume = false; syncLockHint(); }, 250);
 }
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (locked) softResume = false; syncLockHint(); });
+document.addEventListener('pointerlockchange', () => {
+  const was = locked; locked = document.pointerLockElement === cv; if (locked) softResume = false;
+  if (was && !locked && started && !shopOpen && !modalOpen && !mailOpen && !FREE && !pauseOpen) openPause();      // Esc в игре: меню паузы
+  syncLockHint();
+});
 function syncLockHint() {
-  const idle = !started || locked || FREE || shopOpen || modalOpen || mailOpen;
+  const idle = !started || locked || FREE || shopOpen || modalOpen || mailOpen || pauseOpen;
   $('lockhint').classList.toggle('hidden', idle || softResume);
   $('softhint').classList.toggle('hidden', idle || !softResume);
 }
@@ -1337,7 +1344,7 @@ function update(dt, now) {
   timers.snip -= dt; timers.hint -= dt;
   updateParticles(dt);
   checkLetters(); tickQuests(dt);
-  timers.save += dt; if (timers.save > 5) { timers.save = 0; save(); }
+  timers.save += dt; if (timers.save > 5) { timers.save = 0; save(true); }
   if (S.sheared >= CFG.FLOCK_TOTAL && !S.flags.won) {
     S.flags.won = true; Sound.win();
     showModal('ВСЁ СТАДО ОСТРИЖЕНО!', `Вы остригли ${CFG.FLOCK_TOTAL} овец. Деревня гордится вами!<br>Игра продолжается: копите на ${S.flags.autoDone ? 'новые рекорды' : 'АВТОФЕРМУ'}.`);
@@ -1502,6 +1509,59 @@ function openHelp() {
     <div style="text-align:center;margin-top:12px"><button id="help-tut" class="mbtn" style="font-size:10px;padding:9px 14px">ПОВТОРИТЬ ОБУЧЕНИЕ</button></div></div>`);
   $('modal-body').className = 'helpwrap';
 }
+// ---------- меню паузы (Esc) ----------
+let pauseOpen = false, pauseView = 'main', lastSave = 0, pauseT = null;
+function openPause() {
+  if (!started || pauseOpen || shopOpen || modalOpen || mailOpen) return;
+  pauseOpen = true; pauseView = 'main'; try { document.exitPointerLock(); } catch (e) {}
+  renderPause(); $('pause').classList.remove('hidden'); syncLockHint();
+  clearInterval(pauseT); pauseT = setInterval(updatePauseSave, 500);
+}
+function closePause(viaEsc) {
+  if (!pauseOpen) return; pauseOpen = false; clearInterval(pauseT); $('pause').classList.add('hidden'); relock();
+  if (viaEsc) { softResume = true; setTimeout(() => { if (locked) softResume = false; syncLockHint(); }, 250); }
+  syncLockHint();
+}
+function updatePauseSave() { const el = $('pause-save'); if (el) el.textContent = lastSave ? Math.max(0, Math.round((performance.now() - lastSave) / 1000)) + ' с назад' : 'только что'; }
+const volOf = k => Math.round((S.vol && S.vol[k] != null ? S.vol[k] : 1) * 100);
+function applyVolumes() { const v = S.vol || {}; Sound.setVolumes(v.master != null ? v.master : 1, v.music != null ? v.music : 1, v.sfx != null ? v.sfx : 1); }
+function renderPause() {
+  const v = $('pause-view'), t = $('pause-t'), slider = (id, label) => `<div class="vol"><label for="${id}">${label}</label><input type="range" id="${id}" min="0" max="100" step="1" value="${volOf(id.slice(4))}"><output id="${id}-o">${volOf(id.slice(4))}%</output></div>`;
+  if (pauseView === 'main') {
+    t.textContent = 'ПАУЗА';
+    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
+      <div class="pause-note"><b>АВТОСОХРАНЕНИЕ ВКЛЮЧЕНО.</b> Прогресс записывается каждые 5 секунд, при каждой покупке и при выходе в меню. Последнее сохранение: <span id="pause-save"></span>.</div>`;
+    updatePauseSave();
+  } else if (pauseView === 'audio') {
+    t.textContent = 'ЗВУК И МУЗЫКА';
+    v.innerHTML = `${slider('vol-master', 'ОБЩАЯ ГРОМКОСТЬ')}${slider('vol-music', 'МУЗЫКА')}${slider('vol-sfx', 'ЗВУКОВЫЕ ЭФФЕКТЫ')}
+      <div class="ptog"><button class="mbtn" data-p="tmute">${Sound.muted ? 'ВЕСЬ ЗВУК: ВЫКЛ [M]' : 'ВЕСЬ ЗВУК: ВКЛ [M]'}</button><button class="mbtn" data-p="tmusic">${Sound.musicOn ? 'МУЗЫКА: ВКЛ [N]' : 'МУЗЫКА: ВЫКЛ [N]'}</button></div>
+      <button class="mbtn" data-p="back">НАЗАД</button>`;
+  } else if (pauseView === 'controls') {
+    t.textContent = 'УПРАВЛЕНИЕ';
+    const row = (k, d) => `<tr><td>${k}</td><td>${d}</td></tr>`;
+    v.innerHTML = `<table class="ptab">${row('W A S D', 'ходить; SHIFT бежать')}${row('МЫШЬ', 'осматриваться')}${row('ЛЕВАЯ КНОПКА', 'держать: стричь')}${row('E', 'взять овцу, поставить на стол, продать шерсть, открыть улучшения')}${row('Z X / КОЛЁСИКО', 'повернуть овцу')}${row('G', 'отпустить овец')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок (после покупки); закрывает окна')}${row('I', 'инвентарь и инструменты')}${row('L', 'почта')}${row('H', 'справка')}${row('T', 'пропустить обучение')}${row('M / N', 'весь звук / только музыка')}${row('ESC', 'это меню')}</table>
+      <div class="vol"><label for="sens">ЧУВСТВИТЕЛЬНОСТЬ МЫШИ</label><input type="range" id="sens" min="30" max="250" step="5" value="${Math.round((S.sens || 1) * 100)}"><output id="sens-o">${Math.round((S.sens || 1) * 100)}%</output></div>
+      <button class="mbtn" data-p="back">НАЗАД</button>`;
+  }
+}
+$('pause').addEventListener('click', e => {
+  const b = e.target.closest('[data-p]'); if (!b) return; const a = b.dataset.p;
+  if (a === 'resume') closePause(false);
+  else if (a === 'audio' || a === 'controls') { pauseView = a; renderPause(); }
+  else if (a === 'back') { pauseView = 'main'; renderPause(); }
+  else if (a === 'help') { closePause(false); openHelp(); }
+  else if (a === 'menu') toMenu();
+  else if (a === 'tmute') { Sound.toggle(); S.muted = Sound.muted; renderPause(); }
+  else if (a === 'tmusic') { const on = Sound.toggleMusic(); S.musicOff = !on; renderPause(); }
+});
+let sfxPing = 0;
+$('pause').addEventListener('input', e => {
+  const id = e.target.id; if (!id) return; const val = +e.target.value;
+  if (id === 'sens') { S.sens = val / 100; $('sens-o').textContent = val + '%'; return; }
+  if (id.startsWith('vol-')) { if (!S.vol) S.vol = { master: 1, music: 1, sfx: 1 }; S.vol[id.slice(4)] = val / 100; $(id + '-o').textContent = val + '%'; applyVolumes(); if (id === 'vol-sfx') { clearTimeout(sfxPing); sfxPing = setTimeout(() => Sound.coin(), 120); } }
+});
+addEventListener('keydown', e => { if (pauseOpen && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closePause(true); } }, true);
 // ---------- ввод имени собаки ----------
 let nameMode = false;
 function cleanName(v, max, fallback) { v = String(v || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); return v || fallback; }
@@ -1701,7 +1761,7 @@ function frame(now) {
 }
 function start() {
   if (started) return; started = true;
-  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init(); Sound.setMusic(!S.musicOff);
+  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init(); Sound.setMusic(!S.musicOff); applyVolumes();
   $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
   relock(); syncLockHint();
   if (!S.sheared && !S.coins && !S.flags.intro) {
