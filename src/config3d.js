@@ -75,6 +75,35 @@ const STR_CAP = [60, 80, 110, 160, 220, 300, 410, 570, 790, 1090, 1500];   // в
 // Сила ×2, остальные цены заданы таблицами; всё умножается на PRICE_MULT (подгонка длины игры к ~5 часам).
 const PRICE_MULT = 1.2;
 const SOFT_R = 2.2;
+// Вещи для персонажа (гардероб в сарае): по 3 вещи в каждой ячейке, надевается одна на ячейку; небольшие бафы складываются с улучшениями.
+// buff: price — цена шерсти, cap — вместимость мешка, move — скорость ходьбы, speed — скорость стрижки, combo — пауза серии, gold — шанс золотой овцы (доли).
+const WEAR_SLOTS = [
+  { id: 'hat',    n: 'ГОЛОВА',    icon: 'w_hat' },
+  { id: 'coat',   n: 'ОДЕЖДА',    icon: 'w_coat' },
+  { id: 'boots',  n: 'ОБУВЬ',     icon: 'w_boots' },
+  { id: 'gloves', n: 'ПЕРЧАТКИ',  icon: 'w_gloves' },
+  { id: 'charm',  n: 'ТАЛИСМАН',  icon: 'w_charm' },
+];
+const WEAR = [
+  { id: 'hat1',    slot: 'hat',    n: 'Соломенная шляпа',   cost: 600,    buff: { price: 0.03 },             d: 'Цена шерсти +3%' },
+  { id: 'hat2',    slot: 'hat',    n: 'Кепка стригаля',     cost: 9000,   buff: { price: 0.05 },             d: 'Цена шерсти +5%' },
+  { id: 'hat3',    slot: 'hat',    n: 'Праздничный цилиндр', cost: 140000, buff: { price: 0.08 },            d: 'Цена шерсти +8%' },
+  { id: 'coat1',   slot: 'coat',   n: 'Рабочий жилет',      cost: 500,    buff: { cap: 0.05 },               d: 'Мешок +5%' },
+  { id: 'coat2',   slot: 'coat',   n: 'Куртка с карманами', cost: 8000,   buff: { cap: 0.10 },               d: 'Мешок +10%' },
+  { id: 'coat3',   slot: 'coat',   n: 'Плащ-сумка',         cost: 120000, buff: { cap: 0.15 },               d: 'Мешок +15%' },
+  { id: 'boots1',  slot: 'boots',  n: 'Резиновые сапоги',   cost: 400,    buff: { move: 0.04 },              d: 'Ходьба и бег +4%' },
+  { id: 'boots2',  slot: 'boots',  n: 'Кожаные ботинки',    cost: 7000,   buff: { move: 0.08 },              d: 'Ходьба и бег +8%' },
+  { id: 'boots3',  slot: 'boots',  n: 'Скороходы',          cost: 100000, buff: { move: 0.12 },              d: 'Ходьба и бег +12%' },
+  { id: 'gloves1', slot: 'gloves', n: 'Тёплые варежки',     cost: 800,    buff: { speed: 0.03 },             d: 'Скорость стрижки +3%' },
+  { id: 'gloves2', slot: 'gloves', n: 'Кожаные перчатки',   cost: 12000,  buff: { speed: 0.06 },             d: 'Скорость стрижки +6%' },
+  { id: 'gloves3', slot: 'gloves', n: 'Перчатки мастера',   cost: 180000, buff: { speed: 0.09 },             d: 'Скорость стрижки +9%' },
+  { id: 'charm1',  slot: 'charm',  n: 'Овечий колокольчик', cost: 1000,   buff: { combo: 0.06 },             d: 'Пауза серии +6%' },
+  { id: 'charm2',  slot: 'charm',  n: 'Счастливая подкова', cost: 15000,  buff: { combo: 0.12 },             d: 'Пауза серии +12%' },
+  { id: 'charm3',  slot: 'charm',  n: 'Золотое руно',       cost: 220000, buff: { combo: 0.18, gold: 0.003 }, d: 'Пауза серии +18%, шанс золотой овцы +0,3%' },
+];
+const WEAR_MAP = Object.fromEntries(WEAR.map(w => [w.id, w]));
+// Достижения: заготовка. Ачивки будут придуманы позже; стенд в сарае уже показывает пустые ячейки.
+const ACHIEVEMENTS = [];     // { id, name, desc, icon } — добавлять сюда
 const needDog = () => (lvl('dog') < 1 ? 'Сначала купите щенка' : null);
 
 // ---------- панели (у каждого объекта в мире своя) ----------
@@ -86,6 +115,9 @@ const PANELS = {
   tables:  { title: 'СТОЛЫ',        sub: 'Станции стрижки',              icon: 'stations', items: ['stations', 'tabletier'] },
   market:  { title: 'РЫНОК',        sub: 'Торговля',                     icon: 'stall',    items: ['stall', 'shop'] },
   atm:     { title: 'БАНКОМАТ',     sub: 'Выкуп фермы',                  icon: 'seller',   items: [] },
+  inv:     { title: 'ИНВЕНТАРЬ',     sub: 'Внешний вид, инструменты, вещи', icon: 'bag',     items: [] },
+  wear:    { title: 'ГАРДЕРОБ',     sub: 'Вещи с небольшими бафами',     icon: 'w_coat',   items: [] },
+  ach:     { title: 'ДОСТИЖЕНИЯ',   sub: 'Стенд сарая',                  icon: 'w_charm',  items: [] },
   board:   { title: 'ДОСКА НАЙМА',  sub: 'Помощники, продавцы и автоферма',        icon: 'helper',   items: ['helper', 'seller', 'auto'] },
 };
 
@@ -254,6 +286,11 @@ const ICONS = {
   shepherd: ['..........', '.ggggggg..', 'gwwwwwwgg.', 'gwkkkkwgo.', 'gwwwwwwgo.', '.ggggggg.o', '.........o'],
   nose:  ['.aa..aa...', '.aa..aa...', '..........', 'aa.aaaa.aa', 'aa.aaaa.aa', '..aaaaaa.y', '..aaaaaayy', '...aaaa..y'],
   treats: ['..........', '.ww....ww.', 'wwwwwwwwww', 'wwwwwwwwww', '.ww....ww.'],
+  w_hat:    ['..........', '...yyyy...', '..yyyyyy..', '.yyyyyyyy.', 'oooooooooo', '..........'],
+  w_coat:   ['.nn....nn.', 'nnnnnnnnnn', 'nnbbbbbbnn', 'nnbbbbbbnn', '.nbbbbbbn.', '..bbbbbb..', '..bbbbbb..', '..bbbbbb..'],
+  w_boots:  ['..........', '.nn.......', '.nn.......', '.nn.......', '.nnnnn....', 'nnnnnnn...', 'kkkkkkk...'],
+  w_gloves: ['.w.w.w.w..', '.wwwwwww..', '.wwwwwww..', '.wwwwwww..', '..wwwww...', '..rrrrr...'],
+  w_charm:  ['....yy....', '...yyyy...', '..yy..yy..', '..y....y..', '..yy..yy..', '...yyyy...', '....yy....', '....oo....'],
   hero_m: ['...yyyy...', '.yyyyyyyy.', '..aaaaaa..', '..akaaka..', '..aaaaaa..', '...aaaa...', '..bbbbbb..', '.bbbbbbbb.', '.bb.bb.bb.', '..bb..bb..'],
   hero_f: ['...yyyy...', '.yyyyyyyy.', 'n.aaaaaa.n', 'n.akaaka.n', 'n.aaaaaa.n', '..n.aa.n..', '..pppppp..', '.pppppppp.', '.pppppppp.', '..pp..pp..'],
   coin:  ['..........', '...yyyy...', '..yoooyy..', '.yoyyyoyy.', '.yoyooyoy.', '.yoyooyoy.', '.yoyyyoyy.', '..yoooyy..', '...yyyy...'],
