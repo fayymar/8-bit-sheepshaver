@@ -30,6 +30,7 @@ body='''
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
+    <div id="debt"><small id="debt-l">ВЫКУП ФЕРМЫ</small><b id="debt-t"></b><div id="debt-bar"><div></div></div></div>
     <div id="toast"></div>
     <div id="mailpop" class="hidden"><b>ПРОВЕРЬТЕ ПОЧТУ</b> [L]<span id="mailpop-t"></span></div>
     <div id="reward"></div>
@@ -115,6 +116,22 @@ body:not(.playing) #hud { visibility:hidden; }
 #mailpop { position:absolute; top:46px; left:50%; transform:translateX(-50%); background:var(--pink); color:var(--night); border:3px solid #fff1e8; box-shadow:0 0 0 2px #000; padding:8px 14px; font-size:10px; text-align:center; pointer-events:none; z-index:3; animation:mailpop .35s ease-out, blink 1s steps(2) infinite; }
 #mailpop span { display:block; margin-top:4px; font-size:8px; color:#5f2a43; }
 @keyframes mailpop { 0%{transform:translateX(-50%) scale(.7);opacity:0} 100%{transform:translateX(-50%) scale(1);opacity:1} }
+#debt { position:absolute; right:8px; top:8px; background:rgba(29,43,83,.88); border-right:3px solid var(--lime); padding:6px 10px; font-size:8px; line-height:1.6; text-align:right; pointer-events:none; min-width:150px; }
+#debt small { display:block; color:var(--lgrey); } #debt b { color:var(--yellow); font-weight:normal; font-size:10px; }
+#debt-bar { height:5px; background:#000; margin-top:4px; } #debt-bar div { height:100%; background:var(--lime); }
+#debt.done { border-right-color:var(--yellow); } #debt.done b { color:var(--lime); }
+.atm { grid-column:1/-1; display:flex; flex-direction:column; gap:12px; align-items:stretch; max-width:760px; margin:0 auto; width:100%; }
+.atm-prog { position:relative; height:22px; background:#000; border:2px solid #3b4573; } .atm-prog div { height:100%; background:var(--lime); }
+.atm-prog span { position:absolute; inset:0; text-align:center; line-height:22px; font-size:10px; color:var(--white); text-shadow:1px 1px 0 #000; }
+.atm-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; } .atm-grid > div { background:#222a4d; border:2px solid #3b4573; padding:8px; text-align:center; }
+.atm-grid small { display:block; color:var(--lgrey); font-size:8px; margin-bottom:5px; } .atm-grid b { color:var(--yellow); font-weight:normal; font-size:11px; }
+.atm-sum { text-align:center; color:var(--lgrey); font-size:9px; margin-top:4px; }
+.atm-amt-row { display:flex; gap:6px; align-items:stretch; justify-content:center; }
+.atm-amt { min-width:220px; text-align:center; background:#000; color:var(--lime); border:3px solid var(--lime); font-size:20px; padding:10px 14px; letter-spacing:1px; }
+.atm-b { font:inherit; font-size:11px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:8px 12px; cursor:pointer; min-width:48px; } .atm-b:hover { background:#2c3560; }
+.atm-step { text-align:center; color:var(--lgrey); font-size:8px; }
+.atm-btns { display:flex; gap:10px; } .atm-btns .buy { flex:1; font-size:11px; padding:12px; } .atm-btns .full { background:var(--plum); }
+.atm-done { text-align:center; color:var(--lime); font-size:12px; padding:20px; }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }

@@ -67,6 +67,8 @@ const DOG_INT = [14, 8, 4];             // сек между подачей ов
 const geo = (b, g) => l => Math.round(b * Math.pow(g, l));
 const arr = a => l => a[l];
 const cm = m => Math.round(m * 200);    // полуразмер (м) -> поперечник (см)
+// Выкуп фермы: фиксированная сумма, не растёт. Вносить можно частями через банкомат в сарае.
+const BUYOUT = 25000000;
 const STR_MAX = 10;   // уровней «Силы»
 const STR_CAP = [60, 80, 110, 160, 220, 300, 410, 570, 790, 1090, 1500];   // вместимость мешка по уровням: растёт в процентах (×1,38 за уровень)
 // Цены улучшений (TASK-024, «пакет Д», расчёт в docs/economy-calc-2026-12-01.md): «мягкая» группа растёт ×2,2 за уровень,
@@ -83,6 +85,7 @@ const PANELS = {
   pen:     { title: 'ЗАГОН',        sub: 'Стадо и конвейер',             icon: 'pen',      items: ['breed', 'pasture', 'pen', 'conv'] },
   tables:  { title: 'СТОЛЫ',        sub: 'Станции стрижки',              icon: 'stations', items: ['stations', 'tabletier'] },
   market:  { title: 'РЫНОК',        sub: 'Торговля',                     icon: 'stall',    items: ['stall', 'shop'] },
+  atm:     { title: 'БАНКОМАТ',     sub: 'Выкуп фермы',                  icon: 'seller',   items: [] },
   board:   { title: 'ДОСКА НАЙМА',  sub: 'Помощники, продавцы и автоферма',        icon: 'helper',   items: ['helper', 'seller', 'auto'] },
 };
 

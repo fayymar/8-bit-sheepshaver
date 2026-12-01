@@ -34,7 +34,7 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -283,6 +283,16 @@ function buildBarn() {
   solid(13.75, -11.0, 14.65, -10.0, 1.2);
   reg('bag', bag, 1.9);
   makeSign('МЕШОК', 1.4, 0.4, C.night, C.yellow, bag, 0, 1.7, 0.1);
+
+  // БАНКОМАТ (внутри сарая у правой стены): здесь вносят выкуп фермы
+  const atm = new THREE.Group(); atm.position.set(23.8, 0, -13.5); atm.rotation.y = -Math.PI / 2; scene.add(atm);
+  box(atm, 1.0, 1.9, 0.7, C.lgrey, 0, 0.95, 0); box(atm, 1.1, 0.12, 0.8, C.night, 0, 1.96, 0);
+  box(atm, 0.72, 0.5, 0.04, C.night, 0, 1.45, 0.36); box(atm, 0.62, 0.4, 0.02, C.lime, 0, 1.45, 0.385, flat(C.lime));
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) box(atm, 0.14, 0.1, 0.04, C.dgrey, -0.2 + i * 0.2, 1.0 - j * 0.14, 0.37);
+  box(atm, 0.5, 0.07, 0.06, C.night, 0, 0.5, 0.37); box(atm, 0.5, 0.2, 0.05, C.yellow, 0, 0.28, 0.37);
+  solid(23.35, -14.05, 24.25, -12.95, 2);
+  reg('atm', atm, 2.9);
+  makeSign('БАНКОМАТ', 1.6, 0.4, C.night, C.yellow, atm, 0, 2.35, 0.1);
 
   // ДОСКА НАЙМА (справа)
   const board = new THREE.Group(); board.position.set(23.8, 0, -10.5); board.rotation.y = -Math.PI / 2; scene.add(board);   // внутри сарая у правой стены
@@ -592,7 +602,9 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'Space') { closeMail(); softAfterEsc(e); } return; }
   if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) { closeModal(); softAfterEsc(e); } return; }
-  if (shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space') { closePanel(); softAfterEsc(e); } return; }
+  if (shopOpen) {
+    if (curPanel === 'atm') { const m = { ArrowRight: 'up', ArrowLeft: 'dn', ArrowUp: 'x10', ArrowDown: 'd10', Enter: 'pay' }[e.code]; if (m) { e.preventDefault(); atmAct(m); return; } }
+    if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space') { closePanel(); softAfterEsc(e); } return; }
   if (e.code === 'KeyL') openMail();
   else if (e.code === 'KeyM') { Sound.toggle(); S.muted = Sound.muted; toast(Sound.muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ'); }
   else if (e.code === 'KeyE') interact();
@@ -716,13 +728,18 @@ function hoverObject() {
   return o ? { id: o.userData.obj, click: o.userData.click !== false } : null;
 }
 function objName(id) { return id === 'mail' ? 'ПОЧТОВЫЙ ЯЩИК' : PANELS[id].title; }
+const objExtra = id => id === 'mail' ? (unread() ? ` (НОВЫХ: ${unread()})` : '') : id === 'atm' ? ': ПОГАСИТЬ ДОЛГ' : ': УЛУЧШЕНИЯ';
 function openObject(id) { if (id === 'mail') openMail(); else openPanel(id); }
+// удержание кнопок «+» и «−» в банкомате повторяет шаг
+let atmHold = null;
+const atmStopHold = () => { clearInterval(atmHold); atmHold = null; };
+function atmStartHold(btn) { atmAct(btn.dataset.atm); let n = 0; atmStopHold(); atmHold = setInterval(() => { n++; atmAct(btn.dataset.atm); if (n > 18) { atmAct(btn.dataset.atm); atmAct(btn.dataset.atm); } }, 90); }
 function context() {
   const { x, z } = player;
   const placeable = leash.length && (() => { const st = freeStation(x, z); return st && dist2(x, z, st.x, st.z) < 3.6 ? st : null; })();
   const blockedHint = leash.length && !placeable ? blockedStationNear(x, z) : null;
   if (hov && !(hov.id === 'tables' && (placeable || blockedHint))) {
-    const extra = hov.id === 'mail' ? (unread() ? ` (НОВЫХ: ${unread()})` : '') : ': УЛУЧШЕНИЯ';
+    const extra = objExtra(hov.id);
     return { label: '[E' + (hov.click ? ' / ЛКМ' : '') + '] ' + objName(hov.id) + extra, noKey: true, act: () => openObject(hov.id) };
   }
   if (dist2(x, z, MARKET.x, MARKET.z) < MARKET_R)
@@ -1401,9 +1418,72 @@ function buy(id) {
   }
   save(); renderPanel();
 }
+// ---------- банкомат: выкуп фермы ----------
+// Шаг суммы: до 1 000 — 50; до 10 000 — 100; до 100 000 — 1 000; до 1 млн — 10 000; до 10 млн — 100 000; дальше 1 млн.
+const atmStepOf = a => a < 1000 ? 50 : Math.pow(10, Math.floor(Math.log10(a)) - 1);
+const atmMaxOf = L => L < 50 ? 0 : L < 1000 ? Math.floor(L / 50) * 50 : (s => Math.floor(L / s) * s)(Math.pow(10, Math.floor(Math.log10(L)) - 1));
+const atmLeft = () => Math.max(0, BUYOUT - (S.paid || 0));
+const atmLimit = () => Math.min(Math.floor(S.coins), atmLeft());
+let atmAmt = 50;
+const num = n => Math.round(n).toLocaleString('ru-RU');
+function atmClamp() { const mx = atmMaxOf(atmLimit()); atmAmt = Math.max(50, Math.min(atmAmt, Math.max(50, mx))); if (mx < 50) atmAmt = 50; }
+function atmAct(a) {
+  if (a === 'up') atmAmt += atmStepOf(atmAmt);
+  else if (a === 'dn') atmAmt = Math.max(50, atmAmt - atmStepOf(atmAmt - 1));
+  else if (a === 'x10') atmAmt = (s => Math.floor(atmAmt * 10 / s) * s)(atmStepOf(atmAmt * 10));
+  else if (a === 'd10') atmAmt = Math.max(50, (s => Math.floor(atmAmt / 10 / s) * s)(atmStepOf(Math.max(50, atmAmt / 10))));
+  else if (a === 'min') atmAmt = 50;
+  else if (a === 'max') atmAmt = Math.max(50, atmMaxOf(atmLimit()));
+  else if (a === 'pay') return atmPay(atmAmt);
+  else if (a === 'full') return atmPay(atmLeft(), true);
+  atmClamp(); renderPanel();
+}
+function atmPay(amount, full) {
+  const left = atmLeft();
+  if (left <= 0) { toast('ФЕРМА УЖЕ ВЫКУПЛЕНА'); return; }
+  if (amount < (full ? 1 : 50) || amount > S.coins || amount > left) { Sound.error(); toast(full ? 'НЕ ХВАТАЕТ ДО ПОЛНОГО ПОГАШЕНИЯ: ЕЩЁ ' + num(left - S.coins) : 'НЕЛЬЗЯ ВНЕСТИ ТАКУЮ СУММУ'); return; }
+  S.coins -= amount; S.paid = (S.paid || 0) + amount; Sound.win();
+  floater(player.x, 1.8, player.z, '-' + num(amount), C.yellow);
+  toast('ВНЕСЕНО: ' + num(amount) + ' МОНЕТ. ОСТАЛОСЬ: ' + num(atmLeft()));
+  if (atmLeft() <= 0 && !S.flags.bought) { S.flags.bought = true; farmBought(); }
+  atmClamp(); save(); renderPanel();
+}
+function farmBought() {
+  Sound.win(); emit(player.x, 2, player.z, 30, [C.yellow, C.lime, C.white, C.pink], 2.2, 0.1, 1.6);
+  closePanel(true);
+  showModal('ФЕРМА ВАША!', 'Последний транш внесён. Долги закрыты, торги отменены, участок снова ваш.<br><br>Деревня Овсянка устраивает праздник в вашу честь. Овцы по-прежнему отрастают, так что без работы вы не останетесь: стригите дальше, фестиваль и заказы никто не отменял.');
+}
+function renderAtm() {
+  const left = atmLeft(), paid = BUYOUT - left, lim = atmLimit(), mx = atmMaxOf(lim); atmClamp();
+  const canPay = left > 0 && mx >= 50 && atmAmt <= lim, canFull = left > 0 && S.coins >= left;
+  const pct = Math.min(100, paid / BUYOUT * 100);
+  const html = `<div class="atm">
+    <div class="atm-prog"><div style="width:${pct}%"></div><span>${pct < 10 ? pct.toFixed(2) : pct.toFixed(1)}%</span></div>
+    <div class="atm-grid">
+      <div><small>ДОЛГ</small><b>${num(BUYOUT)}</b></div><div><small>ПОГАШЕНО</small><b>${num(paid)}</b></div>
+      <div><small>ОСТАЛОСЬ</small><b>${num(left)}</b></div><div><small>У ВАС</small><b>${num(S.coins)}</b></div>
+    </div>
+    ${left <= 0 ? '<div class="atm-done">ФЕРМА ВЫКУПЛЕНА! СПАСИБО ЗА СЛУЖБУ.</div>' : `
+    <div class="atm-sum">СУММА ВЗНОСА</div>
+    <div class="atm-amt-row">
+      <button class="atm-b" data-atm="min" title="Минимум 50">МИН</button><button class="atm-b" data-atm="d10" title="В десять раз меньше">÷10</button>
+      <button class="atm-b hold" data-atm="dn">−</button>
+      <div class="atm-amt">${num(atmAmt)}</div>
+      <button class="atm-b hold" data-atm="up">+</button><button class="atm-b" data-atm="x10" title="В десять раз больше">×10</button><button class="atm-b" data-atm="max" title="Сколько можно внести сейчас">МАКС</button>
+    </div>
+    <div class="atm-step">ШАГ: ${num(atmStepOf(atmAmt))} · СТРЕЛКИ ← → МЕНЯЮТ СУММУ, ENTER ВНОСИТ</div>
+    <div class="atm-btns">
+      <button class="buy" data-atm="pay" ${canPay ? '' : 'disabled'}>${canPay ? 'ВНЕСТИ ' + num(atmAmt) : lim < 50 ? 'НУЖНО ХОТЯ БЫ 50 МОНЕТ' : 'ВНЕСТИ'}</button>
+      <button class="buy full" data-atm="full" ${canFull ? '' : 'disabled'}>${canFull ? 'ПОГАСИТЬ ПОЛНОСТЬЮ ' + num(left) : 'ПОГАСИТЬ ПОЛНОСТЬЮ (ЕЩЁ ' + num(Math.max(0, left - S.coins)) + ')'}</button>
+    </div>`}
+  </div>`;
+  const lEl = $('shop-list'); if (lEl._h !== html) { lEl.innerHTML = html; lEl._h = html; }
+  $('shop-coins').textContent = fmt(S.coins); $('shop-coins').title = 'Точно: ' + exact(S.coins);
+}
 function renderPanel() {
   const P = PANELS[curPanel]; if (!P) return;
   $('shop-title').textContent = P.title; $('shop-sub').textContent = P.sub; $('shop-icon').src = iconURL(P.icon);
+  if (curPanel === 'atm') return renderAtm();
   const sheepCard = curPanel !== 'pen' ? '' : (() => {
     const price = curSheepPrice(), full = S.owned >= ST.penCap, can1 = !full && S.coins >= price;
     const sp = S.kinds.bred + S.kinds.champ;
@@ -1435,11 +1515,14 @@ function renderPanel() {
   $('shop-coins').textContent = fmt(S.coins); $('shop-coins').title = 'Точно: ' + exact(S.coins);
 }
 $('shop').addEventListener('click', e => {
+  const ab = e.target.closest('[data-atm]'); if (ab) { if (!ab.disabled && !ab.classList.contains('hold')) atmAct(ab.dataset.atm); return; }
   const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
   if (e.target.id === 'shop-close' || e.target.id === 'shop-close2') closePanel();
   if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
 });
+$('shop').addEventListener('mousedown', e => { const b = e.target.closest('[data-atm].hold'); if (b && !b.disabled) atmStartHold(b); });
+addEventListener('mouseup', atmStopHold); $('shop').addEventListener('mouseleave', atmStopHold);
 $('btn-sound').addEventListener('click', () => { Sound.toggle(); S.muted = Sound.muted; $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ'; $('btn-sound').blur(); });
 
 let hudT = 0;
@@ -1454,10 +1537,11 @@ function updateHUD(dt) {
   $('h-sheared').textContent = `${fmt(S.sheared)}/${CFG.FLOCK_TOTAL}`;
   $('h-tool').textContent = TOOLS[lvl('tool')].n.toUpperCase();
   $('h-combo').textContent = combo.n >= 3 ? '×' + comboMult().toFixed(1) : '×1.0';
-  const un = unread(); $('btn-letters').textContent = 'ПОЧТА [L]' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
+  const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none';
   $('h-happy').style.width = S.happy + '%';
   renderTracker();
+  { const left = atmLeft(), paid = BUYOUT - left; $('debt-t').textContent = left <= 0 ? 'ФЕРМА ВАША!' : fmt(paid) + ' / ' + fmt(BUYOUT); $('debt-l').textContent = left <= 0 ? 'ВЫКУП ЗАВЕРШЁН' : 'ВЫКУП ФЕРМЫ'; $('debt').classList.toggle('done', left <= 0); $('debt-bar').firstChild.style.width = Math.min(100, paid / BUYOUT * 100) + '%'; $('debt').title = 'Осталось погасить: ' + num(left); }
   $('h-auto').style.display = ST.auto ? '' : 'none'; $('h-auto').textContent = 'АВТОФЕРМА: ВКЛ'; $('h-auto').title = 'Подмастерья ×2 быстрее, конвейер ×2 чаще, цена шерсти +25%';
   if (shopOpen) renderPanel();
 }
@@ -1487,7 +1571,7 @@ function start() {
   relock(); syncLockHint();
   if (!S.sheared && !S.coins && !S.flags.intro) {
     S.flags.intro = true;
-    showModal('ФЕРМА В ДОЛГАХ', 'Вы приехали на убыточную ферму в деревне Овсянка. У вас 5 овец, ножницы и огромные долги. Через несколько дней участок пустят с торгов.<br><br>Спасти ферму можно, победив на ежегодном фестивале стригалей. Стригите овец, продавайте шерсть, растите стадо.<br><br>Задания и письма приходят в <b>почтовый ящик</b> у дорожки. Улучшения находятся у объектов в мире.');
+    showModal('ФЕРМА В ДОЛГАХ', 'Вы приехали на убыточную ферму в деревне Овсянка. У вас 5 овец, ножницы и огромные долги: банк требует <b>25 000 000 монет</b>, иначе участок пустят с торгов. Сумма фиксированная и не растёт.<br><br>Стригите овец, продавайте шерсть и вносите выкуп частями через <b>банкомат в сарае</b>, когда захотите: хоть по 50 монет, хоть всё сразу. Прогресс виден в правом верхнем углу.<br><br>Задания и письма приходят в <b>почтовый ящик</b> у дорожки. Улучшения находятся у объектов в мире.');
   }
 }
 function initWorld() {
