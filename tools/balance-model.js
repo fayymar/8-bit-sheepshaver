@@ -174,4 +174,4 @@ function simulate(v, opts = {}) {
   return { milestones, log, L, income: flow(L, v).income };
 }
 
-module.exports = { P, BASE, mk, itemsOf, derive, flow, incomeOf, simulate, geoCost, reqOk, ITEMS, PANELS, CFG, BREEDS, STALLS, SHOPS, CARTS, CONV, TABLES, DOG_INT };
+module.exports = { ctx, P, BASE, mk, itemsOf, derive, flow, incomeOf, simulate, geoCost, reqOk, ITEMS, PANELS, CFG, BREEDS, STALLS, SHOPS, CARTS, CONV, TABLES, DOG_INT };
