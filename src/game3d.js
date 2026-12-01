@@ -86,7 +86,7 @@ function calcStats() {
     w, h: t.h, rx: w + 0.03, ry: t.h + 0.03,                       // область стрижки (полуразмеры, м)
     speed: t.s * (1 + 0.15 * lvl('sharp')) * tab.speed,
     move: 4.2 * (1 + CARTS[lvl('cart')].sp),
-    cap: 60 + 40 * Math.min(lvl('str'), STR_MAX),
+    cap: STR_CAP[Math.min(lvl('str'), STR_MAX)],
     jump: JUMPS[lvl('jump')],
     comboMax: 2 + 0.4 * lvl('rhythm'),
     comboWin: 1.5 + 0.25 * lvl('rhythm'),

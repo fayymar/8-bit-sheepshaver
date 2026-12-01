@@ -30,6 +30,7 @@ const { chromium } = require('playwright');
   console.log('dist after start', await p.evaluate(()=>Math.hypot(__game.player.x-(window.dog?dog.x:0),__game.player.z-(window.dog?dog.z:0))).catch(()=>'n/a'));
   await p.evaluate(()=>{ const g=__game; g.player.x=15; g.player.z=-3; }); await p.waitForTimeout(3500);
   const d1=await p.evaluate(()=>Math.hypot(__game.player.x-dog.x,__game.player.z-dog.z)); ok('032 пёс догнал после рывка игрока, держится в 1,2–3,3 м', d1>1.0&&d1<3.4, 'd='+d1.toFixed(2));
+  for (let i=0;i<30 && await p.evaluate(()=>dog.chase); i++) await p.waitForTimeout(300);
   const pos0=await p.evaluate(()=>[dog.x,dog.z]); await p.evaluate(()=>{ __game.player.yaw+=Math.PI; }); await p.waitForTimeout(800);
   const pos1=await p.evaluate(()=>[dog.x,dog.z]); ok('032 поворот на 180° не заставляет пса перебегать за спину', Math.hypot(pos1[0]-pos0[0],pos1[1]-pos0[1])<0.6, 'сдвиг '+Math.hypot(pos1[0]-pos0[0],pos1[1]-pos0[1]).toFixed(2));
   await p.evaluate(()=>{ dog.x=__game.player.x+0.3; dog.z=__game.player.z; }); await p.waitForTimeout(900);

@@ -288,7 +288,12 @@ const DOG_INT = [14, 8, 4];             // сек между подачей ов
 const geo = (b, g) => l => Math.round(b * Math.pow(g, l));
 const arr = a => l => a[l];
 const cm = m => Math.round(m * 200);    // полуразмер (м) -> поперечник (см)
-const STR_MAX = 6;   // уровней «Силы»: мешок 60 → 300
+const STR_MAX = 10;   // уровней «Силы»
+const STR_CAP = [60, 80, 110, 160, 220, 300, 410, 570, 790, 1090, 1500];   // вместимость мешка по уровням: растёт в процентах (×1,38 за уровень)
+// Цены улучшений (TASK-024, «пакет Д», расчёт в docs/economy-calc-2026-12-01.md): «мягкая» группа растёт ×2,2 за уровень,
+// Сила ×2, остальные цены заданы таблицами; всё умножается на PRICE_MULT (подгонка длины игры к ~5 часам).
+const PRICE_MULT = 1.2;
+const SOFT_R = 2.2;
 const needDog = () => (lvl('dog') < 1 ? 'Сначала купите щенка' : null);
 
 // ---------- панели (у каждого объекта в мире своя) ----------
@@ -310,19 +315,19 @@ const ITEMS = [
     icon: l => 'tool' + Math.min(l + 1, 5),
     now:  l => `${TOOLS[l].n}: захват ${cm(TOOLS[l].w)}×${cm(TOOLS[l].h)} см, скорость ${TOOLS[l].s}`,
     next: l => `${TOOLS[l + 1].n}: захват ${cm(TOOLS[l + 1].w)}×${cm(TOOLS[l + 1].h)} см, скорость ${TOOLS[l + 1].s}` },
-  { id: 'wide', name: 'Ширина захвата', max: 8, cost: geo(80, 1.6), icon: 'wide',
+  { id: 'wide', name: 'Ширина захвата', max: 8, cost: geo(80, SOFT_R), icon: 'wide',
     now: l => `Ширина захвата +${12 * l}%`, next: () => 'Захват инструмента шире на 12%' },
-  { id: 'sharp', name: 'Острые лезвия', max: 8, cost: geo(100, 1.6), icon: 'sharp',
+  { id: 'sharp', name: 'Острые лезвия', max: 8, cost: geo(100, SOFT_R), icon: 'sharp',
     now: l => `Скорость стрижки +${15 * l}%`, next: () => 'Шерсть срезается на 15% быстрее' },
-  { id: 'rhythm', name: 'Ритм', max: 5, cost: geo(300, 1.8), gate: 'rhythm', icon: 'rhythm',
+  { id: 'rhythm', name: 'Ритм', max: 5, cost: geo(300, SOFT_R), gate: 'rhythm', icon: 'rhythm',
     info: 'Стригите, не отрываясь от овцы: чем дольше без остановки, тем дороже каждая следующая шерстинка (цифра «×» в центре экрана). Остановились надолго, и цифра падает до единицы. «Ритм» поднимает потолок цифры и позволяет отдыхать подольше.',
     now: l => `Цена шерсти растёт до ×${(2 + 0.4 * l).toFixed(1)}, можно отдыхать до ${(1.5 + 0.25 * l).toFixed(2)} с`,
     next: l => `Цена шерсти растёт до ×${(2.4 + 0.4 * l).toFixed(1)}, можно отдыхать до ${(1.75 + 0.25 * l).toFixed(2)} с` },
 
   // ===== МЕШОК =====
-  { id: 'str', name: 'Сила', max: STR_MAX, cost: geo(40, 1.55), icon: 'str',
+  { id: 'str', name: 'Сила', max: STR_MAX, cost: geo(40, 2), icon: 'str',
     info: 'Крепкие руки носят больше: в мешок влезает больше шерсти, а на рынок можно ходить реже.',
-    now: l => `Мешок на ${60 + 40 * l} шерсти`, next: l => `Мешок на ${100 + 40 * l} шерсти (+40)` },
+    now: l => `Мешок на ${STR_CAP[l]} шерсти`, next: l => `Мешок на ${STR_CAP[l + 1]} шерсти (+${STR_CAP[l + 1] - STR_CAP[l]})` },
   { id: 'cart', name: 'Транспорт', max: 4, cost: arr([200, 2500, 30000, 400000]), icon: 'cart',
     info: 'Быстрее ходите и бегаете: дорога от загона к столам и рынку занимает меньше времени.',
     now: l => l ? `${CARTS[l].n}: ходьба и бег быстрее на ${Math.round(CARTS[l].sp * 100)}%` : 'Пока вы ходите пешком, скорость обычная',
@@ -339,7 +344,7 @@ const ITEMS = [
   { id: 'shepherd', name: 'Пастушья выучка', max: 3, cost: arr([900, 8000, 70000]), req: needDog, gate: 'dog2', icon: 'shepherd',
     now: l => l ? `Пёс гонит овцу на стол каждые ${DOG_INT[l - 1]} с` : 'Не обучен',
     next: l => `Пёс гонит овцу на стол каждые ${DOG_INT[l]} с` },
-  { id: 'nose', name: 'Нюх на золото', max: 5, cost: geo(700, 1.9), req: needDog, gate: 'gold', icon: 'nose',
+  { id: 'nose', name: 'Нюх на золото', max: 5, cost: geo(700, SOFT_R), req: needDog, gate: 'gold', icon: 'nose',
     now: l => `Шанс золотой овцы +${1.5 * l}%`, next: () => 'Шанс золотой овцы +1,5%' },
   { id: 'treats', name: 'Лакомства', max: 3, cost: arr([800, 7000, 60000]), req: needDog, gate: 'dog2', icon: 'treats',
     info: 'Пёс с лакомствами счастлив дольше. Пока шкала «ПЁС» вверху не пуста, шерсть продаётся дороже, а лакомства добавляют к этой надбавке. Гладьте пса [F], чтобы шкала не опустела.',
@@ -349,9 +354,9 @@ const ITEMS = [
   { id: 'breed', name: 'Порода', max: 4, cost: arr([400, 5000, 80000, 1500000]),
     icon: l => ['sheep', { w: ['#fff1e8', '#f3e2bd', '#e8d8ff', '#ff9fc0', '#ffec27'][Math.min(l + 1, 4)] }],
     now: l => `${BREEDS[l].n}: шерсть ×${BREEDS[l].m}`, next: l => `${BREEDS[l + 1].n}: шерсть ×${BREEDS[l + 1].m}` },
-  { id: 'pasture', name: 'Пастбище', max: 8, cost: geo(200, 1.7), icon: 'pasture',
+  { id: 'pasture', name: 'Пастбище', max: 8, cost: geo(200, SOFT_R), icon: 'pasture',
     now: l => `Шерсть отрастает быстрее на ${30 * l}%`, next: () => 'Шерсть отрастает на 30% быстрее' },
-  { id: 'pen', name: 'Расширение загона', max: 6, cost: geo(300, 1.8), icon: 'pen',
+  { id: 'pen', name: 'Расширение загона', max: 6, cost: geo(300, SOFT_R), icon: 'pen',
     info: 'Загон побольше: в нём помещается больше овец, и он заметно разрастается. Сами овцы покупаются в этом же окне, в карточке «Овцы на ферме».',
     now: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * l} овец`, next: l => `Загон вмещает ${CFG.PEN_START + CFG.PEN_STEP * (l + 1)} овец (+${CFG.PEN_STEP})` },
   { id: 'conv', name: 'Конвейер', max: 4, cost: arr([1500, 12000, 120000, 1500000]), gate: 'conv', icon: 'conv',
@@ -385,6 +390,7 @@ const ITEMS = [
     now: l => l ? 'ЗАПУЩЕНА: подмастерья стригут вдвое быстрее, конвейер подаёт овец вдвое чаще, цена шерсти +25%' : 'Не запущена',
     next: () => 'Запустит ферму: подмастерья стригут вдвое быстрее, конвейер подаёт овец вдвое чаще, цена шерсти +25%' },
 ];
+ITEMS.forEach(it => { const c0 = it.cost; it.cost = l => Math.round(c0(l) * PRICE_MULT); });
 
 // ---------- иконки 10×10 (пиксель-арт) ----------
 const ICON_PAL = { k: '#1d2b53', w: '#fff1e8', g: '#c2c3c7', d: '#5f574f', r: '#ff004d', o: '#ffa300', y: '#ffec27', l: '#00e436', e: '#008751',
@@ -754,7 +760,7 @@ function calcStats() {
     w, h: t.h, rx: w + 0.03, ry: t.h + 0.03,                       // область стрижки (полуразмеры, м)
     speed: t.s * (1 + 0.15 * lvl('sharp')) * tab.speed,
     move: 4.2 * (1 + CARTS[lvl('cart')].sp),
-    cap: 60 + 40 * Math.min(lvl('str'), STR_MAX),
+    cap: STR_CAP[Math.min(lvl('str'), STR_MAX)],
     jump: JUMPS[lvl('jump')],
     comboMax: 2 + 0.4 * lvl('rhythm'),
     comboWin: 1.5 + 0.25 * lvl('rhythm'),

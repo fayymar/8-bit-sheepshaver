@@ -13,7 +13,7 @@ const cfgSrc = [...html.matchAll(/<script>\n([\s\S]*?)<\/script>/g)][0][1];
 const ctx = { document: { createElement: () => ({ getContext: () => ({}), toDataURL: () => '' }) } };
 vm.createContext(ctx);
 vm.runInContext(cfgSrc.replace(/^'use strict';/, '').replace(/const lvl[^\n]*\n/, '') +
-  '\nvar __lv={}; function lvl(id){return __lv[id]||0;}\nglobalThis.E={CFG,TOOLS,BREEDS,CARTS,STALLS,SHOPS,CONV,TABLES,JUMPS,DOG_INT,PANELS,ITEMS,setLv:o=>{__lv=o;}};', ctx);
+  '\nvar __lv={}; function lvl(id){return __lv[id]||0;}\nglobalThis.E={STR_CAP:typeof STR_CAP==="undefined"?null:STR_CAP,CFG,TOOLS,BREEDS,CARTS,STALLS,SHOPS,CONV,TABLES,JUMPS,DOG_INT,PANELS,ITEMS,setLv:o=>{__lv=o;}};', ctx);
 const { CFG, BREEDS, CARTS, STALLS, SHOPS, CONV, TABLES, DOG_INT, PANELS, ITEMS } = ctx.E;
 
 // ---------------- ПАРАМЕТРЫ ----------------
@@ -65,7 +65,7 @@ const maxOf = (it, variant) => it.max;
 function derive(L, v) {
   const lv = id => L[id] || 0;
   const t = lv('tool'), w = lv('wide'), sh = lv('sharp'), r = lv('rhythm'), tier = lv('tabletier');
-  const Nt = 1 + lv('stations'), Lh = 1 + lv('herd'), cap = v.capFn ? v.capFn(lv('str')) : 60 + 40 * Math.min(lv('str'), STRMAX), speed = 1 + CARTS[lv('cart')].sp;
+  const Nt = 1 + lv('stations'), Lh = 1 + lv('herd'), cap = v.capFn ? v.capFn(lv('str')) : (ctx.E.STR_CAP ? ctx.E.STR_CAP[Math.min(lv('str'), STRMAX)] : 60 + 40 * Math.min(lv('str'), STRMAX)), speed = 1 + CARTS[lv('cart')].sp;
   const Pn = v.startSheep == null ? v.penStart + v.penStep * lv('pen') : v.startSheep + lv('sheep'), R = v.regrowBase / (1 + 0.3 * lv('pasture'));
   const auto = lv('auto') > 0, H = lv('helper');
   const convInt = v.convMode === 'drover' ? [0, 10, 5, 2.5][Math.min(3, lv('conv'))] * (auto ? 0.5 : 1) : CONV[lv('conv')].int * (auto ? 0.5 : 1);
