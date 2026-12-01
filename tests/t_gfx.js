@@ -1,0 +1,25 @@
+const { chromium } = require('playwright');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-gl=angle'] });
+  const p = await (await b.newContext({ viewport: { width: 1190, height: 760 } })).newPage();
+  const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+  const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
+  const base='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
+  const start=async(url)=>{ await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(700); await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); }); await p.waitForTimeout(300); };
+  await start(base+'?q=mid');
+  ok('?q=mid: рендер 640×360', await p.evaluate(()=>[document.getElementById('c').width, document.getElementById('c').height].join('x'))==='640x360');
+  ok('размер игрового окна не меняется (раскладка прежняя)', await p.evaluate(()=>{ const r=document.getElementById('stage').getBoundingClientRect(); return Math.abs(r.width/r.height-16/9)<0.02; }));
+  await start(base+'?q=low');
+  ok('?q=low: рендер 480×270, тени выключены', await p.evaluate(()=>document.getElementById('c').width===480 && !renderer.shadowMap.enabled));
+  await start(base);
+  ok('по умолчанию высокая: 960×540 и тени', await p.evaluate(()=>document.getElementById('c').width===960 && renderer.shadowMap.enabled));
+  await p.evaluate(()=>openPause()); await p.waitForTimeout(300);
+  ok('в паузе есть кнопка «Графика: Высокая»', await p.evaluate(()=>/ГРАФИКА: ВЫСОКАЯ/.test(document.querySelector('#pause [data-p="gfx"]').textContent)));
+  await p.click('#pause [data-p="gfx"]'); await p.waitForTimeout(400);
+  ok('нажатие → средняя (640×360), настройка сохранена', await p.evaluate(()=>document.getElementById('c').width===640 && S.gfx==='mid' && /СРЕДНЯЯ/.test(document.querySelector('#pause [data-p="gfx"]').textContent)));
+  await p.click('#pause [data-p="gfx"]'); await p.waitForTimeout(400);
+  ok('ещё раз → низкая (480×270, без теней)', await p.evaluate(()=>document.getElementById('c').width===480 && !renderer.shadowMap.enabled));
+  await p.click('#pause [data-p="gfx"]'); await p.waitForTimeout(600);
+  ok('и снова высокая (тени вернулись)', await p.evaluate(()=>document.getElementById('c').width===960 && renderer.shadowMap.enabled));
+  console.log('errors',errs.slice(0,3)); await b.close();
+})();

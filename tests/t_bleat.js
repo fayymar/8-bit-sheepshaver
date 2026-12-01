@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-gl=angle','--autoplay-policy=no-user-gesture-required'] });
   const p = await (await b.newContext({ viewport: { width: 1190, height: 760 } })).newPage();
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
-  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
+  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '?q=low';
   await p.addInitScript(()=>{ const orig=AudioNode.prototype.connect; AudioNode.prototype.connect=function(dest,...a){ if (dest instanceof AudioDestinationNode && !window.__an) { const an=this.context.createAnalyser(); an.fftSize=4096; orig.call(this,an); orig.call(an,dest); window.__an=an; return dest; } return orig.call(this,dest,...a); }; });
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(800);

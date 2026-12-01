@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const p = await (await b.newContext({ viewport: { width: 1190, height: 760 } })).newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
-  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
+  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '?q=low';
   await p.addInitScript(()=>{                      // подслушиваем выход: анализатор перед destination
     const orig=AudioNode.prototype.connect;
     AudioNode.prototype.connect=function(dest,...a){ if (dest instanceof AudioDestinationNode && !window.__an) { const an=this.context.createAnalyser(); an.fftSize=2048; orig.call(this,an); orig.call(an,dest); window.__an=an; window.__ctx=this.context; return dest; } return orig.call(this,dest,...a); };

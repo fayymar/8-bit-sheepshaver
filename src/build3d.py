@@ -86,7 +86,7 @@ body='''
       <div id="menu-hint">↑ ↓ ВЫБОР · ENTER ПОДТВЕРДИТЬ</div>
     </div>
     <div id="comic" class="overlay hidden"><div id="comic-box">
-      <canvas id="comic-c" width="256" height="144"></canvas>
+      <canvas id="comic-c" width="512" height="288"></canvas>
       <div id="comic-cap"></div>
       <div id="comic-bar"><span id="comic-dots"></span><button id="comic-skip" class="mbtn">ПРОПУСТИТЬ [ESC]</button><button id="comic-next" class="mbtn">ДАЛЬШЕ [ПРОБЕЛ]</button></div>
     </div></div>
@@ -117,7 +117,7 @@ body='''
 </div>
 '''
 extra='''
-#stage canvas#c { cursor:none; filter:saturate(1.12) contrast(1.05) brightness(1.02); }
+#stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
 #ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
 #ring::after { content:""; position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; background:var(--yellow); box-shadow:0 0 0 1px #000; }
@@ -170,7 +170,7 @@ body:not(.playing) #hud { visibility:hidden; }
 #hero, #namebox { z-index:6; }
 #comic { z-index:8; background:#0b0d17; }
 #comic-box { width:min(90%,900px); display:flex; flex-direction:column; gap:12px; }
-#comic-c { width:100%; aspect-ratio:16/9; image-rendering:pixelated; image-rendering:crisp-edges; border:4px solid var(--yellow); background:#000; box-shadow:0 0 0 3px #000; }
+#comic-c { width:100%; aspect-ratio:16/9; image-rendering:auto; border:4px solid var(--yellow); background:#000; box-shadow:0 0 0 3px #000; }
 #comic-c.flash { animation:cflash .5s ease-out; } @keyframes cflash { 0%{ filter:brightness(2.2); } 100%{ filter:none; } }
 #comic-cap { min-height:62px; background:var(--night); border:3px solid #3b4573; padding:12px 16px; font-size:11px; line-height:1.9; color:var(--white); }
 #comic-bar { display:flex; gap:10px; align-items:center; } #comic-dots { flex:1; color:var(--yellow); font-size:10px; letter-spacing:2px; } #comic-bar .mbtn { font-size:9px; padding:9px 12px; }

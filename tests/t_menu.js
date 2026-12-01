@@ -3,7 +3,7 @@ const { chromium } = require('playwright');
   const b = await chromium.launch({ args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-gl=angle'] });
   const ctx = await b.newContext({ viewport: { width: 1280, height: 760 } }); const p = await ctx.newPage();
   const errs=[]; p.on('pageerror',e=>errs.push('PAGEERR '+e.message)); p.on('console',m=>{ if(m.type()==='error') errs.push('CONSOLE '+m.text()); });
-  const KEY='strigal8bit.v1', url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '';
+  const KEY='strigal8bit.v1', url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '?q=low';
   const ok=(n,c)=>console.log((c?'OK   ':'FAIL ')+n);
   const st=()=>p.evaluate(()=>({started:!__game.menu.confirm&&document.getElementById('title').classList.contains('hidden'), loadDis:document.getElementById('m-load').disabled, sel:__game.menu.sel, save:document.getElementById('m-save').textContent, conf:!document.getElementById('m-confirm').classList.contains('hidden'), bye:!document.getElementById('bye').classList.contains('hidden'), sheared:S.sheared, coins:S.coins, owned:S.owned}));
   // 1. нет сохранения

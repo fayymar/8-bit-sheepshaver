@@ -5,7 +5,9 @@
    ворота загона, столы, рынок, доска найма, почтовый ящик.
    ============================================================ */
 const $ = id => document.getElementById(id);
-const RW = 640, RH = 360;          // разрешение рендера (дальше увеличивается пиксель в пиксель с резкими краями)
+const VW = 960, VH = 540;          // размер игрового окна (раскладка интерфейса)
+const GFX = { high: { w: 960, h: 540, shadow: 3072 }, mid: { w: 640, h: 360, shadow: 2048 }, low: { w: 480, h: 270, shadow: 0 } };   // качество графики: разрешение рендера и тени
+let RW = VW, RH = VH;
 const C = {
   night: '#1d2b53', plum: '#7e2553', green: '#008751', brown: '#ab5236', dgrey: '#5f574f',
   lgrey: '#c2c3c7', white: '#fff1e8', red: '#ff004d', orange: '#ffa300', yellow: '#ffec27',
@@ -32,7 +34,7 @@ camera.rotation.order = 'YXZ';
 scene.add(camera);
 scene.add(new THREE.HemisphereLight(0xfff3dc, 0x9bbf86, 0.78));          // тёплое небо, зелёный отсвет земли
 const sun = new THREE.DirectionalLight(0xffe8b8, 0.62); sun.position.set(-26, 38, 20); sun.target.position.set(8, 0, -6);
-sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;
+sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 42, bottom: -42, near: 5, far: 120 }); sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun); scene.add(sun.target);
 // небо: градиентный купол, следует за камерой; ступени цвета как в 32-битных играх
@@ -40,14 +42,21 @@ const skyDome = (() => {
   const c = document.createElement('canvas'); c.width = 2; c.height = 64; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 64);
   [[0, '#4f9bff'], [0.3, '#7fc4ff'], [0.46, '#b9e3ff'], [0.5, '#d4efff'], [0.56, '#fff0d6'], [1, '#fff0d6']].forEach(([p, col]) => gr.addColorStop(p, col));
   g.fillStyle = gr; g.fillRect(0, 0, 2, 64);
-  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
-  const m = new THREE.Mesh(new THREE.SphereGeometry(112, 20, 14), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
+  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(112, 32, 20), new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false, depthWrite: false }));
   m.renderOrder = -10; scene.add(m); return m;
 })();
 
+// качество графики: high / mid / low (меню паузы); адрес с ?q=low включает низкое (для тестов и слабых компьютеров)
+function setGfx(q) {
+  const g = GFX[q] || GFX.high; RW = g.w; RH = g.h; renderer.setSize(RW, RH, false);
+  renderer.shadowMap.enabled = g.shadow > 0; sun.castShadow = g.shadow > 0;
+  if (g.shadow > 0 && sun.shadow.mapSize.x !== g.shadow) { sun.shadow.mapSize.set(g.shadow, g.shadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+}
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { equip: null, wear: {}, wearOwned: {}, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { gfx: 'high', equip: null, wear: {}, wearOwned: {}, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -230,9 +239,20 @@ function buildPen(level) {
 function pixTex(size, base, shades, speckles, rx, ry) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, size, size);
   for (let i = 0; i < speckles; i++) { g.fillStyle = shades[(srnd() * shades.length) | 0]; g.fillRect((srnd() * size) | 0, (srnd() * size) | 0, 1, srnd() < 0.3 ? 2 : 1); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry || rx); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; return t;
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry || rx); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; return t;
 }
-const butterflies = [];
+const butterflies = [], ripples = [];
+// пруд с камышом, кувшинками и стрекозами: ещё один уютный уголок
+function buildPond() {
+  const cx = -25, cz = -21.5;
+  const sand = new THREE.Mesh(new THREE.CircleGeometry(7.2, 28), new THREE.MeshLambertMaterial({ color: '#e7cf93' })); sand.rotation.x = -Math.PI / 2; sand.position.set(cx, 0.012, cz); sand.receiveShadow = true; scene.add(sand);
+  const water = new THREE.Mesh(new THREE.CircleGeometry(5.8, 28), new THREE.MeshLambertMaterial({ color: '#45b8ff', emissive: '#0f4f86', transparent: true, opacity: 0.9 }));
+  water.rotation.x = -Math.PI / 2; water.position.set(cx, 0.03, cz); scene.add(water); ripples.push(water);
+  for (let i = 0; i < 6; i++) { const a = i * 1.05, r = 1.5 + (i % 3) * 1.4, p = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8), new THREE.MeshLambertMaterial({ color: i % 2 ? '#2fae5c' : '#47c06f' })); p.rotation.x = -Math.PI / 2; p.position.set(cx + Math.cos(a) * r, 0.045, cz + Math.sin(a) * r); scene.add(p); }   // кувшинки
+  for (let i = 0; i < 16; i++) { const a = rnd0(0, 6.28), r = 5.6 + rnd0(0, 0.8), h = rnd0(0.9, 1.7); const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; box(scene, 0.06, h, 0.06, '#2f9a52', x, h / 2, z); box(scene, 0.1, 0.34, 0.1, C.brown, x, h + 0.1, z); }                             // камыш
+  for (let i = 0; i < 8; i++) { const a = i * 0.8, x = cx + Math.cos(a) * 6.6, z = cz + Math.sin(a) * 6.6, s = 0.4 + (i % 3) * 0.25; box(scene, s, s * 0.6, s * 0.9, i % 2 ? '#9a9aa3' : '#b6b6bf', x, s * 0.3, z); }  // камни у берега
+  solid(cx - 5.8, cz - 5.8, cx + 5.8, cz + 5.8, 0.4);
+}
 function buildDetails(free) {
   const place = (n, tries = 20) => { const out = []; for (let i = 0, k = 0; i < n && k < n * tries; k++) { const x = rnd0(-58, 58), z = rnd0(-46, 36); if (free(x, z)) { out.push([x, z]); i++; } } return out; };
   const inst = (geo, color, items, fn) => {
@@ -268,10 +288,10 @@ function buildDetails(free) {
   }
 }
 function buildWorld() {
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: pixTex(32, '#3fb566', ['#37a95c', '#49c271', '#2f9a52', '#58cc7c'], 150, 130) }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: pixTex(64, '#3fb566', ['#37a95c', '#49c271', '#2f9a52', '#58cc7c', '#6ad48a', '#2a8f4c'], 620, 65) }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const free = (x, z) => !(x > -33 && x < -7 && z > -14 && z < 14) && !(x > 12 && x < 26 && z > -19 && z < -5) && !(Math.abs(z) < 2 && x > -10 && x < 26) && !(z < -1.5 && z > -5.5 && x > -3 && x < 13);   // не под загоном, сараем и тропинками
-  buildDetails(free);
+  const free = (x, z) => Math.hypot(x + 25, z + 21.5) > 8.5 && !(x > -33 && x < -7 && z > -14 && z < 14) && !(x > 12 && x < 26 && z > -19 && z < -5) && !(Math.abs(z) < 2 && x > -10 && x < 26) && !(z < -1.5 && z > -5.5 && x > -3 && x < 13);   // не под загоном, сараем и тропинками
+  buildDetails(free); buildPond();
   for (const [w, d, x, z] of [[34, 3.2, 8, 0], [15, 3.2, 5, -3.6], [3.4, 7, 19, -2.5]]) {      // тропинки с текстурой гальки
     const p = flatPlane(w, d, C.dirt, x, z, 2); p.material = new THREE.MeshLambertMaterial({ map: pixTex(16, '#dcbb82', ['#cfa96c', '#e8cd98', '#c49c60', '#b88f55'], 60, Math.round(w / 1.5), Math.round(d / 1.5)), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); p.receiveShadow = true;
   }
@@ -478,6 +498,9 @@ function makeDog() {
 function makeSheepMesh() {
   const g = new THREE.Group();
   const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0, wmat(C.white));
+  const tuft = [[0.4, 1.02, 0.1], [-0.2, 1.04, -0.15], [0.05, 1.0, 0.2], [-0.4, 0.95, 0.12], [0.45, 0.45, -0.3], [-0.35, 0.42, 0.3], [0.1, 0.38, -0.34]];       // пушистые клочки по краям
+  tuft.forEach(([x, y, z], i) => box(g, 0.2 + (i % 3) * 0.04, 0.18, 0.2, C.white, x, y, z, wmat(C.white)));
+  box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, 0.2); box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, -0.2); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, 0.2); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, -0.2);   // копытца
   box(g, 0.3, 0.3, 0.32, C.dgrey, 0.6, 0.82, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, -0.1);
   box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, 0.2); box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, -0.2);
   box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, 0.1); box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, -0.1);                 // зрачки
@@ -1417,6 +1440,7 @@ function updateVisuals(dt, now) {
   camera.rotation.set(player.pitch, player.yaw, 0);
   camera.updateMatrixWorld(true);
   skyDome.position.copy(camera.position);
+  for (const w of ripples) { w.material.emissiveIntensity = 0.9 + Math.sin(now / 700) * 0.25; w.material.color.setHSL(0.56, 0.9, 0.56 + Math.sin(now / 900) * 0.025); }
   for (const b of butterflies) { const t = now / 1000 * b.sp + b.ph; b.g.position.set(b.hx + Math.sin(t * 0.9) * 3.2, 0.8 + Math.sin(t * 1.7) * 0.35, b.hz + Math.cos(t * 0.7) * 3.2); b.g.rotation.y = t * 0.9 + 1.6; const f = Math.sin(now / 55 + b.ph * 3) * 0.9; b.w1.rotation.z = f; b.w2.rotation.z = -f; }
   updateTool(dt);
   if (dog.mesh) {
@@ -1540,7 +1564,7 @@ function renderPause() {
   const v = $('pause-view'), t = $('pause-t'), slider = (id, label) => `<div class="vol"><label for="${id}">${label}</label><input type="range" id="${id}" min="0" max="100" step="1" value="${volOf(id.slice(4))}"><output id="${id}-o">${volOf(id.slice(4))}%</output></div>`;
   if (pauseView === 'main') {
     t.textContent = 'ПАУЗА';
-    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
+    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
       <div class="pause-note"><b>АВТОСОХРАНЕНИЕ ВКЛЮЧЕНО.</b> Прогресс записывается каждые 5 секунд, при каждой покупке и при выходе в меню. Последнее сохранение: <span id="pause-save"></span>.</div>`;
     updatePauseSave();
   } else if (pauseView === 'audio') {
@@ -1563,6 +1587,7 @@ $('pause').addEventListener('click', e => {
   else if (a === 'back') { pauseView = 'main'; renderPause(); }
   else if (a === 'help') { closePause(false); openHelp(); }
   else if (a === 'menu') toMenu();
+  else if (a === 'gfx') { const o = ['high', 'mid', 'low']; S.gfx = o[(o.indexOf(S.gfx || 'high') + 1) % 3]; setGfx(S.gfx); renderPause(); toast('ГРАФИКА: ' + ({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx]); }
   else if (a === 'tmute') { Sound.toggle(); S.muted = Sound.muted; renderPause(); }
   else if (a === 'tmusic') { const on = Sound.toggleMusic(); S.musicOff = !on; renderPause(); }
 });
@@ -1822,9 +1847,9 @@ function updateHUD(dt) {
 // ---------- запуск ----------
 function fit() {
   const hud = $('hud').offsetHeight;
-  const s = Math.max(1, Math.floor(Math.min(innerWidth / RW, (innerHeight - hud - 4) / RH) * 4) / 4);
-  const stage = $('stage'); stage.style.width = RW * s + 'px'; stage.style.height = RH * s + 'px';
-  $('hud').style.width = RW * s + 'px';
+  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - hud - 4) / VH) * 8) / 8);
+  const stage = $('stage'); stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
+  $('hud').style.width = VW * s + 'px';
 }
 addEventListener('resize', fit);
 let last = performance.now();
@@ -1839,7 +1864,7 @@ function frame(now) {
 }
 function start() {
   if (started) return; started = true;
-  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init(); Sound.setMusic(!S.musicOff); applyVolumes();
+  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init(); Sound.setMusic(!S.musicOff); applyVolumes(); setGfx(new URLSearchParams(location.search).get('q') || S.gfx || 'high'); fit();
   $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
   relock(); syncLockHint();
   if (!S.sheared && !S.coins && !S.flags.intro) {

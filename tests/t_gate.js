@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const p = await (await b.newContext({ viewport: { width: 1190, height: 760 } })).newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
-  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
+  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '?q=low';
   const card=(id)=>p.evaluate(id=>{ const el=document.querySelector(`#shop-list [data-id="${id}"]`); return el?{t:el.textContent.trim(), dis:el.disabled}:null; },id);
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(500);

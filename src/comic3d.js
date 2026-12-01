@@ -1,13 +1,25 @@
 'use strict';
 /* ============================================================
-   СТРИГАЛЬ 3D — комикс-вступление. Шесть кадров в пиксель-арте, нарисованных кодом на canvas 256×144.
+   СТРИГАЛЬ 3D — комикс-вступление. Шесть кадров в пиксель-арте, нарисованных кодом; сцены задуманы в сетке 256×144, рисуются в 512×288 с градиентами, свечением и мягкими тенями («64 бита»).
    Comic.start(hero, onDone): hero = { name, gender }; onDone вызывается после последнего кадра или пропуска.
    Управление: Пробел, Enter, → или клик — дальше; Esc или кнопка — пропустить.
    ============================================================ */
 const Comic = (() => {
   const W = 256, H = 144;
   const px = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
-  const spr = (g, rows, x, y, s, pal) => rows.forEach((r, j) => [...r].forEach((ch, i) => { const c = (pal || ICON_PAL)[ch]; if (c) px(g, x + i * s, y + j * s, s, s, c); }));
+  const _sc = new WeakMap();
+  const sprCanvas = (rows, pal) => {
+    if (_sc.has(rows)) return _sc.get(rows);
+    const w = Math.max(...rows.map(r => r.length)), c = document.createElement('canvas'); c.width = w; c.height = rows.length; const g = c.getContext('2d');
+    rows.forEach((r, j) => [...r].forEach((ch, i) => { const col = (pal || ICON_PAL)[ch]; if (col) { g.fillStyle = col; g.fillRect(i, j, 1, 1); } }));
+    _sc.set(rows, c); return c;
+  };
+  const shadow = (g, cx, y, rx) => { g.save(); const gr = g.createRadialGradient(cx, y, 0, cx, y, rx); gr.addColorStop(0, 'rgba(0,0,0,.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(cx, y, rx, rx * 0.28, 0, 0, 6.2832); g.fill(); g.restore(); };
+  // чёткое увеличение: сначала «пиксель в пиксель» (×8), затем мягкое приведение к нужному размеру; получаются ровные края без мыла
+  const _big = new WeakMap();
+  const crisp = img => { if (_big.has(img)) return _big.get(img); const f = 8, c = document.createElement('canvas'); c.width = img.width * f; c.height = img.height * f; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, c.width, c.height); _big.set(img, c); return c; };
+  const drawSmooth = (g, img, x, y, w, h) => { g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(crisp(img), x, y, w, h); g.restore(); };
+  const spr = (g, rows, x, y, s, pal) => { const c = sprCanvas(rows, pal); shadow(g, x + c.width * s / 2, y + c.height * s - 1, c.width * s * 0.55); drawSmooth(g, c, x, y, c.width * s, c.height * s); };
   const text = (g, t, x, y, size, color, align = 'center', shadow) => {
     g.font = `${size}px "Press Start 2P", monospace`; g.textAlign = align; g.textBaseline = 'middle';
     if (shadow) { g.fillStyle = shadow; g.fillText(t, x + 1, y + 1); }
@@ -18,9 +30,20 @@ const Comic = (() => {
     elder: ['..vvvvvv..', '.vvvvvvvv.', '..gggggg..', '.gaaaaaag.', '.gakaakag.', '.gaaaaaag.', '.gwwwwwwg.', '..wwwwww..', '.eeeeeeee.', 'eeeeeeeeee', 'ee.eeee.ee', '..ee..ee..', '..nn..nn..'],
     sheep: ['..........', '..wwww....', '.wwwwwwdd.', 'wwwwwwwddd', 'wwwwwwwdd.', '.wwwwww...', '..k.k.k...', '..k.k.k...'],
   };
-  const sky = (g, t, cols = ['#8fd3ff', '#a8e0ff']) => { px(g, 0, 0, W, H, cols[0]); px(g, 0, 40, W, 30, cols[1]); for (let i = 0; i < 3; i++) { const x = ((t * (6 + i * 3) + i * 90) % (W + 60)) - 40, y = 14 + i * 13; px(g, x, y, 30, 7, '#fff1e8'); px(g, x + 6, y - 4, 18, 5, '#fff1e8'); } };
-  const hills = (g, base, col, amp, f, off = 0) => { for (let x = 0; x < W; x++) { const h = base - Math.round(amp * Math.sin((x + off) / f)); px(g, x, h, 1, H - h, col); } };
-  const hero = (g, h, x, y, s) => { g.imageSmoothingEnabled = false; g.drawImage(heroCanvas(h.gender === 'f' ? 'f' : 'm', h.model | 0), Math.round(x), Math.round(y), 12 * s, 16 * s); };
+  const sky = (g, t, cols = ['#5aa9ff', '#cfeeff']) => {
+    const gr = g.createLinearGradient(0, 0, 0, 104); gr.addColorStop(0, cols[0]); gr.addColorStop(1, cols[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+    const sun = g.createRadialGradient(214, 24, 0, 214, 24, 70); sun.addColorStop(0, 'rgba(255,244,190,.75)'); sun.addColorStop(1, 'rgba(255,244,190,0)'); g.fillStyle = sun; g.fillRect(0, 0, W, 110);
+    for (let i = 0; i < 4; i++) {                                        // мягкие облака из нескольких эллипсов
+      const x = ((t * (5 + i * 2.5) + i * 80) % (W + 90)) - 45, y = 14 + i * 12; g.fillStyle = 'rgba(255,255,255,.92)'; g.beginPath();
+      [[0, 0, 15, 5], [10, -3, 11, 6], [-11, 1, 10, 4], [22, 1, 9, 4]].forEach(([dx, dy, rx, ry]) => { g.moveTo(x + dx + rx, y + dy); g.ellipse(x + dx, y + dy, rx, ry, 0, 0, 6.2832); }); g.fill();
+    }
+  };
+  const hills = (g, base, col, amp, f, off = 0) => {
+    g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 2) g.lineTo(x, base - amp * Math.sin((x + off) / f)); g.lineTo(W, H); g.closePath();
+    const gr = g.createLinearGradient(0, base - amp, 0, base + 30); gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,40,20,.35)'); g.fillStyle = col; g.fill(); g.fillStyle = gr; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 0.6; g.beginPath(); for (let x = 0; x <= W; x += 2) { const y = base - amp * Math.sin((x + off) / f); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  };
+  const hero = (g, h, x, y, s) => { shadow(g, x + 6 * s, y + 16 * s - 1, 8 * s); drawSmooth(g, heroCanvas(h.gender === 'f' ? 'f' : 'm', h.model | 0), x, y, 12 * s, 16 * s); };
 
   const SCENES = [
     // 1. письмо
@@ -90,14 +113,33 @@ const Comic = (() => {
   ];
   let st = null;
   const el = id => document.getElementById(id);
+  // постобработка в полном разрешении 512×288: свечение, тёплый свет, лучи, пылинки, виньетка, зерно
+  let bloomCv = null;
+  function post(g, cv, t, scene) {
+    const CW = cv.width, CH = cv.height;
+    if (!bloomCv) { bloomCv = document.createElement('canvas'); bloomCv.width = 128; bloomCv.height = 72; }
+    const bg = bloomCv.getContext('2d'); bg.imageSmoothingEnabled = true; bg.clearRect(0, 0, 128, 72); bg.drawImage(cv, 0, 0, 128, 72);
+    g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.15; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(bloomCv, 0, 0, CW, CH); g.restore();
+    const warm = g.createLinearGradient(0, 0, CW, CH); warm.addColorStop(0, 'rgba(255,214,150,.10)'); warm.addColorStop(0.55, 'rgba(255,214,150,0)'); warm.addColorStop(1, 'rgba(40,30,110,.14)'); g.fillStyle = warm; g.fillRect(0, 0, CW, CH);
+    if ([1, 2, 4].includes(scene)) {                                      // солнечные лучи
+      g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const a = 0.05 + 0.025 * Math.sin(t * 0.8 + i * 1.7), x0 = CW * (0.72 + i * 0.07), gr = g.createLinearGradient(x0, 0, x0 - 160, CH); gr.addColorStop(0, `rgba(255,240,190,${a})`); gr.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 34, 0); g.lineTo(x0 - 150, CH); g.lineTo(x0 - 210, CH); g.closePath(); g.fill(); } g.restore();
+    }
+    if ([0, 3].includes(scene)) {                                         // пылинки в помещении
+      g.fillStyle = 'rgba(255,245,210,.5)'; for (let i = 0; i < 18; i++) { const x = (i * 97 + t * (6 + i % 4)) % CW, y = (i * 53 + Math.sin(t * 0.7 + i) * 14 + CH) % CH; g.beginPath(); g.arc(x, y, 1 + (i % 3) * 0.4, 0, 6.2832); g.fill(); }
+    }
+    const vg = g.createRadialGradient(CW / 2, CH / 2, CH * 0.35, CW / 2, CH / 2, CH * 0.95); vg.addColorStop(0, 'rgba(8,4,28,0)'); vg.addColorStop(1, 'rgba(8,4,28,.5)'); g.fillStyle = vg; g.fillRect(0, 0, CW, CH);
+    g.fillStyle = 'rgba(255,255,255,.05)'; for (let i = 0; i < 90; i++) g.fillRect((Math.random() * CW) | 0, (Math.random() * CH) | 0, 1, 1);          // плёночное зерно
+  }
   function typeCaption() {
     const c = el('comic-cap'), full = st.caps[st.i]; st.k = 0; st.typing = true; clearInterval(st.timer);
     st.timer = setInterval(() => { st.k += 2; c.textContent = full.slice(0, st.k); if (st.k >= full.length) { st.typing = false; clearInterval(st.timer); } }, 22);
   }
   function frame(now) {
     if (!st) return;
-    const g = el('comic-c').getContext('2d'); g.imageSmoothingEnabled = false;
-    SCENES[st.i](g, (now - st.t0) / 1000, st.hero);
+    const cv = el('comic-c'), g = cv.getContext('2d'), tt = (now - st.t0) / 1000;
+    g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
+    SCENES[st.i](g, tt, st.hero);
+    g.setTransform(1, 0, 0, 1, 0, 0); post(g, cv, tt, st.i);
     st.raf = requestAnimationFrame(frame);
   }
   function show(i) {

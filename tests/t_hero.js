@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
   const p = await (await b.newContext({ viewport: { width: 1190, height: 760 } })).newPage();
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
-  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
+  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '?q=low';
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
   // новая игра -> экран персонажа
   await p.keyboard.press('Enter'); await p.waitForTimeout(400);
