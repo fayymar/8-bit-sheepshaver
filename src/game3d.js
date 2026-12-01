@@ -81,7 +81,7 @@ function calcStats() {
   const dog = lvl('dog') > 0;
   const happyBonus = dog && S.happy > 0 ? 0.1 + 0.1 * lvl('treats') : 0;
   const auto = lvl('auto') > 0;
-  const w = t.w * (1 + 0.12 * lvl('wide'));
+  const w = t.w * (1 + WIDE_STEP * lvl('wide'));
   ST = {
     w, h: t.h, rx: w + 0.03, ry: t.h + 0.03,                       // область стрижки (полуразмеры, м)
     speed: t.s * (1 + 0.15 * lvl('sharp')) * tab.speed,
@@ -99,7 +99,7 @@ function calcStats() {
     golden: S.flags.gold ? 0.02 + 0.015 * lvl('nose') : 0,       // до принятия «золотого» задания золотых овец нет
     helpers: lvl('helper'),
     // подмастерье: скорость по инструменту + ПОЛОВИНА ваших «Острых лезвий» (+15% за ур.) и «Ширины захвата» (+12% за ур.)
-    helperRate: (0.27 + 0.15 * lvl('tool')) * (1 + 0.5 * 0.15 * lvl('sharp')) * (1 + 0.5 * 0.12 * lvl('wide')) * (auto ? 2 : 1),
+    helperRate: (0.27 + 0.15 * lvl('tool')) * (1 + 0.5 * 0.15 * lvl('sharp')) * (1 + 0.5 * WIDE_STEP * lvl('wide')) * (auto ? 2 : 1),
     conv: lvl('conv'), convInt: CONV[lvl('conv')].int * (auto ? 0.5 : 1),
     dogInt: lvl('shepherd') ? DOG_INT[lvl('shepherd') - 1] : 0,
     seller: lvl('seller'),

@@ -13,7 +13,7 @@ const cfgSrc = [...html.matchAll(/<script>\n([\s\S]*?)<\/script>/g)][0][1];
 const ctx = { document: { createElement: () => ({ getContext: () => ({}), toDataURL: () => '' }) } };
 vm.createContext(ctx);
 vm.runInContext(cfgSrc.replace(/^'use strict';/, '').replace(/const lvl[^\n]*\n/, '') +
-  '\nvar __lv={}; function lvl(id){return __lv[id]||0;}\nglobalThis.E={STR_CAP:typeof STR_CAP==="undefined"?null:STR_CAP,CFG,TOOLS,BREEDS,CARTS,STALLS,SHOPS,CONV,TABLES,JUMPS,DOG_INT,PANELS,ITEMS,setLv:o=>{__lv=o;}};', ctx);
+  '\nvar __lv={}; function lvl(id){return __lv[id]||0;}\nglobalThis.E={WIDE_STEP:typeof WIDE_STEP==="undefined"?0.12:WIDE_STEP,STR_CAP:typeof STR_CAP==="undefined"?null:STR_CAP,CFG,TOOLS,BREEDS,CARTS,STALLS,SHOPS,CONV,TABLES,JUMPS,DOG_INT,PANELS,ITEMS,setLv:o=>{__lv=o;}};', ctx);
 const { CFG, BREEDS, CARTS, STALLS, SHOPS, CONV, TABLES, DOG_INT, PANELS, ITEMS } = ctx.E;
 
 // ---------------- ПАРАМЕТРЫ ----------------
@@ -63,6 +63,7 @@ const maxOf = (it, variant) => it.max;
 
 // ---------------- МОДЕЛЬ ПОТОКА ----------------
 function derive(L, v) {
+  const WS = ctx.E.WIDE_STEP;
   const lv = id => L[id] || 0;
   const t = lv('tool'), w = lv('wide'), sh = lv('sharp'), r = lv('rhythm'), tier = lv('tabletier');
   const Nt = 1 + lv('stations'), Lh = 1 + lv('herd'), cap = v.capFn ? v.capFn(lv('str')) : (ctx.E.STR_CAP ? ctx.E.STR_CAP[Math.min(lv('str'), STRMAX)] : 60 + 40 * Math.min(lv('str'), STRMAX)), speed = 1 + CARTS[lv('cart')].sp;
@@ -77,9 +78,9 @@ function derive(L, v) {
   const happy = lv('dog') ? (0.1 + 0.1 * lv('treats')) * P.HAPPY_UPTIME : 0;
   const M = BREEDS[lv('breed')].m * STALLS[lv('stall')].m * SHOPS[lv('shop')].m * (1 + happy) * (auto ? 1.25 : 1);
   const tf = v.tiers ? P.TIER_T[tier] : 1;
-  const Tm = Math.max(P.TFLOOR, P.T0[t] * Math.pow(1 + 0.12 * w, -P.ALPHA[t]) * Math.pow(1 + 0.15 * sh, -P.BETA[t]) * tf) / P.ETA;
+  const Tm = Math.max(P.TFLOOR, P.T0[t] * Math.pow(1 + WS * w, -P.ALPHA[t]) * Math.pow(1 + 0.15 * sh, -P.BETA[t]) * tf) / P.ETA;
   let hw = v.helperMode === 'old' ? (2.5 + 1.0 * t) : (0.45 + 0.25 * t);   // шерсти/с на подмастерье
-  hw *= (1 + v.helperBonus * 0.15 * sh) * (1 + v.helperBonus * 0.12 * w);   // доля бонусов игрока (предложение TASK-010)
+  hw *= (1 + v.helperBonus * 0.15 * sh) * (1 + v.helperBonus * WS * w);   // доля бонусов игрока (предложение TASK-010)
   if (v.helperMode === 'half') hw = 0.5 * P.WOOL / (Tm * P.ETA);                // вариант: помощник = 50% скорости игрока с теми же бонусами
   if (auto) hw *= 2;
   const seller = lv('seller');
