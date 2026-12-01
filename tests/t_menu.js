@@ -15,8 +15,10 @@ const { chromium } = require('playwright');
   ok('сохранение в меню не создаётся', await p.evaluate(k=>localStorage.getItem(k)===null,KEY));
   await p.evaluate(()=>dispatchEvent(new Event('beforeunload'))); ok('beforeunload в меню не пишет пустой S', await p.evaluate(k=>localStorage.getItem(k)===null,KEY));
   // 2. новая игра Enter
+  await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  ok('Enter на «Новая игра» открывает экран персонажа', await p.evaluate(()=>!document.getElementById('hero').classList.contains('hidden')));
   await p.keyboard.press('Enter'); await p.waitForTimeout(700); s=await st();
-  ok('Enter на «Новая игра» запускает игру', s.started); ok('новая игра: 5 овец', s.owned===5);
+  ok('Enter на экране персонажа запускает игру', s.started); ok('новая игра: 5 овец', s.owned===5);
   ok('HUD виден в игре', await p.evaluate(()=>getComputedStyle(document.getElementById('hud')).visibility==='visible')); ok('вводная модалка показана', await p.evaluate(()=>!document.getElementById('modal').classList.contains('hidden')));
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); }); await p.waitForTimeout(300);
   await p.evaluate(()=>{ S.coins=1234; S.sheared=77; __game.S.levels.tool=1; }); await p.waitForTimeout(100);
@@ -37,7 +39,7 @@ const { chromium } = require('playwright');
   ok('при загрузке вводная модалка не показывается', await p.evaluate(()=>document.getElementById('modal').classList.contains('hidden')));
   ok('инструмент уровня 1 сохранён', await p.evaluate(()=>S.levels.tool===1));
   // 6. новая игра стирает
-  await p.reload(); await p.waitForTimeout(500); await p.click('#m-new'); await p.keyboard.press('KeyY'); await p.waitForTimeout(700); s=await st();
+  await p.reload(); await p.waitForTimeout(500); await p.click('#m-new'); await p.keyboard.press('KeyY'); await p.waitForTimeout(300); await p.keyboard.press('Enter'); await p.waitForTimeout(700); s=await st();
   console.log(JSON.stringify(s)); ok('новая игра поверх сохранения: чистое состояние', s.started && s.coins===0 && s.sheared===0 && s.owned===5);
   // 7. выход
   await p.reload(); await p.waitForTimeout(500); await p.evaluate(()=>{ window.close=()=>{}; }); await p.click('#m-exit'); await p.waitForTimeout(400); s=await st();

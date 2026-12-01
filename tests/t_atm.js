@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
   const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); S.coins=0; }); await p.waitForTimeout(600);
   ok('счётчик выкупа в углу', await p.evaluate(()=>/0 \/ 25/.test(document.getElementById('debt-t').textContent)), await p.evaluate(()=>document.getElementById('debt-t').textContent));
   ok('банкомат есть в сарае', await p.evaluate(()=>{ const r=__game.OBJ.atm.root; const v=new (r.position.constructor)(); r.getWorldPosition(v); return v.x>13&&v.x<25&&v.z>-18&&v.z<-6; }));

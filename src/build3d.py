@@ -19,7 +19,7 @@ body='''
     <div class="st"><small>ГОТОВО</small><b id="h-ready">0</b></div>
     <div class="st"><small>СТРИГ.</small><b id="h-sheared">0</b></div>
     <div class="st"><small>ИНСТР</small><b id="h-tool"></b></div>
-    <div class="st" id="h-happy-wrap" style="display:none"><small>ПЁС</small><div id="h-happy-bar"><div id="h-happy"></div></div></div>
+    <div class="st" id="h-happy-wrap" style="display:none"><small id="h-dogname">ПЁС</small><div id="h-happy-bar"><div id="h-happy"></div></div></div>
     <div class="st" id="h-auto" style="display:none">АВТОФЕРМА</div>
     <div class="sp"></div>
     <div class="st"><small>КОМБО</small><b id="h-combo">×1.0</b></div>
@@ -72,6 +72,19 @@ body='''
       </div>
       <div id="menu-hint">↑ ↓ ВЫБОР · ENTER ПОДТВЕРДИТЬ</div>
     </div>
+    <div id="hero" class="overlay hidden"><div id="hero-box">
+      <h2>СОЗДАНИЕ ПЕРСОНАЖА</h2>
+      <img id="hero-pic" class="ic big" alt="">
+      <label class="hero-l">ИМЯ<input id="hero-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Как вас зовут?"></label>
+      <div id="hero-gender"><button class="mbtn sel" data-g="m">ОН</button><button class="mbtn" data-g="f">ОНА</button></div>
+      <div class="hero-hint">Имя и пол используются в письмах деревни. Менять их потом нельзя.</div>
+      <div class="hero-btns"><button class="mbtn" id="hero-ok">НАЧАТЬ ИГРУ</button><button class="mbtn" id="hero-back">НАЗАД</button></div>
+    </div></div>
+    <div id="namebox" class="overlay hidden"><div id="namebox-box">
+      <h3 id="namebox-t"></h3>
+      <input id="namebox-in" maxlength="12" autocomplete="off" spellcheck="false">
+      <div class="hero-btns"><button class="mbtn" id="namebox-ok">ГОТОВО</button><button class="mbtn" id="namebox-no">ОТМЕНА</button></div>
+    </div></div>
     <div id="bye" class="overlay hidden"><div>
       <h3>ДО ВСТРЕЧИ НА ФЕРМЕ!</h3>
       <p>Прогресс сохранён в этом браузере.<br>Браузер не даёт игре закрыть вкладку сам, закройте её вручную.</p>
@@ -132,6 +145,18 @@ body:not(.playing) #hud { visibility:hidden; }
 .atm-step { text-align:center; color:var(--lgrey); font-size:8px; }
 .atm-btns { display:flex; gap:10px; } .atm-btns .buy { flex:1; font-size:11px; padding:12px; } .atm-btns .full { background:var(--plum); }
 .atm-done { text-align:center; color:var(--lime); font-size:12px; padding:20px; }
+#hero, #namebox { z-index:6; }
+#hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:380px; }
+#hero-box h2, #namebox-box h3 { margin:0; color:var(--yellow); font-size:14px; }
+#hero-pic { width:84px; height:84px; image-rendering:pixelated; align-self:center !important; }
+.hero-l { display:flex; flex-direction:column; gap:6px; color:var(--lgrey); font-size:9px; text-align:center; width:100%; }
+#hero-name, #namebox-in { font:inherit; font-size:16px; text-align:center; background:#000; color:var(--lime); border:3px solid var(--lime); padding:10px; outline:none; width:100%; box-sizing:border-box; }
+#hero-name::placeholder { color:#3b4573; }
+#hero-gender { display:flex; gap:10px; width:100%; } #hero-gender .mbtn { flex:1; }
+.hero-hint { color:var(--lgrey); font-size:8px; text-align:center; }
+.hero-btns { display:flex; gap:10px; width:100%; } .hero-btns .mbtn { flex:1; font-size:11px; }
+.kcard { grid-column:1/-1; display:flex; align-items:center; gap:10px; background:#222a4d; border:2px solid var(--pink); padding:8px 12px; font-size:9px; } .kcard b { color:var(--yellow); font-weight:normal; font-size:12px; flex:1; }
+.kcard button { font:inherit; font-size:9px; background:var(--plum); color:#fff; border:0; padding:8px 10px; cursor:pointer; }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }

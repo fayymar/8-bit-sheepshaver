@@ -6,7 +6,7 @@ const { chromium } = require('playwright');
   const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
   const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html');
   await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); }); await p.waitForTimeout(1500);
   const dots=()=>p.evaluate(()=>[...document.querySelectorAll('.mtab')].map(t=>t.dataset.tab+':'+(t.querySelector('.dot')?1:0)+(t.classList.contains('sel')?'*':'')).join(' '));
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(300);

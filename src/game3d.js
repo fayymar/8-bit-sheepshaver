@@ -34,7 +34,7 @@ const sun = new THREE.DirectionalLight(0xfff2cc, 0.35); sun.position.set(-20, 40
 
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -56,6 +56,11 @@ function peekSave() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && typeof j === 'object' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
 }
 const lvl = id => S.levels[id] || 0;
+// персонаж и подстановки в тексты: {имя}, {муж|жен}
+const heroName = () => (S.hero && S.hero.name) || 'Стригаль';
+const isFemale = () => !!(S.hero && S.hero.gender === 'f');
+const tx = str => String(str).replace(/\{имя\}/g, heroName()).replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m, a, b) => isFemale() ? b : a);
+const dogName = () => S.dogName || 'Пёс';
 // блокировка улучшений до письма: gate = id письма-обучения, 'gold' (принято задание о золоте) или 'q:ID' (задание принято)
 function gateOpen(g) {
   if (!g) return true;
@@ -147,19 +152,20 @@ function flatPlane(w, d, hex, x, z, n = 1, y = 0.01, parent = scene) {
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, d), decal(hex, n));
   o.rotation.x = -Math.PI / 2; o.position.set(x, y, z); parent.add(o); return o;
 }
-const signs = [];
-function makeSign(text, w, h, bg, fg, parent, x, y, z, rotY = 0) {
+const signs = []; let kennelSign = null;
+function makeSign(text0, w, h, bg, fg, parent, x, y, z, rotY = 0) {
+  let text = text0;
   const c = document.createElement('canvas'); c.width = 128; c.height = Math.round(128 * h / w);
   const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
   const draw = () => {
     const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
     g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(2, 2, c.width - 4, c.height - 4);
-    g.fillStyle = fg; g.font = FONT.replace('8px', text.length > 6 ? '11px' : '14px'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = fg; g.font = FONT.replace('8px', text.length > 10 ? '8px' : text.length > 6 ? '11px' : '14px'); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, c.width / 2, c.height / 2 + 1); tex.needsUpdate = true;
   };
   draw(); signs.push(draw);
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
-  o.position.set(x, y, z); o.rotation.y = rotY; parent.add(o); return o;
+  o.position.set(x, y, z); o.rotation.y = rotY; o.userData.setText = t => { text = t; draw(); }; parent.add(o); return o;
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => signs.forEach(f => f()));
 
@@ -324,7 +330,7 @@ function buildProps() {
   box(k, 0.5, 0.12, 0.5, C.lgrey, -1.4, 0.06, 0.9); box(k, 0.4, 0.04, 0.4, C.brown, -1.4, 0.13, 0.9);
   // табличка на двух стойках перед будкой: на стенке её перекрывал скат крыши (нижний край крыши ≈ 0,95 м)
   box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.2); box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.9);
-  makeSign('ПЁС', 1.0, 0.4, C.night, C.yellow, k, -1.3, 0.95, -0.55, -Math.PI / 2);
+  kennelSign = makeSign(dogName().toUpperCase(), 1.0, 0.4, C.night, C.yellow, k, -1.3, 0.95, -0.55, -Math.PI / 2);
   solid(13.7, -14.0, 15.3, -12.4, 1.3); solid(15.65, -13.05, 15.8, -12.25, 1.2);
   reg('kennel', k, 2.6);
 
@@ -596,7 +602,7 @@ const SENS = 0.0022;
 const active = () => started && !shopOpen && !modalOpen && !mailOpen && (locked || FREE);
 let rotIdle = 0;
 addEventListener('keydown', e => {
-  if (!started) return;
+  if (!started || (e.target && e.target.tagName === 'INPUT')) return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
@@ -612,7 +618,7 @@ addEventListener('keydown', e => {
   else if (e.code === 'KeyG') releaseLeash();
   else if (e.code === 'Space') jump();
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => { if (e.target && e.target.tagName === 'INPUT') return; keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 addEventListener('mousemove', e => {
   if (!locked || !active()) return;
@@ -701,7 +707,7 @@ function releaseLeash() {
 }
 function petDog() {
   if (!ST.dog) return;
-  if (dist2(player.x, player.z, dog.x, dog.z) > 3.2) { toast('ПЁС СЛИШКОМ ДАЛЕКО'); return; }
+  if (dist2(player.x, player.z, dog.x, dog.z) > 3.2) { toast(dogName().toUpperCase() + ' СЛИШКОМ ДАЛЕКО'); return; }
   S.happy = Math.min(100, S.happy + 35); qTrack('pet');
   emit(dog.x, 1.0, dog.z, 8, [C.pink, C.red], 1.2, 0.08, 1.1);
   floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.pet();
@@ -1022,8 +1028,8 @@ function renderTracker() {
 
 // ---------- письма из деревни Овсянка ----------
 const LETTERS = [
-  { at: 3,   who: 'Староста Ермолай', text: 'Дорогой стригаль! Зима близко, а в Овсянке ни одного тёплого носка. Говорят, у вас целое стадо. Остригите сколько сможете, на рынке за шерсть заплатят монетой.' },
-  { at: 15,  who: 'Бабушка Матрёна', text: 'Внучек, прялка скрипит, ждёт шерсти. Присылай побольше: свяжу варежки всей деревне. И пса гладь, если он у тебя есть. Собаки такое чувствуют.' },
+  { at: 3,   who: 'Староста Ермолай', text: '{Дорогой|Дорогая} {имя}! Зима близко, а в Овсянке ни одного тёплого носка. Говорят, у вас целое стадо. Остригите сколько сможете, на рынке за шерсть заплатят монетой.' },
+  { at: 15,  who: 'Бабушка Матрёна', text: '{Внучек|Внучка}, прялка скрипит, ждёт шерсти. Присылай побольше: свяжу варежки всей деревне. И пса гладь, если он у тебя есть. Собаки такое чувствуют.' },
   { at: 40,  who: 'Ваня, 8 лет', text: 'Здравствуйте! Мама говорит, вы стрижёте быстрее всех. А можно потрогать золотую овцу? Я слышал, такие бывают. Правда, это не сказка?' },
   { at: 80,  who: 'Кузнец Прохор', text: 'Ножницы затупятся, несите, наточу. А вообще приглядитесь к бритвенному станку, штука стоящая. На инструменте не экономят.' },
   { at: 140, who: 'Торговка Зинаида', text: 'Шерсть у вас загляденье, беру всё. Совет: стригите ровно, без пропусков, и ритмично, одним махом. Рука не дрожит, а цена растёт.' },
@@ -1095,19 +1101,19 @@ function showPaper(from, title, text, extraHtml = '') {
 }
 function showTutor(id) {
   const t = TMAP[id], first = S.tut[id] === 1; S.tut[id] = 2; Sound.place();
-  showPaper(t.who, 'ПИСЬМО: ' + t.title, t.text);
+  showPaper(t.who, 'ПИСЬМО: ' + t.title, tx(t.text));
   if (first) { toast('ОТКРЫТА НОВАЯ ВОЗМОЖНОСТЬ'); save(); }
 }
-function showLetter(i) { const l = LETTERS[i]; S.readL[i] = true; Sound.place(); showPaper(l.who, '', l.text); }
+function showLetter(i) { const l = LETTERS[i]; S.readL[i] = true; Sound.place(); showPaper(l.who, '', tx(l.text)); }
 function showQuest(id) {
   const q = QMAP[id], a = S.q.active[id]; S.q.seen[id] = true; Sound.place();
   const stages = q.stages.map((s, i) => { const nd = a ? a.need[i] : needFor(q)[i], tm = (a ? a.tm : timeFor(q))[i]; const what = s.t === 'buy' ? (ITEMS.find(x => x.id === s.id) || {}).name + ' ур. ' + nd : QTYPE[s.t] + ': ' + (s.t === 'combo' ? '×' + nd : s.t === 'sell' ? fmt(nd, true) : nd);
     return `<div class="qrow">${q.stages.length > 1 ? (s.name || 'Этап ' + (i + 1)) + ': ' : 'Условие: '}${what}${tm ? ' · на это ' + Math.round(tm / 60) + ' мин' : ''}</div>`; }).join('');
   const info = stages + `<div class="qrow">Награда: ${rewardText(q)}</div>` + (q.kind === 'champ' ? `<div class="qrow">Сезон ${(S.q.season || 0) + 1}. Проигрыш ничего не отнимает.</div>` : '');
   const btn = S.q.offered[id] ? `<button id="mail-accept" data-id="${id}">${q.stages.length ? 'ПРИНЯТЬ ЗАДАНИЕ' : 'ПРОЧИТАНО'}</button>` : '';
-  showPaper(q.who, (q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : q.kind === 'story' ? 'СЮЖЕТ: ' : 'ЗАДАНИЕ: ') + q.title, qFill(q, a), info + btn);
+  showPaper(q.who, (q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : q.kind === 'story' ? 'СЮЖЕТ: ' : 'ЗАДАНИЕ: ') + q.title, tx(qFill(q, a)), info + btn);
 }
-function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; e.new = false; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, q.done + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
+function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; e.new = false; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, tx(q.done) + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
 $('mail').addEventListener('click', e => {
   if (e.target.id === 'mail-close' || e.target.id === 'mail-close2') return closeMail();
   if (e.target.id === 'mail-back') return showMailList();
@@ -1370,7 +1376,7 @@ function frameUI() {
   ctxInfo = active() ? context() : null;
   const pr = $('prompt');
   if (ctxInfo) { pr.textContent = (ctxInfo.noKey ? '' : '[E] ') + ctxInfo.label; pr.style.display = 'block'; }
-  else if (active() && ST.dog && dist2(player.x, player.z, dog.x, dog.z) < 3.0) { pr.textContent = '[F] ПОГЛАДИТЬ ПСА'; pr.style.display = 'block'; }
+  else if (active() && ST.dog && dist2(player.x, player.z, dog.x, dog.z) < 3.0) { pr.textContent = '[F] ПОГЛАДИТЬ: ' + dogName().toUpperCase(); pr.style.display = 'block'; }
   else if (active() && focusStation()) { pr.textContent = '[Z/X] или КОЛЁСИКО — ПОВЕРНУТЬ ОВЦУ'; pr.style.display = 'block'; }
   else pr.style.display = 'none';
   const ring = $('ring');
@@ -1387,6 +1393,21 @@ function showModal(title, html) {
   modalOpen = true; try { document.exitPointerLock(); } catch (e) {}
   $('modal-title').textContent = title; $('modal-body').innerHTML = html; $('modal').classList.remove('hidden'); syncLockHint();
 }
+// ---------- ввод имени собаки ----------
+let nameMode = false;
+function cleanName(v, max, fallback) { v = String(v || '').replace(/[<>&"]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); return v || fallback; }
+function openNameBox(title, cur, max) {
+  modalOpen = true; nameMode = true; try { document.exitPointerLock(); } catch (e) {}
+  $('namebox-t').textContent = title; const inp = $('namebox-in'); inp.maxLength = max; inp.value = cur === 'Пёс' ? '' : cur; inp.placeholder = cur;
+  $('namebox').classList.remove('hidden'); syncLockHint(); setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+function closeNameBox(save) {
+  if (save) { S.dogName = cleanName($('namebox-in').value, 12, S.dogName || 'Бобик'); if (kennelSign) kennelSign.userData.setText(dogName().toUpperCase()); toast('ПИТОМЦА ЗОВУТ: ' + dogName().toUpperCase()); Sound.pet(); }
+  nameMode = false; modalOpen = false; $('namebox').classList.add('hidden'); relock(); syncLockHint();
+}
+$('namebox-ok').addEventListener('click', () => closeNameBox(true));
+$('namebox-no').addEventListener('click', () => closeNameBox(false));
+$('namebox-in').addEventListener('keydown', e => { if (e.code === 'Enter') { e.preventDefault(); closeNameBox(true); } else if (e.code === 'Escape') { e.preventDefault(); closeNameBox(false); } });
 function closeModal() { modalOpen = false; $('modal').classList.add('hidden'); relock(); syncLockHint(); }
 $('modal-ok').addEventListener('click', closeModal);
 
@@ -1408,7 +1429,7 @@ function buy(id) {
   if (S.coins < cost) { Sound.error(); return; }
   S.coins -= cost; S.levels[id] = l + 1; Sound.buy();
   calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
-  if (id === 'dog') { dog.x = player.x + 1; dog.z = player.z + 1; S.happy = 50; toast('ПЁС СО ВАМИ! ГЛАДЬТЕ ЕГО [F]'); }
+  if (id === 'dog') { dog.x = player.x + 1; dog.z = player.z + 1; S.happy = 50; toast('ЩЕНОК СО ВАМИ! ГЛАДЬТЕ ЕГО [F]'); closePanel(true); openNameBox('КАК НАЗОВЁТЕ ЩЕНКА?', 'Бобик', 12); }
   if (id === 'jump') toast('НАЖИМАЙТЕ ПРОБЕЛ — ПРЫЖОК!');
   if (id === 'conv') toast(CONV[l + 1].n.toUpperCase() + ' ПОСТРОЕН!');
   if (id === 'auto') {
@@ -1494,7 +1515,8 @@ function renderPanel() {
       <div class="rowb"><button class="buy" data-sheep="1" ${can1 ? '' : 'disabled'} title="Цена: ${exact(price)} · у вас: ${exact(S.coins)}">КУПИТЬ ОВЦУ ${fmt(price, true)}</button></div>
       </div></div>`;
   })();
-  const list = sheepCard + P.items.map(id => {
+  const nameCard = curPanel === 'kennel' && lvl('dog') > 0 ? `<div class="kcard"><img class="ic" src="${iconURL('dog')}"><span>ИМЯ ПИТОМЦА</span><b>${dogName().replace(/[<>&]/g, '')}</b><button data-rename="dog">ПЕРЕИМЕНОВАТЬ</button></div>` : '';
+  const list = nameCard + sheepCard + P.items.map(id => {
     const it = ITEMS.find(i => i.id === id);
     const l = lvl(it.id), maxed = l >= it.max, lock = !maxed ? itemLock(it) : null, gated = lock === 'ЖДИТЕ ПИСЬМО';
     const cost = maxed ? 0 : it.cost(l), can = !maxed && !lock && S.coins >= cost;
@@ -1515,6 +1537,7 @@ function renderPanel() {
   $('shop-coins').textContent = fmt(S.coins); $('shop-coins').title = 'Точно: ' + exact(S.coins);
 }
 $('shop').addEventListener('click', e => {
+  if (e.target.closest('[data-rename]')) { closePanel(true); openNameBox('ИМЯ ПИТОМЦА', dogName(), 12); return; }
   const ab = e.target.closest('[data-atm]'); if (ab) { if (!ab.disabled && !ab.classList.contains('hold')) atmAct(ab.dataset.atm); return; }
   const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
@@ -1538,7 +1561,7 @@ function updateHUD(dt) {
   $('h-tool').textContent = TOOLS[lvl('tool')].n.toUpperCase();
   $('h-combo').textContent = combo.n >= 3 ? '×' + comboMult().toFixed(1) : '×1.0';
   const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
-  $('h-happy-wrap').style.display = ST.dog ? '' : 'none';
+  $('h-happy-wrap').style.display = ST.dog ? '' : 'none'; $('h-dogname').textContent = dogName().toUpperCase();
   $('h-happy').style.width = S.happy + '%';
   renderTracker();
   { const left = atmLeft(), paid = BUYOUT - left; $('debt-t').textContent = left <= 0 ? 'ФЕРМА ВАША!' : fmt(paid) + ' / ' + fmt(BUYOUT); $('debt-l').textContent = left <= 0 ? 'ВЫКУП ЗАВЕРШЁН' : 'ВЫКУП ФЕРМЫ'; $('debt').classList.toggle('done', left <= 0); $('debt-bar').firstChild.style.width = Math.min(100, paid / BUYOUT * 100) + '%'; $('debt').title = 'Осталось погасить: ' + num(left); }
@@ -1580,7 +1603,7 @@ function initWorld() {
   inited = true;
 }
 // ---------- главное меню ----------
-const menu = { items: ['m-new', 'm-load', 'm-exit'], sel: 0, confirm: false, bye: false };
+const menu = { items: ['m-new', 'm-load', 'm-exit'], sel: 0, confirm: false, bye: false, hero: false };
 function menuEnabled(id) { return id !== 'm-load' || !!peekSave(); }
 function menuRender() {
   const sv = peekSave();
@@ -1594,13 +1617,24 @@ function menuMove(d) {
   for (let k = 0; k < menu.items.length; k++) { menu.sel = (menu.sel + d + menu.items.length) % menu.items.length; if (menuEnabled(menu.items[menu.sel])) break; }
   menuRender();
 }
-function begin(mode) {
+function begin(mode, hero) {
   if (started) return;
   if (mode === 'load' && !peekSave()) return;
   if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
-  menu.confirm = false; initWorld(); document.body.classList.add('playing'); start();
+  menu.confirm = false; initWorld();
+  if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm' } : { name: 'Стригаль', gender: 'm' };
+  document.body.classList.add('playing'); start();
 }
-function menuNew() { if (peekSave()) { menu.confirm = true; menuRender(); } else begin('new'); }
+// ---------- экран персонажа (имя и пол) ----------
+let heroG = 'm';
+function heroPick(g) { heroG = g; document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.classList.toggle('sel', b.dataset.g === g)); $('hero-pic').src = iconURL(g === 'f' ? 'hero_f' : 'hero_m'); }
+function showHero() { menu.confirm = false; menuRender(); menu.hero = true; $('hero').classList.remove('hidden'); heroPick(heroG); const i = $('hero-name'); i.value = ''; setTimeout(() => i.focus(), 30); }
+function heroBack() { menu.hero = false; $('hero').classList.add('hidden'); }
+function heroOk() { const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'); menu.hero = false; $('hero').classList.add('hidden'); begin('new', { name, gender: heroG }); }
+document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.addEventListener('click', () => heroPick(b.dataset.g)));
+$('hero-ok').addEventListener('click', heroOk); $('hero-back').addEventListener('click', heroBack);
+$('hero-name').addEventListener('keydown', e => { if (e.code === 'Enter') { e.preventDefault(); heroOk(); } else if (e.code === 'Escape') { e.preventDefault(); heroBack(); } });
+function menuNew() { if (peekSave()) { menu.confirm = true; menuRender(); } else showHero(); }
 function menuExit() {
   try { window.close(); } catch (e) {}
   // вкладку, открытую пользователем, браузер закрыть скриптом не даёт: показываем экран прощания
@@ -1610,7 +1644,7 @@ function toMenu() { save(); inited = false; location.reload(); }   // прогр
 $('m-new').addEventListener('click', menuNew);
 $('m-load').addEventListener('click', () => begin('load'));
 $('m-exit').addEventListener('click', menuExit);
-$('m-yes').addEventListener('click', () => begin('new'));
+$('m-yes').addEventListener('click', () => showHero());
 $('m-no').addEventListener('click', () => { menu.confirm = false; menuRender(); });
 $('bye-back').addEventListener('click', () => { menu.bye = false; $('bye').classList.add('hidden'); });
 $('btn-menu').addEventListener('click', toMenu);
@@ -1619,9 +1653,10 @@ $('lock-menu').addEventListener('click', e => { e.stopPropagation(); toMenu(); }
 ['m-new', 'm-load', 'm-exit'].forEach((id, i) => $(id).addEventListener('mouseenter', () => { if (menuEnabled(id)) { menu.sel = i; menuRender(); } }));
 addEventListener('keydown', e => {
   if (started) return;
+  if (menu.hero) return;          // экран персонажа: ввод имени и клавиши обрабатывает сам экран
   e.stopImmediatePropagation();   // клавиши меню не должны попадать в игровой обработчик (иначе Enter закроет вводную модалку)
   if (menu.bye) { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); $('bye-back').click(); } return; }
-  if (menu.confirm) { if (e.code === 'KeyY') { e.preventDefault(); begin('new'); } else if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); $('m-no').click(); } return; }   // Enter = отмена: стирание только осознанно
+  if (menu.confirm) { if (e.code === 'KeyY') { e.preventDefault(); showHero(); } else if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); $('m-no').click(); } return; }   // Enter = отмена: стирание только осознанно
   if (e.code === 'ArrowDown' || e.code === 'KeyS') { e.preventDefault(); menuMove(1); }
   else if (e.code === 'ArrowUp' || e.code === 'KeyW') { e.preventDefault(); menuMove(-1); }
   else if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); $(menu.items[menu.sel]).click(); }

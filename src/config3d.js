@@ -195,6 +195,8 @@ const ICONS = {
   shepherd: ['..........', '.ggggggg..', 'gwwwwwwgg.', 'gwkkkkwgo.', 'gwwwwwwgo.', '.ggggggg.o', '.........o'],
   nose:  ['.aa..aa...', '.aa..aa...', '..........', 'aa.aaaa.aa', 'aa.aaaa.aa', '..aaaaaa.y', '..aaaaaayy', '...aaaa..y'],
   treats: ['..........', '.ww....ww.', 'wwwwwwwwww', 'wwwwwwwwww', '.ww....ww.'],
+  hero_m: ['...yyyy...', '.yyyyyyyy.', '..aaaaaa..', '..akaaka..', '..aaaaaa..', '...aaaa...', '..bbbbbb..', '.bbbbbbbb.', '.bb.bb.bb.', '..bb..bb..'],
+  hero_f: ['...yyyy...', '.yyyyyyyy.', 'n.aaaaaa.n', 'n.akaaka.n', 'n.aaaaaa.n', '..n.aa.n..', '..pppppp..', '.pppppppp.', '.pppppppp.', '..pp..pp..'],
   coin:  ['..........', '...yyyy...', '..yoooyy..', '.yoyyyoyy.', '.yoyooyoy.', '.yoyooyoy.', '.yoyyyoyy.', '..yoooyy..', '...yyyy...'],
   sheep: ['..........', '..wwww....', '.wwwwwwdd.', 'wwwwwwwddd', 'wwwwwwwdd.', '.wwwwww...', '..k.k.k...', '..k.k.k...'],
   pasture: ['..e..e..e.', '..e.ee.ee.', '.ee.ee.ee.', '.eeeleeeee', 'eeeeeeeeee', 'nnnnnnnnnn', 'nnnnnnnnnn'],
