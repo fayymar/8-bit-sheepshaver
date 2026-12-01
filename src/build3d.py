@@ -73,6 +73,7 @@ body='''
       <p>Прогресс сохранён в этом браузере.<br>Браузер не даёт игре закрыть вкладку сам, закройте её вручную.</p>
       <button class="mbtn" id="bye-back">В МЕНЮ</button>
     </div></div>
+    <div id="softhint" class="hidden">КЛИК — ПРОДОЛЖИТЬ</div>
     <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ<br><button id="lock-menu">В ГЛАВНОЕ МЕНЮ</button></div></div>
   </div>
 </div>
@@ -106,6 +107,7 @@ extra='''
 body:not(.playing) #hud { visibility:hidden; }
 #bye { z-index:6; } #bye > div { background:var(--night); border:4px solid var(--yellow); padding:22px 28px; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
 #bye h3 { margin:0; color:var(--yellow); font-size:16px; } #bye p { margin:0; line-height:2; font-size:10px; color:var(--lgrey); }
+#softhint { position:absolute; bottom:46px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.85); color:var(--lime); padding:5px 10px; font-size:9px; pointer-events:none; z-index:3; animation:blink 1.2s steps(2) infinite; }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }

@@ -104,6 +104,7 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 body:not(.playing) #hud { visibility:hidden; }
 #bye { z-index:6; } #bye > div { background:var(--night); border:4px solid var(--yellow); padding:22px 28px; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
 #bye h3 { margin:0; color:var(--yellow); font-size:16px; } #bye p { margin:0; line-height:2; font-size:10px; color:var(--lgrey); }
+#softhint { position:absolute; bottom:46px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.85); color:var(--lime); padding:5px 10px; font-size:9px; pointer-events:none; z-index:3; animation:blink 1.2s steps(2) infinite; }
 #lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }
@@ -216,6 +217,7 @@ body:not(.playing) #hud { visibility:hidden; }
       <p>Прогресс сохранён в этом браузере.<br>Браузер не даёт игре закрыть вкладку сам, закройте её вручную.</p>
       <button class="mbtn" id="bye-back">В МЕНЮ</button>
     </div></div>
+    <div id="softhint" class="hidden">КЛИК — ПРОДОЛЖИТЬ</div>
     <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ<br><button id="lock-menu">В ГЛАВНОЕ МЕНЮ</button></div></div>
   </div>
 </div>
@@ -606,9 +608,9 @@ const QUESTS = [
     done: 'Ловко! Держите награду.',
     stages: [{ t: 'combo', n: () => Math.max(1.3, Math.min(3.2, +(1 + (ST.comboMax - 1) * 0.7).toFixed(1))), time: 300 }], reward: { coins: { min: 70, sec: 240 } }, unlock: { sheared: 25 }, repeat: { cooldown: 900 } },
   { id: 'b3', kind: 'side', who: 'Ваня, 8 лет', title: 'Погладь пёсика',
-    offer: 'Пёсик скучает! Погладьте его: {n} раз.',
-    done: 'Пёсик счастлив! Спасибо!',
-    stages: [{ t: 'pet', n: 5 }], reward: { coins: { min: 80, sec: 120 } }, unlock: { dog: 1 }, repeat: { cooldown: 1200 } },
+    offer: 'Я знаю секрет! Чем счастливее пёс, тем выше стоимость шерсти: так сказал папа. Погладьте пёсика (клавиша F) {n} раз, и шкала «ПЁС» вверху заполнится.',
+    done: 'Пёсик виляет хвостом! Теперь шерсть берут дороже, пока он счастлив. Гладьте его почаще: без ласки он быстро грустнеет.',
+    stages: [{ t: 'pet', n: 5 }], reward: { coins: { min: 80, sec: 120 } }, unlock: { dog: 1 } },
   { id: 'b4', kind: 'side', who: 'Учитель Аристарх', title: 'Школьная ярмарка',
     offer: 'Школе нужна шерсть для уроков труда. Выручите на рынке монет: {n} за {t} минут.',
     done: 'Дети в восторге! Вот ваша награда.',
@@ -679,7 +681,13 @@ const S = { coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
-  S.q = Object.assign({ active: {}, done: {}, offered: {}, seen: {}, cd: {}, season: 0, inbox: [] }, S.q || {});
+  const hadQ = !!S.q;
+  S.q = Object.assign({ active: {}, done: {}, offered: {}, seen: {}, cd: {}, season: 0, inbox: [], last: {}, tier: {} }, S.q || {});
+  if (!S.q.last) S.q.last = {}; if (!S.q.tier) S.q.tier = {};
+  // золотые овцы появляются только после задания о золоте; сохранения до заданий и с уже принятым заданием сохраняют золото
+  if (!S.flags) S.flags = {};
+  for (const id in S.q.active) { const a = S.q.active[id]; if (!a.tm && QMAP[id]) a.tm = timeFor(QMAP[id]); }   // сохранения до этой версии
+  if (!S.flags.gold && ((!hadQ && S.sheared > 0) || ['s5', 'b5'].some(id => S.q.done[id] || S.q.active[id]))) S.flags.gold = true;
   // сколько овец у игрока: новая игра = 5; старое сохранение сохраняет прежнее стадо (было 20 + 6·уровень загона)
   if (S.owned == null) S.owned = (S.sheared > 0 || S.coins > 0 || Object.keys(S.levels || {}).length) ? 20 + 6 * ((S.levels || {}).pen || 0) : CFG.START_SHEEP;
 }
@@ -713,7 +721,7 @@ function calcStats() {
     price: BREEDS[lvl('breed')].m * STALLS[lvl('stall')].m * SHOPS[lvl('shop')].m * (1 + happyBonus) * (auto ? 1.25 : 1),
     regrow: CFG.REGROW_BASE / (1 + 0.3 * lvl('pasture')),
     penCap: CFG.PEN_START + CFG.PEN_STEP * lvl('pen'),
-    golden: 0.02 + 0.015 * lvl('nose'),
+    golden: S.flags.gold ? 0.02 + 0.015 * lvl('nose') : 0,       // до принятия «золотого» задания золотых овец нет
     helpers: lvl('helper'),
     // подмастерье: скорость по инструменту + ПОЛОВИНА ваших «Острых лезвий» (+15% за ур.) и «Ширины захвата» (+12% за ур.)
     helperRate: (0.27 + 0.15 * lvl('tool')) * (1 + 0.5 * 0.15 * lvl('sharp')) * (1 + 0.5 * 0.12 * lvl('wide')) * (auto ? 2 : 1),
@@ -1207,9 +1215,9 @@ addEventListener('keydown', e => {
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
   keys[e.code] = true;
   if (e.repeat) return;
-  if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL') closeMail(); return; }
-  if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) closeModal(); return; }
-  if (shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') closePanel(); return; }
+  if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL') { closeMail(); softAfterEsc(e); } return; }
+  if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) { closeModal(); softAfterEsc(e); } return; }
+  if (shopOpen) { if (e.code === 'Escape' || e.code === 'KeyE') { closePanel(); softAfterEsc(e); } return; }
   if (e.code === 'KeyL') openMail();
   else if (e.code === 'KeyM') { Sound.toggle(); S.muted = Sound.muted; toast(Sound.muted ? 'ЗВУК ВЫКЛ' : 'ЗВУК ВКЛ'); }
   else if (e.code === 'KeyE') interact();
@@ -1225,6 +1233,7 @@ addEventListener('mousemove', e => {
 });
 addEventListener('mousedown', e => {
   if (e.button !== 0) return;
+  if (softResume && !locked && started && !e.target.closest('#hud')) { relock(); return; }     // первый клик после Esc только возвращает управление
   mouse.down = true;
   if (active() && hov && hov.click && !aimed) openObject(hov.id);     // «тап» по объекту
 });
@@ -1232,8 +1241,20 @@ addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 addEventListener('wheel', e => { if (active()) rotateFocus(Math.sign(e.deltaY) * 0.45 * ST.tabRot); }, { passive: true });
 document.addEventListener('contextmenu', e => e.preventDefault());
 function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && document.pointerLockElement !== cv) cv.requestPointerLock(); } catch (e) {} }
-document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; syncLockHint(); });
-function syncLockHint() { $('lockhint').classList.toggle('hidden', !started || locked || FREE || shopOpen || modalOpen || mailOpen); }
+// Esc не считается браузером «действием пользователя», поэтому захват мыши после закрытия окна через Esc не возвращается сам.
+// Вместо большой плашки показываем маленькую подсказку; клик по сцене возвращает управление.
+let softResume = false;
+function softAfterEsc(e) {
+  if (e.code !== 'Escape') return;
+  softResume = true; syncLockHint();
+  setTimeout(() => { if (locked) softResume = false; syncLockHint(); }, 250);
+}
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === cv; if (locked) softResume = false; syncLockHint(); });
+function syncLockHint() {
+  const idle = !started || locked || FREE || shopOpen || modalOpen || mailOpen;
+  $('lockhint').classList.toggle('hidden', idle || softResume);
+  $('softhint').classList.toggle('hidden', idle || !softResume);
+}
 $('lockhint').addEventListener('mousedown', e => { e.stopPropagation(); relock(); });
 
 // ---------- прыжок ----------
@@ -1293,7 +1314,7 @@ function releaseLeash() {
 }
 function petDog() {
   if (!ST.dog) return;
-  if (dist2(player.x, player.z, dog.x, dog.z) > 2.6) { toast('ПЁС СЛИШКОМ ДАЛЕКО'); return; }
+  if (dist2(player.x, player.z, dog.x, dog.z) > 3.2) { toast('ПЁС СЛИШКОМ ДАЛЕКО'); return; }
   S.happy = Math.min(100, S.happy + 35); qTrack('pet');
   emit(dog.x, 1.0, dog.z, 8, [C.pink, C.red], 1.2, 0.08, 1.1);
   floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.pet();
@@ -1483,6 +1504,17 @@ function pruneLogs() { const lim = gclock - 600; while (salesLog.length && sales
 function incomeRate() { pruneLogs(); if (salesLog.length < 2) return 0; return salesLog.reduce((a, e) => a + e.c, 0) / Math.max(60, gclock - salesLog[0].t); }
 function ratePerMin() { pruneLogs(); if (shearLog.length < 3) return 1.2; return clamp(shearLog.length / Math.max(60, gclock - shearLog[0]) * 60, 0.6, 30); }
 const needOf = s => typeof s.n === 'function' ? s.n() : s.n;
+// повторяемое задание не легче предыдущего: цель растёт после каждого выполнения, время сжимается (до 60%)
+const QSTEP = { shear: v => v + 1, clean: v => v + 1, combo: v => +(v + 0.1).toFixed(1), sell: v => Math.round(v * 1.08) };
+const QCAP = { shear: () => 40, clean: () => 8, combo: () => Math.max(1.3, +(ST.comboMax * 0.95).toFixed(1)), sell: () => Infinity };
+function needFor(q) {
+  return q.stages.map((s, i) => {
+    let n = needOf(s); const last = q.repeat && S.q.last[q.id] ? S.q.last[q.id][i] : null;
+    if (last != null && QSTEP[s.t]) n = Math.max(n, last, Math.min(QCAP[s.t](), QSTEP[s.t](last)));
+    return n;
+  });
+}
+function timeFor(q) { const k = q.repeat ? Math.max(0.6, Math.pow(0.94, S.q.tier[q.id] || 0)) : 1; return q.stages.map(s => s.time ? Math.round(s.time * k) : 0); }
 function qUnlocked(q) {
   const u = q.unlock || {};
   return !(u.after && !u.after.every(id => S.q.done[id])) && !(u.sheared && S.sheared < u.sheared) && !(u.dog && lvl('dog') < u.dog) && !(u.tool != null && lvl('tool') < u.tool);
@@ -1509,7 +1541,8 @@ function acceptQuest(id) {
   const q = QMAP[id]; if (!q || !S.q.offered[id]) return;
   if (!q.stages.length) { delete S.q.offered[id]; completeQuest(q); return; }         // информационное письмо: «принять» = прочитать
   if (Object.keys(S.q.active).length >= 3) { toast('УЖЕ 3 АКТИВНЫХ ЗАДАНИЯ: ВЫПОЛНИТЕ ИЛИ ДОЖДИТЕСЬ'); Sound.error(); return; }
-  S.q.active[id] = { stage: 0, p: 0, t: 0, need: q.stages.map(needOf) };
+  if (q.stages.some(s => s.t === 'gold')) S.flags.gold = true;                                          // с этого момента золотые овцы могут появляться
+  S.q.active[id] = { stage: 0, p: 0, t: 0, need: needFor(q), tm: timeFor(q) };
   delete S.q.offered[id]; startStage(id); toast('ЗАДАНИЕ ПРИНЯТО: ' + q.title.toUpperCase()); Sound.place(); save();
 }
 function qTrack(type, val = 1) {
@@ -1539,8 +1572,9 @@ function showReward(q, parts) {
   box.appendChild(el); setTimeout(() => el.remove(), 6900);
   const hc = $('h-coins').parentElement; hc.classList.remove('gain'); void hc.offsetWidth; hc.classList.add('gain'); setTimeout(() => hc.classList.remove('gain'), 1600);
 }
-function completeQuest(q) {
+function completeQuest(q, need) {
   S.q.done[q.id] = (S.q.done[q.id] || 0) + 1;
+  if (q.repeat && need) { S.q.last[q.id] = need; S.q.tier[q.id] = (S.q.tier[q.id] || 0) + 1; }
   const r = q.reward || {}, parts = rewardParts(q), plain = [];
   if (r.coins) { S.coins += questCoins(q); plain.push(fmt(questCoins(q)) + ' монет'); }
   if (r.sheep) { for (let i = 0; i < (r.sheep.n || 1); i++) addSheep(r.sheep.kind); plain.push((r.sheep.n > 1 ? r.sheep.n + ' овцы: ' : 'овца: ') + SHEEP_KINDS[r.sheep.kind].n.toLowerCase()); }
@@ -1560,15 +1594,15 @@ function tickQuests(dt) {
     a.t += dt;
     if (a.p >= a.need[a.stage] - 1e-9) {
       a.stage++;
-      if (a.stage >= q.stages.length) { delete S.q.active[id]; completeQuest(q); }
+      if (a.stage >= q.stages.length) { delete S.q.active[id]; completeQuest(q, a.need); }
       else { startStage(id); toast('РАУНД ПРОЙДЕН! ДАЛЬШЕ: ' + (q.stages[a.stage].name || '').toUpperCase()); Sound.done(); }
-    } else if (st.time && a.t > st.time) failQuest(id);
+    } else if (a.tm[a.stage] && a.t > a.tm[a.stage]) failQuest(id);
   }
   qTimer -= dt; if (qTimer <= 0) { qTimer = 1; checkQuests(); }
 }
 const qFill = (q, a) => {
-  const need = a ? a.need : q.stages.map(needOf), s0 = q.stages.find(s => s.time);
-  return q.offer.replace('{n}', q.stages[0] ? (q.stages[0].t === 'combo' ? '×' + need[0] : q.stages[0].t === 'sell' ? fmt(need[0], true) : need[0]) : '').replace('{t}', s0 ? Math.round(s0.time / 60) : '').replace('{season}', (S.q.season || 0) + 1);
+  const need = a ? a.need : needFor(q), tms = a ? a.tm : timeFor(q), s0 = tms.find(t => t);
+  return q.offer.replace('{n}', q.stages[0] ? (q.stages[0].t === 'combo' ? '×' + need[0] : q.stages[0].t === 'sell' ? fmt(need[0], true) : need[0]) : '').replace('{t}', s0 ? Math.round(s0 / 60) : '').replace('{season}', (S.q.season || 0) + 1);
 };
 function fmtProg(st, p, need) { return st.t === 'combo' ? `×${p.toFixed(1)} / ×${need}` : st.t === 'sell' ? `${fmt(p)} / ${fmt(need, true)}` : `${Math.floor(p)} / ${need}`; }
 const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
@@ -1579,9 +1613,9 @@ function rewardText(q) {
 const QTYPE = { shear: 'остричь овец', clean: 'чистых стрижек подряд', combo: 'комбо', gold: 'золотых овец', pet: 'погладить пса', sell: 'монет с продажи', own: 'овец у вас', buy: 'улучшение' };
 function renderTracker() {
   const el = $('qtrack'), ids = Object.keys(S.q.active);
-  const html = ids.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage], left = st.time ? ' · ' + mmss(Math.max(0, st.time - a.t)) : '';
+  const html = ids.map(id => { const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage], left = a.tm[a.stage] ? ' · ' + mmss(Math.max(0, a.tm[a.stage] - a.t)) : '';
     const what = st.t === 'buy' ? (ITEMS.find(i => i.id === st.id) || {}).name : QTYPE[st.t];
-    return `<div class="qt${st.time && st.time - a.t < 30 ? ' hot' : ''}"><b>${q.title}${q.stages.length > 1 ? ' (' + (a.stage + 1) + '/' + q.stages.length + ')' : ''}</b><br>${what}: ${fmtProg(st, a.p, a.need[a.stage])}${left}<br><span class="qrw">Награда: ${rewardParts(q).map(p => p.text.replace('+', '')).join(' + ') || 'нет'}</span></div>`; }).join('');
+    return `<div class="qt${a.tm[a.stage] && a.tm[a.stage] - a.t < 30 ? ' hot' : ''}"><b>${q.title}${q.stages.length > 1 ? ' (' + (a.stage + 1) + '/' + q.stages.length + ')' : ''}</b><br>${what}: ${fmtProg(st, a.p, a.need[a.stage])}${left}<br><span class="qrw">Награда: ${rewardParts(q).map(p => p.text.replace('+', '')).join(' + ') || 'нет'}</span></div>`; }).join('');
   if (el._h !== html) { el.innerHTML = html; el._h = html; } el.style.display = ids.length ? '' : 'none';
 }
 
@@ -1639,8 +1673,8 @@ function showPaper(from, title, text, extraHtml = '') {
 function showLetter(i) { const l = LETTERS[i]; S.readL[i] = true; Sound.place(); showPaper(l.who, '', l.text); }
 function showQuest(id) {
   const q = QMAP[id], a = S.q.active[id]; S.q.seen[id] = true; Sound.place();
-  const stages = q.stages.map((s, i) => { const nd = a ? a.need[i] : needOf(s); const what = s.t === 'buy' ? (ITEMS.find(x => x.id === s.id) || {}).name + ' ур. ' + nd : QTYPE[s.t] + ': ' + (s.t === 'combo' ? '×' + nd : s.t === 'sell' ? fmt(nd, true) : nd);
-    return `<div class="qrow">${q.stages.length > 1 ? (s.name || 'Этап ' + (i + 1)) + ': ' : 'Условие: '}${what}${s.time ? ' · на это ' + Math.round(s.time / 60) + ' мин' : ''}</div>`; }).join('');
+  const stages = q.stages.map((s, i) => { const nd = a ? a.need[i] : needFor(q)[i], tm = (a ? a.tm : timeFor(q))[i]; const what = s.t === 'buy' ? (ITEMS.find(x => x.id === s.id) || {}).name + ' ур. ' + nd : QTYPE[s.t] + ': ' + (s.t === 'combo' ? '×' + nd : s.t === 'sell' ? fmt(nd, true) : nd);
+    return `<div class="qrow">${q.stages.length > 1 ? (s.name || 'Этап ' + (i + 1)) + ': ' : 'Условие: '}${what}${tm ? ' · на это ' + Math.round(tm / 60) + ' мин' : ''}</div>`; }).join('');
   const info = stages + `<div class="qrow">Награда: ${rewardText(q)}</div>` + (q.kind === 'champ' ? `<div class="qrow">Сезон ${(S.q.season || 0) + 1}. Проигрыш ничего не отнимает.</div>` : '');
   const btn = S.q.offered[id] ? `<button id="mail-accept" data-id="${id}">${q.stages.length ? 'ПРИНЯТЬ ЗАДАНИЕ' : 'ПРОЧИТАНО'}</button>` : '';
   showPaper(q.who, (q.kind === 'champ' ? 'ЧЕМПИОНАТ: ' : q.kind === 'story' ? 'СЮЖЕТ: ' : 'ЗАДАНИЕ: ') + q.title, qFill(q, a), info + btn);
@@ -1705,10 +1739,20 @@ function update(dt, now) {
 
   // пёс
   if (ST.dog && dog.mesh) {
-    const bx = -Math.sin(player.yaw), bz = -Math.cos(player.yaw);
-    const tx = player.x - bx * 1.4 + bz * 0.8, tz = player.z - bz * 1.4 - bx * 0.8;
-    const d = dist2(tx, tz, dog.x, dog.z); dog.moving = d > 0.5;
-    if (dog.moving) { const sp = Math.min(d * 3, ST.move * 1.3); dog.x += (tx - dog.x) / d * sp * dt; dog.z += (tz - dog.z) / d * sp * dt; dog.ang = angLerp(dog.ang, Math.atan2(tz - dog.z, tx - dog.x), Math.min(1, dt * 8)); }
+    // пёс следует за вашим положением, а не за взглядом: держится в 1,3–3,2 м и не перебегает за спину при каждом повороте;
+    // когда вы остановились, подходит поближе, чтобы его можно было погладить; вплотную не лезет
+    const pd = dist2(player.x, player.z, dog.x, dog.z), dx = dog.x - player.x, dz = dog.z - player.z, k = Math.max(pd, 0.05);
+    dog.idle = player.moving ? 0 : (dog.idle || 0) + dt;
+    if (!dog.chase) {
+      if (pd > 3.2) { dog.chase = true; dog.stop = 1.7; }
+      else if (dog.idle > 1.2 && pd > 1.6) { dog.chase = true; dog.stop = 1.3; }
+    }
+    dog.moving = false;
+    if (dog.chase) {
+      if (pd <= dog.stop + 0.12) dog.chase = false;
+      else { const sp = Math.min((pd - dog.stop) * 2.5 + 0.3, ST.move * 1.15); dog.x -= dx / k * sp * dt; dog.z -= dz / k * sp * dt; dog.moving = true; dog.ang = angLerp(dog.ang, Math.atan2(-dz, -dx), Math.min(1, dt * 8)); }
+    } else if (pd < 1.0) { dog.x += dx / k * 1.6 * dt; dog.z += dz / k * 1.6 * dt; dog.moving = true; }
+    else dog.ang = angLerp(dog.ang, Math.atan2(-dz, -dx), Math.min(1, dt * 3));
     S.happy = Math.max(0, S.happy - (100 / 60) * (1 - 0.25 * lvl('treats')) * dt);
   }
 
@@ -1896,7 +1940,7 @@ function frameUI() {
   ctxInfo = active() ? context() : null;
   const pr = $('prompt');
   if (ctxInfo) { pr.textContent = (ctxInfo.noKey ? '' : '[E] ') + ctxInfo.label; pr.style.display = 'block'; }
-  else if (active() && ST.dog && dist2(player.x, player.z, dog.x, dog.z) < 2.4) { pr.textContent = '[F] ПОГЛАДИТЬ ПСА'; pr.style.display = 'block'; }
+  else if (active() && ST.dog && dist2(player.x, player.z, dog.x, dog.z) < 3.0) { pr.textContent = '[F] ПОГЛАДИТЬ ПСА'; pr.style.display = 'block'; }
   else if (active() && focusStation()) { pr.textContent = '[Z/X] или КОЛЁСИКО — ПОВЕРНУТЬ ОВЦУ'; pr.style.display = 'block'; }
   else pr.style.display = 'none';
   const ring = $('ring');
@@ -1923,7 +1967,7 @@ function canBuy(it) {
   return l < it.max && !(it.req && it.req()) && S.coins >= it.cost(l);
 }
 function openPanel(id) {
-  curPanel = id; shopOpen = true; $('shop').classList.remove('hidden');
+  softResume = false; curPanel = id; shopOpen = true; $('shop').classList.remove('hidden');
   try { document.exitPointerLock(); } catch (e) {}
   renderPanel(); syncLockHint(); Sound.place();
 }
