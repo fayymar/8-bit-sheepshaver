@@ -103,7 +103,19 @@ const WEAR = [
 ];
 const WEAR_MAP = Object.fromEntries(WEAR.map(w => [w.id, w]));
 // Достижения: заготовка. Ачивки будут придуманы позже; стенд в сарае уже показывает пустые ячейки.
-const ACHIEVEMENTS = [];     // { id, name, desc, icon } — добавлять сюда
+// Условия проверяются в game3d.js (ACH_TESTS) по id; счётчики событий лежат в S.stat.
+const ACHIEVEMENTS = [
+  { id: 'first',    name: 'Первая стрижка',   desc: 'Остричь первую овцу',                        icon: 'tool0' },
+  { id: 'golden',   name: 'Золотое руно',      desc: 'Остричь золотую овцу',                       icon: ['sheep', { w: '#ffec27', d: '#ffa300' }] },
+  { id: 'clean',    name: 'Чистюля',           desc: '5 чистых стрижек подряд, без пропусков',    icon: 'sharp' },
+  { id: 'rhythm',   name: 'В ритме',           desc: 'Разогнать серию стрижки до ×2',              icon: 'rhythm' },
+  { id: 'friend',   name: 'Лучший друг',       desc: 'Погладить пса 25 раз',                       icon: 'dog' },
+  { id: 'tranche',  name: 'Первый транш',      desc: 'Внести первые деньги в выкуп фермы',         icon: 'coin' },
+  { id: 'fashion',  name: 'Модник',            desc: 'Надеть вещи во всех пяти ячейках',           icon: 'w_hat' },
+  { id: 'hundred',  name: 'Сотня',             desc: 'Остричь 100 овец',                           icon: 'sheep' },
+  { id: 'million',  name: 'Миллионер',         desc: 'Накопить 1 000 000 монет разом',             icon: 'coin' },
+  { id: 'owner',    name: 'Хозяин фермы',      desc: 'Полностью выкупить ферму',                   icon: 'auto' },
+];
 const needDog = () => (lvl('dog') < 1 ? 'Сначала купите щенка' : null);
 
 // ---------- панели (у каждого объекта в мире своя) ----------

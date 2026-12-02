@@ -56,7 +56,7 @@ function setGfx(q) {
 }
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { gfx: 'high', equip: null, wear: {}, wearOwned: {}, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { stat: {}, gfx: 'high', equip: null, wear: {}, wearOwned: {}, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -815,7 +815,7 @@ function releaseLeash() {
 function petDog() {
   if (!ST.dog) return;
   if (dist2(player.x, player.z, dog.x, dog.z) > 3.2) { toast(dogName().toUpperCase() + ' СЛИШКОМ ДАЛЕКО'); return; }
-  S.happy = Math.min(100, S.happy + 35); qTrack('pet');
+  S.happy = Math.min(100, S.happy + 35); qTrack('pet'); statInc('pets');
   emit(dog.x, 1.0, dog.z, 8, [C.pink, C.red], 1.2, 0.08, 1.1);
   floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.pet();
 }
@@ -889,7 +889,7 @@ function cutCube(v, i, by, st) {
   _cd.set(v.pts[i].x, v.pts[i].y, v.pts[i].z); v.g.updateMatrixWorld(true); v.g.localToWorld(_cd);
   const cols = v.golden ? [C.yellow, C.orange, C.white] : [C.white, C.lgrey, C.white];
   if (by === 1) {
-    combo.n += WOOL_TOTAL / v.N; combo.t = ST.comboWin; v.manual++; if (S.q) qTrack('combo', comboMult());
+    combo.n += WOOL_TOTAL / v.N; combo.t = ST.comboWin; v.manual++; if (S.q) qTrack('combo', comboMult()); statMax('comboMax', comboMult());
     S.wool = Math.min(ST.cap, S.wool + u * comboMult());
     emit(_cd.x, _cd.y, _cd.z, 3, cols, 1.6, 0.07, 1.0);
     if (Math.floor(combo.n / 10) !== Math.floor((combo.n - WOOL_TOTAL / v.N) / 10)) floater(_cd.x, _cd.y + 0.2, _cd.z, '×' + comboMult().toFixed(1), C.orange);
@@ -959,6 +959,7 @@ function finishSheep(st) {
   S.sheared++; shearLog.push(gclock); Sound.bleat();
   const cleanShear = v.manual >= v.N * 0.86;
   qTrack('shear'); qTrack('clean', cleanShear); if (wasGold) qTrack('gold');
+  if (wasGold) statInc('gold'); S.stat.cleanRun = cleanShear ? (S.stat.cleanRun || 0) + 1 : 0; statMax('cleanBest', S.stat.cleanRun); checkAch();
   emit(st.x, 1.6, st.z, 14, [C.white, C.pink], 2, 0.08, 1);
   if (cleanShear) {
     const bonus = Math.round(WOOL_TOTAL * 0.5 * (wasGold ? CFG.GOLD_MULT : 1) * v.kindMult);
@@ -1647,6 +1648,36 @@ function buy(id) {
   }
   save(); renderPanel();
 }
+// ---------- достижения ----------
+// счётчики событий (S.stat) и проверка условий; новое достижение показывает всплывающую карточку и сохраняется
+const statInc = (k, n = 1) => { if (!S.stat) S.stat = {}; S.stat[k] = (S.stat[k] || 0) + n; };
+const statMax = (k, v) => { if (!S.stat) S.stat = {}; if (v > (S.stat[k] || 0)) S.stat[k] = v; };
+const ACH_TESTS = {
+  first:   () => S.sheared >= 1,
+  golden:  () => (S.stat.gold || 0) >= 1,
+  clean:   () => (S.stat.cleanBest || 0) >= 5,
+  rhythm:  () => (S.stat.comboMax || 0) >= 2,
+  friend:  () => (S.stat.pets || 0) >= 25,
+  tranche: () => (S.paid || 0) > 0,
+  fashion: () => WEAR_SLOTS.every(sl => S.wear && S.wear[sl.id]),
+  hundred: () => S.sheared >= 100,
+  million: () => S.coins >= 1000000,
+  owner:   () => !!S.flags.bought,
+};
+function checkAch(silent) {
+  if (!S.ach) S.ach = {}; if (!S.stat) S.stat = {};
+  for (const a of ACHIEVEMENTS) {
+    if (S.ach[a.id] || !ACH_TESTS[a.id] || !ACH_TESTS[a.id]()) continue;
+    S.ach[a.id] = Date.now();
+    if (!silent) showAch(a);
+  }
+}
+function showAch(a) {
+  const box = $('reward'), el = document.createElement('div'); el.className = 'rw ach-pop';
+  el.innerHTML = `<div class="rt">ДОСТИЖЕНИЕ ПОЛУЧЕНО</div><div class="rl"><img src="${iconURL(a.icon)}" alt=""><span>${a.name.toUpperCase()}</span></div><div class="rq" style="margin:8px 0 0">${a.desc}</div>`;
+  box.appendChild(el); setTimeout(() => el.remove(), 6900); Sound.win(); save();
+  const got = ACHIEVEMENTS.filter(x => S.ach[x.id]).length; toast('ДОСТИЖЕНИЯ: ' + got + ' ИЗ ' + ACHIEVEMENTS.length);
+}
 // ---------- инвентарь, гардероб, достижения ----------
 const eqTool = () => S.equip != null ? Math.min(S.equip, lvl('tool')) : lvl('tool');
 function wearBuffs() {
@@ -1702,7 +1733,7 @@ function renderWear() {
 }
 function renderAch() {
   const done = ACHIEVEMENTS.filter(a => S.ach && S.ach[a.id]).length;
-  const cells = ACHIEVEMENTS.length ? ACHIEVEMENTS.map(a => { const got = !!(S.ach && S.ach[a.id]); return `<div class="ach${got ? ' got' : ''}"><img class="ic" src="${iconURL(a.icon || 'w_charm')}" alt=""><b>${got ? a.name : '???'}</b><small>${got ? a.desc : 'Не получено'}</small></div>`; }).join('')
+  const cells = ACHIEVEMENTS.length ? ACHIEVEMENTS.map(a => { const got = !!(S.ach && S.ach[a.id]); return `<div class="ach${got ? ' got' : ''}"><img class="ic" src="${iconURL(a.icon || 'w_charm')}" alt=""><b>${a.name}</b><small>${a.desc}</small><i>${got ? 'ПОЛУЧЕНО' : 'не получено'}</i></div>`; }).join('')
     : Array.from({ length: 12 }, () => `<div class="ach"><img class="ic" src="${iconURL('w_charm')}" alt=""><b>???</b><small>Скоро</small></div>`).join('');
   const html = `<div class="atm"><div class="atm-sum">${ACHIEVEMENTS.length ? `ПОЛУЧЕНО ${done} ИЗ ${ACHIEVEMENTS.length}` : 'ЗДЕСЬ БУДУТ НАГРАДЫ ЗА ДОСТИЖЕНИЯ. СКОРО!'}</div><div class="ach-grid">${cells}</div></div>`;
   const lEl = $('shop-list'); if (lEl._h !== html) { lEl.innerHTML = html; lEl._h = html; }
@@ -1838,7 +1869,7 @@ function updateHUD(dt) {
   const un = unread(); $('btn-letters').textContent = 'ПОЧТА' + (un ? ' +' + un : ''); $('btn-letters').classList.toggle('blink', un > 0);
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none'; $('h-dogname').textContent = dogName().toUpperCase();
   $('h-happy').style.width = S.happy + '%';
-  renderTracker(); tutTick();
+  renderTracker(); tutTick(); checkAch();
   { const left = atmLeft(), paid = BUYOUT - left; $('debt-t').textContent = left <= 0 ? 'ФЕРМА ВАША!' : fmt(paid) + ' / ' + fmt(BUYOUT); $('debt-l').textContent = left <= 0 ? 'ВЫКУП ЗАВЕРШЁН' : 'ВЫКУП ФЕРМЫ'; $('debt').classList.toggle('done', left <= 0); $('debt-bar').firstChild.style.width = Math.min(100, paid / BUYOUT * 100) + '%'; $('debt').title = 'Осталось погасить: ' + num(left); }
   $('h-auto').style.display = ST.auto ? '' : 'none'; $('h-auto').textContent = 'АВТОФЕРМА: ВКЛ'; $('h-auto').title = 'Подмастерья ×2 быстрее, конвейер ×2 чаще, цена шерсти +25%';
   if (shopOpen) renderPanel();
@@ -1864,7 +1895,7 @@ function frame(now) {
 }
 function start() {
   if (started) return; started = true;
-  $('title').classList.add('hidden'); Sound.setMuted(!!S.muted); Sound.init(); Sound.setMusic(!S.musicOff); applyVolumes(); setGfx(new URLSearchParams(location.search).get('q') || S.gfx || 'high'); fit();
+  $('title').classList.add('hidden'); checkAch(true); Sound.setMuted(!!S.muted); Sound.init(); Sound.setMusic(!S.musicOff); applyVolumes(); setGfx(new URLSearchParams(location.search).get('q') || S.gfx || 'high'); fit();
   $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
   relock(); syncLockHint();
   if (!S.sheared && !S.coins && !S.flags.intro) {
