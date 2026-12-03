@@ -1061,12 +1061,15 @@ function offerQuest(q) {
 }
 // Спокойный темп (медитативная игра): после любого предложенного задания следующее сюжетное приходит не раньше, чем через
 // QUEST_GAP_STORY секунд игры, побочное и чемпионат не раньше QUEST_GAP_SIDE; одновременно ждут ответа не больше двух побочных.
-const QUEST_GAP_STORY = 120, QUEST_GAP_SIDE = 900, SIDE_PENDING_MAX = 2;
+const QUEST_GAP_STORY = 120, QUEST_GAP_SIDE = 900, SIDE_PENDING_MAX = 2, QUEST_IDLE_STORY = 20;
+// Если у игрока нет ни принятого, ни ожидающего сюжетного задания, следующее приходит через QUEST_IDLE_STORY секунд, а не через полные
+// две минуты: иначе после быстрого выполнения игрок минуты сидит без цели и не понимает, что делать.
+const storyBusy = () => Object.keys(S.q.active).some(id => QMAP[id].kind === 'story') || Object.keys(S.q.offered).some(id => QMAP[id].kind === 'story');
 function checkQuests() {
   const side = Object.keys(S.q.offered).filter(id => QMAP[id].kind === 'side').length;
   for (const q of QUESTS) {
     if (q.kind === 'side' && side >= SIDE_PENDING_MAX) continue;
-    if (S.q.since < (q.kind === 'story' ? QUEST_GAP_STORY : QUEST_GAP_SIDE)) continue;
+    if (S.q.since < (q.kind === 'story' ? (S.q.free >= QUEST_IDLE_STORY ? 0 : QUEST_GAP_STORY) : QUEST_GAP_SIDE)) continue;
     if (qAvailable(q) && qUnlocked(q)) { offerQuest(q); return; }       // не больше одного предложения за раз
   }
 }
@@ -1126,7 +1129,7 @@ function completeQuest(q, need) {
   save();
 }
 function tickQuests(dt) {
-  gclock += dt; S.q.since += dt;
+  gclock += dt; S.q.since += dt; S.q.free = storyBusy() ? 0 : (S.q.free || 0) + dt;
   for (const id in S.q.cd) { S.q.cd[id] -= dt; if (S.q.cd[id] <= 0) delete S.q.cd[id]; }
   for (const id of Object.keys(S.q.active)) {
     const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; if (!st) continue;
