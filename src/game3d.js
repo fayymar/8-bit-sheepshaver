@@ -696,7 +696,7 @@ const keys = {}, mouse = { down: false };
 let pauseOpenEarly = false;
 let started = false, shopOpen = false, modalOpen = false, mailOpen = false, locked = false, FREE = false;
 const SENS = 0.0022;
-const active = () => started && !shopOpen && !modalOpen && !mailOpen && !pauseOpen && (locked || FREE);
+const active = () => started && !shopOpen && !modalOpen && !mailOpen && !pauseOpen && (locked || FREE || softResume);
 let rotIdle = 0;
 addEventListener('keydown', e => {
   if (!started || (e.target && e.target.tagName === 'INPUT')) return;
@@ -725,7 +725,9 @@ addEventListener('keyup', e => { if (e.target && e.target.tagName === 'INPUT') r
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
 addEventListener('mousemove', e => {
   if (!locked || !active()) return;
-  const sens = SENS * (S.sens || 1); player.yaw -= e.movementX * sens; player.pitch = clamp(player.pitch - e.movementY * sens, -1.35, 1.35); tutLook += (Math.abs(e.movementX) + Math.abs(e.movementY)) * sens;
+  if (performance.now() - lockAt < 120) return;                      // первые мс после захвата Chrome даёт «скачок» movementX
+  const mx = clamp(e.movementX, -140, 140), my = clamp(e.movementY, -140, 140);
+  const sens = SENS * (S.sens || 1); player.yaw -= mx * sens; player.pitch = clamp(player.pitch - my * sens, -1.35, 1.35); tutLook += (Math.abs(mx) + Math.abs(my)) * sens;
 });
 addEventListener('mousedown', e => {
   if (e.button !== 0) return;
@@ -736,18 +738,19 @@ addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) mouse.down = false; });
 addEventListener('wheel', e => { if (active()) rotateFocus(Math.sign(e.deltaY) * 0.45 * ST.tabRot); }, { passive: true });
 document.addEventListener('contextmenu', e => e.preventDefault());
-function relock() { try { if (started && !shopOpen && !modalOpen && !mailOpen && !pauseOpen && document.pointerLockElement !== cv) { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }
+function relock() { try { if (performance.now() < escGuard) return; if (started && !shopOpen && !modalOpen && !mailOpen && !pauseOpen && document.pointerLockElement !== cv) { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } } catch (e) {} }
 // Esc не считается браузером «действием пользователя», поэтому захват мыши после закрытия окна через Esc не возвращается сам.
 // Вместо большой плашки показываем маленькую подсказку; клик по сцене возвращает управление.
-let softResume = false;
+let softResume = false, escGuard = 0, lockAt = 0;
 function softAfterEsc(e) {
   if (e.code !== 'Escape') return;
+  escGuard = performance.now() + 600;       // Esc закрыл окно: не просим захват сразу и не открываем паузу от «эха» Esc
   softResume = true; syncLockHint();
   setTimeout(() => { if (locked) softResume = false; syncLockHint(); }, 250);
 }
 document.addEventListener('pointerlockchange', () => {
-  const was = locked; locked = document.pointerLockElement === cv; if (locked) softResume = false;
-  if (was && !locked && started && !shopOpen && !modalOpen && !mailOpen && !FREE && !pauseOpen) openPause();      // Esc в игре: меню паузы
+  const was = locked; locked = document.pointerLockElement === cv; if (locked) { softResume = false; lockAt = performance.now(); }
+  if (was && !locked && started && !shopOpen && !modalOpen && !mailOpen && !FREE && !pauseOpen && performance.now() >= escGuard) openPause();      // Esc в игре: меню паузы
   syncLockHint();
 });
 function syncLockHint() {
@@ -1554,9 +1557,9 @@ function openPause() {
   clearInterval(pauseT); pauseT = setInterval(updatePauseSave, 500);
 }
 function closePause(viaEsc) {
-  if (!pauseOpen) return; pauseOpen = false; clearInterval(pauseT); $('pause').classList.add('hidden'); relock();
-  if (viaEsc) { softResume = true; setTimeout(() => { if (locked) softResume = false; syncLockHint(); }, 250); }
-  syncLockHint();
+  if (!pauseOpen) return; pauseOpen = false; clearInterval(pauseT); $('pause').classList.add('hidden');
+  if (viaEsc) { escGuard = performance.now() + 600; softResume = true; setTimeout(() => { if (locked) softResume = false; syncLockHint(); }, 250); }
+  relock(); syncLockHint();
 }
 function updatePauseSave() { const el = $('pause-save'); if (el) el.textContent = lastSave ? Math.max(0, Math.round((performance.now() - lastSave) / 1000)) + ' с назад' : 'только что'; }
 const volOf = k => Math.round((S.vol && S.vol[k] != null ? S.vol[k] : 1) * 100);
