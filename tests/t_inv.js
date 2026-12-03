@@ -56,7 +56,7 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>__game.closePanel(true));
   // --- достижения
   await p.evaluate(()=>__game.openPanel('ach')); await p.waitForTimeout(300);
-  ok('стенд достижений: 12 пустых ячеек «Скоро»', await p.evaluate(()=>document.querySelectorAll('.ach').length===12 && /СКОРО/.test(document.getElementById('shop-list').textContent)));
+  ok('стенд достижений: 10 ячеек', await p.evaluate(()=>document.querySelectorAll('.ach').length===10));
   await p.screenshot({path:require('os').tmpdir()+'/ach.png'});
   await p.evaluate(()=>__game.closePanel(true));
   // сохранение вещей

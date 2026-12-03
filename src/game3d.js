@@ -10,7 +10,7 @@ const GFX = { high: { w: 960, h: 540, shadow: 3072 }, mid: { w: 640, h: 360, sha
 let RW = VW, RH = VH;
 const C = {
   night: '#1d2b53', plum: '#7e2553', green: '#008751', brown: '#ab5236', dgrey: '#5f574f',
-  lgrey: '#c2c3c7', white: '#fff1e8', red: '#ff004d', orange: '#ffa300', yellow: '#ffec27',
+  lgrey: '#c2c3c7', white: '#fff1e8', red: '#ff004d', brick: '#a8483a', orange: '#ffa300', yellow: '#ffec27',
   lime: '#00e436', blue: '#29adff', lav: '#83769c', pink: '#ff77a8', peach: '#ffccaa',
   grass2: '#12a156', grass3: '#0b7a41', wood: '#8a4326', woodL: '#c97a4a', hay: '#c9a04a', hay2: '#a8832f', dirt: '#d9b77e',
   skin: '#ff9fc0', cyan: '#7df9ff',
@@ -332,12 +332,12 @@ function buildBarn() {
   const g = new THREE.Group(); g.position.set(19, 0, -12); scene.add(g);
   box(g, 11.8, 0.06, 11.8, C.woodL, 0, 0.03, 0);
   for (let x = -5.5; x <= 5.5; x += 1.1) box(g, 0.05, 0.02, 11.8, C.brown, x, 0.07, 0);
-  box(g, 12, 5, 0.3, C.red, 0, 2.5, -5.85);                                  // задняя стена
-  box(g, 0.3, 5, 12, C.red, -5.85, 2.5, 0); box(g, 0.3, 5, 12, C.red, 5.85, 2.5, 0);  // боковые
-  box(g, 3.5, 5, 0.3, C.red, -4.25, 2.5, 5.85); box(g, 3.5, 5, 0.3, C.red, 4.25, 2.5, 5.85);   // фасад по краям
-  box(g, 5, 1.4, 0.3, C.red, 0, 4.3, 5.85);                                  // над проёмом
+  box(g, 12, 5, 0.3, C.brick, 0, 2.5, -5.85);                                  // задняя стена
+  box(g, 0.3, 5, 12, C.brick, -5.85, 2.5, 0); box(g, 0.3, 5, 12, C.brick, 5.85, 2.5, 0);  // боковые
+  box(g, 3.5, 5, 0.3, C.brick, -4.25, 2.5, 5.85); box(g, 3.5, 5, 0.3, C.brick, 4.25, 2.5, 5.85);   // фасад по краям
+  box(g, 5, 1.4, 0.3, C.brick, 0, 4.3, 5.85);                                  // над проёмом
   for (let x = -5.5; x <= 5.5; x += 1) { box(g, 0.07, 5, 0.04, '#c0003c', x, 2.5, -5.68); if (Math.abs(x) > 2.6) box(g, 0.07, 5, 0.04, '#c0003c', x, 2.5, 6.02); }
-  for (let k = 0; k < 6; k++) { const w = 12 * (1 - (0.5 * k + 0.25) / 3); box(g, w, 0.5, 11.9, C.red, 0, 5.25 + 0.5 * k, 0); }
+  for (let k = 0; k < 6; k++) { const w = 12 * (1 - (0.5 * k + 0.25) / 3); box(g, w, 0.5, 11.9, C.brick, 0, 5.25 + 0.5 * k, 0); }
   const r1 = box(g, 6.9, 0.35, 12.8, C.night, -3.05, 6.55, 0); r1.rotation.z = 0.45;
   const r2 = box(g, 6.9, 0.35, 12.8, C.night, 3.05, 6.55, 0); r2.rotation.z = -0.45;
   makeSign('САРАЙ', 3.6, 0.9, C.night, C.yellow, g, 0, 4.4, 6.03);
@@ -404,8 +404,8 @@ function buildMarket() {
   const mk = new THREE.Group(); mk.position.set(19.5, 0, 3.5); scene.add(mk);
   box(mk, 4, 1.05, 1.2, C.woodL, 0, 0.52, 0); box(mk, 4.1, 0.12, 1.3, C.wood, 0, 1.08, 0);
   for (const sx of [-1.9, 1.9]) for (const sz of [-0.55, 0.55]) box(mk, 0.14, 2.8, 0.14, C.wood, sx, 1.4, sz);
-  for (let i = 0; i < 8; i++) { const s = box(mk, 0.55, 0.1, 1.9, i % 2 ? C.white : C.red, -1.93 + i * 0.55, 2.85, -0.1); s.rotation.x = 0.12; }
-  box(mk, 4.4, 0.4, 0.1, C.red, 0, 2.7, -1.15);
+  for (let i = 0; i < 8; i++) { const s = box(mk, 0.55, 0.1, 1.9, i % 2 ? C.white : C.brick, -1.93 + i * 0.55, 2.85, -0.1); s.rotation.x = 0.12; }
+  box(mk, 4.4, 0.4, 0.1, C.brick, 0, 2.7, -1.15);
   box(mk, 0.7, 0.45, 0.5, C.white, -1.2, 1.38, 0); box(mk, 0.6, 0.35, 0.45, C.lgrey, -0.5, 1.33, 0.1); box(mk, 0.8, 0.5, 0.5, C.white, 0.5, 1.42, 0); box(mk, 0.5, 0.3, 0.4, C.pink, 1.3, 1.3, 0);
   const sign = makeSign('РЫНОК', 3.2, 0.8, C.night, C.yellow, mk, 0, 2.2, -0.68, Math.PI);
   solid(17.5, 2.9, 21.5, 4.1, 1.1);
@@ -416,7 +416,7 @@ function buildProps() {
   // БУДКА (справа от дорожки)
   const k = new THREE.Group(); k.position.set(14.5, 0, -13.2); k.rotation.y = Math.PI; scene.add(k);   // внутри сарая у левой стены
   box(k, 1.6, 1.0, 1.5, C.woodL, 0, 0.5, 0); box(k, 0.7, 0.75, 0.05, C.night, -0.82, 0.4, 0);
-  const a = box(k, 1.1, 0.12, 1.8, C.red, -0.45, 1.3, 0); a.rotation.z = 0.7; const b2 = box(k, 1.1, 0.12, 1.8, C.red, 0.45, 1.3, 0); b2.rotation.z = -0.7;
+  const a = box(k, 1.1, 0.12, 1.8, C.brick, -0.45, 1.3, 0); a.rotation.z = 0.7; const b2 = box(k, 1.1, 0.12, 1.8, C.brick, 0.45, 1.3, 0); b2.rotation.z = -0.7;
   box(k, 0.5, 0.12, 0.5, C.lgrey, -1.4, 0.06, 0.9); box(k, 0.4, 0.04, 0.4, C.brown, -1.4, 0.13, 0.9);
   // табличка на двух стойках перед будкой: на стенке её перекрывал скат крыши (нижний край крыши ≈ 0,95 м)
   box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.2); box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.9);
@@ -607,7 +607,29 @@ function buildStations() {
     stations.push({ x, z, i, table: t, ghost, topMat, discMat, sheep: null, incoming: null, vox: null, work: 0, col: null });
   }
 }
+// ценник следующего стола: висит над «призрачным» столом в мире
+let tableTag = null, tableTagKey = '';
+function tablePriceTick() {
+  const it = ITEMS.find(x => x.id === 'stations'), l = lvl('stations'), st = stations[ST.stations];
+  if (!tableTag) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+    const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+    tableTag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    tableTag.scale.set(2.0, 0.75, 1); tableTag.userData.c = c; scene.add(tableTag);
+  }
+  if (!st || l >= it.max) { tableTag.visible = false; return; }
+  const cost = it.cost(l), can = S.coins >= cost, key = cost + ':' + can + ':' + (ST.stations);
+  tableTag.visible = true; tableTag.position.set(st.x, 1.9, st.z);
+  if (key === tableTagKey) return; tableTagKey = key;
+  const c = tableTag.userData.c, g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 96); g.fillStyle = 'rgba(29,43,83,.92)'; g.fillRect(0, 0, 256, 96);
+  g.lineWidth = 6; g.strokeStyle = can ? '#00e436' : '#ffec27'; g.strokeRect(3, 3, 250, 90);
+  g.textAlign = 'center'; g.fillStyle = '#c2c3c7'; g.font = 'bold 22px monospace'; g.fillText('ЕЩЁ ОДИН СТОЛ', 128, 34);
+  g.fillStyle = can ? '#00e436' : '#ffec27'; g.font = 'bold 34px monospace'; g.fillText(fmt(cost) + ' МОН.', 128, 74);
+  tableTag.material.map.needsUpdate = true;
+}
 function syncStations() {
+  tableTagKey = '';
   stations.forEach((st, i) => {
     const on = i < ST.stations;
     st.table.visible = on; st.ghost.visible = !on;
@@ -1438,6 +1460,7 @@ function updateTool(dt) {
 const arrowMat = flat(C.yellow), markMat = flat(C.lime), markMail = flat(C.yellow);
 const _wp = new THREE.Vector3();
 function updateVisuals(dt, now) {
+  tablePriceTick();
   const bob = player.moving ? Math.sin(player.bob) * 0.035 : 0;
   const sx = shake > 0 ? (Math.random() - 0.5) * 0.06 * shake : 0, sy = shake > 0 ? (Math.random() - 0.5) * 0.06 * shake : 0;
   camera.position.set(player.x + sx, 1.62 + player.y + bob + sy, player.z);
@@ -1879,17 +1902,23 @@ function updateHUD(dt) {
 }
 
 // ---------- запуск ----------
+const UI_K = 1.2;       // интерфейс (письма, меню, подсказки) крупнее на 20% относительно размера сцены: на 2K-мониторах мелкий шрифт тяжело читать
+let hudZ = 1;
 function fit() {
-  const hud = $('hud').offsetHeight;
-  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - hud - 4) / VH) * 8) / 8);
+  const hud = $('hud');
+  const hud1 = hud.getBoundingClientRect().height / hudZ;                 // высота шапки в «дизайнерских» пикселях
+  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - 4) / (VH + hud1)) * 8) / 8);
   const stage = $('stage'); stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
-  $('hud').style.width = VW * s + 'px';
+  hudZ = s; hud.style.zoom = s; hud.style.width = VW + 'px';
+  const r = document.documentElement.style, z2 = s * UI_K;
+  r.setProperty('--z1', s); r.setProperty('--z2', z2);
+  r.setProperty('--w2', (VW / UI_K) + 'px'); r.setProperty('--h2', (VH / UI_K) + 'px');
 }
 addEventListener('resize', fit);
 let last = performance.now();
 let hudH = 0;
 function frame(now) {
-  const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
+  const hh = Math.round($('hud').getBoundingClientRect().height); if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (started) { update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
   else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }

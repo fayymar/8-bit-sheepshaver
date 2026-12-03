@@ -12,18 +12,25 @@ eng=open(os.path.join(HERE,'music_engine.js')).read()
 ma=audio.index("  // ---- музыка:"); mb=audio.index("  const api = {")
 audio=audio[:ma]+eng+audio[mb:]
 audio=audio.replace("    init,\n","    init,\n    get musicOn() { return musicOn; },\n    setVolumes(m, mu, sf) { vMaster = m; vMusic = mu; vSfx = sf; applyVol(); },\n    setMusic(on) { musicOn = on; applyVol(); },\n    toggleMusic() { api.setMusic(!musicOn); return musicOn; },\n",1)
-audio=audio.replace("    done()  {","""    bleat() {                                  // «бэээ»: пила с вибрато через два формантных фильтра, ~0,7 с, заметно громче эффектов
-      if (!ac) return; const t = ac.currentTime, f0 = 290 + Math.random() * 70, dur = 0.7;
-      const o = ac.createOscillator(), o2 = ac.createOscillator(), lfo = ac.createOscillator(), lg = ac.createGain(), out = ac.createGain();
-      o.type = 'sawtooth'; o2.type = 'square';
-      o.frequency.setValueAtTime(f0 * 1.2, t); o.frequency.exponentialRampToValueAtTime(f0 * 0.8, t + dur);
-      o2.frequency.setValueAtTime(f0 * 0.6, t); o2.frequency.exponentialRampToValueAtTime(f0 * 0.4, t + dur);
-      lfo.frequency.value = 27; lg.gain.value = f0 * 0.09; lfo.connect(lg); lg.connect(o.frequency); lg.connect(o2.frequency);
-      const f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), f3 = ac.createBiquadFilter();
-      f1.type = 'bandpass'; f1.frequency.value = 760; f1.Q.value = 3; f2.type = 'bandpass'; f2.frequency.value = 1450; f2.Q.value = 4; f3.type = 'lowpass'; f3.frequency.value = 3200;
-      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.95, t + 0.06); out.gain.setValueAtTime(0.9, t + dur * 0.65); out.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(f1); o.connect(f2); o2.connect(f1); f1.connect(f3); f2.connect(f3); f3.connect(out); out.connect(sfxGain);
-      o.start(t); o2.start(t); lfo.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+audio=audio.replace("    done()  {","""    bleat() {                                  // «мээээ»: носовой «м»-вдох, затем дрожащее «э» (тремоло ~28 Гц), плавающая форманта, чуть хрипоты
+      if (!ac) return; const t = ac.currentTime, f0 = 300 + Math.random() * 60, dur = 0.85 + Math.random() * 0.2;
+      const o = ac.createOscillator(), vib = ac.createOscillator(), vg = ac.createGain(), trem = ac.createOscillator(), tg = ac.createGain(), amp = ac.createGain(), out = ac.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f0 * 0.86, t); o.frequency.linearRampToValueAtTime(f0 * 1.04, t + 0.16); o.frequency.linearRampToValueAtTime(f0 * 0.9, t + dur);
+      vib.frequency.value = 6.5; vg.gain.value = f0 * 0.025; vib.connect(vg); vg.connect(o.frequency);          // медленное дрожание высоты
+      trem.frequency.value = 26 + Math.random() * 6; tg.gain.value = 0.32; amp.gain.value = 0.68; trem.connect(tg); tg.connect(amp.gain);   // «рубленая» громкость: главная примета блеяния
+      const nas = ac.createBiquadFilter(), f1 = ac.createBiquadFilter(), f2 = ac.createBiquadFilter(), lp = ac.createBiquadFilter();
+      nas.type = 'bandpass'; nas.frequency.value = 280; nas.Q.value = 3;                       // носовой «м»: низкий пик, быстро закрывается
+      f1.type = 'bandpass'; f1.Q.value = 5; f1.frequency.setValueAtTime(420, t); f1.frequency.linearRampToValueAtTime(690, t + 0.2); f1.frequency.linearRampToValueAtTime(600, t + dur);
+      f2.type = 'bandpass'; f2.Q.value = 6; f2.frequency.setValueAtTime(1000, t); f2.frequency.linearRampToValueAtTime(1500, t + 0.25); f2.frequency.linearRampToValueAtTime(1350, t + dur);
+      lp.type = 'lowpass'; lp.frequency.value = 3000;
+      const nG = ac.createGain(), vG = ac.createGain(); nG.gain.setValueAtTime(1, t); nG.gain.linearRampToValueAtTime(0.0001, t + 0.18); vG.gain.setValueAtTime(0.25, t); vG.gain.linearRampToValueAtTime(1, t + 0.15);
+      o.connect(amp); amp.connect(nas); nas.connect(nG); nG.connect(lp); amp.connect(f1); amp.connect(f2); f1.connect(vG); f2.connect(vG); vG.connect(lp);
+      const nz = ac.createBufferSource(), nb = ac.createBuffer(1, Math.ceil(ac.sampleRate * dur), ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+      nz.buffer = nb; const nf = ac.createBiquadFilter(), ng = ac.createGain(); nf.type = 'bandpass'; nf.frequency.value = 1200; nf.Q.value = 1.2; ng.gain.value = 0.16; nz.connect(nf); nf.connect(ng); ng.connect(amp);   // хрипотца
+      lp.connect(out);
+      out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(1.5, t + 0.07); out.gain.setValueAtTime(1.35, t + dur * 0.6); out.gain.exponentialRampToValueAtTime(0.001, t + dur); out.connect(sfxGain);
+      o.start(t); vib.start(t); trem.start(t); nz.start(t); [o, vib, trem, nz].forEach(n => n.stop(t + dur + 0.05));
     },    jump()  { tone(300, 0.14, 'square', 0.22, 0, 420); noise(0.03, 0.12, 0, 1500); },
     ding()  { [1319, 1760, 2093].forEach((f, i) => tone(f, 0.22, 'triangle', 0.35, i * 0.12)); },
     done()  {""",1)
@@ -96,13 +103,12 @@ body='''
       <label class="hero-l">ИМЯ<input id="hero-name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Как вас зовут?"></label>
       <div id="hero-gender"><button class="mbtn sel" data-g="m">МУЖСКОЙ</button><button class="mbtn" data-g="f">ЖЕНСКИЙ</button></div>
       <div id="hero-models"></div><div id="hero-mname"></div>
-      <div class="hero-hint">Имя и пол используются в письмах деревни. Менять их потом нельзя.</div>
-      <div class="hero-btns"><button class="mbtn" id="hero-ok">НАЧАТЬ ИГРУ</button><button class="mbtn" id="hero-back">НАЗАД</button></div>
+      <div class="hero-btns"><button class="mbtn" id="hero-back">НАЗАД</button><button class="mbtn" id="hero-ok">НАЧАТЬ ИГРУ</button></div>
     </div></div>
     <div id="namebox" class="overlay hidden"><div id="namebox-box">
       <h3 id="namebox-t"></h3>
       <input id="namebox-in" maxlength="12" autocomplete="off" spellcheck="false">
-      <div class="hero-btns"><button class="mbtn" id="namebox-ok">ГОТОВО</button><button class="mbtn" id="namebox-no">ОТМЕНА</button></div>
+      <div class="hero-btns"><button class="mbtn" id="namebox-no">ОТМЕНА</button><button class="mbtn" id="namebox-ok">ГОТОВО</button></div>
     </div></div>
     <div id="bye" class="overlay hidden"><div>
       <h3>ДО ВСТРЕЧИ НА ФЕРМЕ!</h3>
@@ -117,6 +123,13 @@ body='''
 </div>
 '''
 extra='''
+/* масштаб интерфейса: оверлеи рассчитаны на сцену 960x540, при росте окна (2K и т.п.) растут вместе с ней, плюс запас K2 */
+#hud, #stage { flex-shrink:0; }
+:root { --red:#c4483f; --z1:1; --z2:1.2; --w1:960px; --h1:540px; --w2:800px; --h2:450px; }
+#stage .overlay { inset:auto; left:0; top:0; width:var(--w2); height:var(--h2); zoom:var(--z2); }
+#stage #title, #stage #comic, #stage #bye, #stage #lockhint, #stage #hero { width:var(--w1); height:var(--h1); zoom:var(--z1); }
+#stage #prompt, #stage #tut, #stage #debt, #stage #mailpop, #stage #softhint { zoom:var(--z2); }
+#stage #savemark, #stage #combo { zoom:var(--z1); }
 #stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
 #ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
@@ -169,12 +182,12 @@ body:not(.playing) #hud { visibility:hidden; }
 .atm-done { text-align:center; color:var(--lime); font-size:12px; padding:20px; }
 #hero, #namebox { z-index:6; }
 #comic { z-index:8; background:#0b0d17; }
-#comic-box { width:min(90%,900px); display:flex; flex-direction:column; gap:12px; }
+#comic-box { width:min(68%,660px); display:flex; flex-direction:column; gap:12px; }
 #comic-c { width:100%; aspect-ratio:16/9; image-rendering:auto; border:4px solid var(--yellow); background:#000; box-shadow:0 0 0 3px #000; }
 #comic-c.flash { animation:cflash .5s ease-out; } @keyframes cflash { 0%{ filter:brightness(2.2); } 100%{ filter:none; } }
 #comic-cap { min-height:62px; background:var(--night); border:3px solid #3b4573; padding:12px 16px; font-size:11px; line-height:1.9; color:var(--white); }
 #comic-bar { display:flex; gap:10px; align-items:center; } #comic-dots { flex:1; color:var(--yellow); font-size:10px; letter-spacing:2px; } #comic-bar .mbtn { font-size:9px; padding:9px 12px; }
-#hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:400px; max-width:92%; }
+#hero-box, #namebox-box { background:var(--night); border:4px solid var(--yellow); padding:20px 28px; display:flex; flex-direction:column; gap:14px; align-items:center; min-width:400px; max-width:92%; max-height:96%; overflow-y:auto; }
 #hero-box h2, #namebox-box h3 { margin:0; color:var(--yellow); font-size:14px; }
 #hero-pic { width:96px; height:128px; image-rendering:pixelated; align-self:center !important; padding:3px; }
 .hero-l { display:flex; flex-direction:column; gap:6px; color:var(--lgrey); font-size:9px; text-align:center; width:100%; }
