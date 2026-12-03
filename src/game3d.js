@@ -1905,23 +1905,17 @@ function updateHUD(dt) {
 }
 
 // ---------- запуск ----------
-const UI_K = 1.08, HUD_K = 0.81;       // интерфейс (письма, меню, подсказки) на 8% крупнее сцены, верхняя панель на 10% мельче: на 2K-мониторах мелкий шрифт тяжело читать, но и огромным он быть не должен
-let hudZ = 1;
 function fit() {
-  const hud = $('hud');
-  const hud1 = hud.getBoundingClientRect().height / hudZ;                 // высота шапки в «дизайнерских» пикселях
-  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - 4) / (VH + hud1 * HUD_K)) * 8) / 8);
+  const hud = $('hud').offsetHeight;
+  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - hud - 4) / VH) * 8) / 8);
   const stage = $('stage'); stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
-  hudZ = s * HUD_K; hud.style.zoom = hudZ; hud.style.width = (VW / HUD_K) + 'px';
-  const r = document.documentElement.style, z2 = s * UI_K;
-  r.setProperty('--z1', s); r.setProperty('--z2', z2);
-  r.setProperty('--w2', (VW / UI_K) + 'px'); r.setProperty('--h2', (VH / UI_K) + 'px');
+  $('hud').style.width = VW * s + 'px';
 }
 addEventListener('resize', fit);
 let last = performance.now();
 let hudH = 0;
 function frame(now) {
-  const hh = Math.round($('hud').getBoundingClientRect().height); if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
+  const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (started) { update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
   else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }

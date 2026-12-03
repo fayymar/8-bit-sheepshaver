@@ -76,16 +76,8 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 #modal h3 { color:var(--yellow); margin:0 0 10px; font-size:14px; }
 #modal button { margin-top:14px; font:inherit; background:var(--lime); color:var(--night); border:0; padding:8px 14px; cursor:pointer; }
 
-/* масштаб интерфейса: оверлеи рассчитаны на сцену 960x540, при росте окна (2K и т.п.) растут вместе с ней, плюс запас K2 */
+:root { --red:#c4483f; }
 #hud, #stage { flex-shrink:0; }
-:root { --red:#c4483f; --z1:1; --z2:1.08; --w1:960px; --h1:540px; --w2:889px; --h2:500px; }
-#stage .overlay { inset:auto; left:0; top:0; width:var(--w2); height:var(--h2); zoom:var(--z2); }
-#stage #title, #stage #comic, #stage #bye, #stage #lockhint, #stage #hero { width:var(--w1); height:var(--h1); zoom:var(--z1); }
-#stage #mailpop, #stage #softhint { zoom:var(--z2); }
-#stage #prompt { zoom:calc(var(--z1) * .95); }
-#stage #tut { zoom:calc(var(--z1) * .8); }
-#stage #debt { zoom:calc(var(--z1) * .85); }
-#stage #savemark, #stage #combo { zoom:var(--z1); }
 #stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
 #ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
@@ -138,7 +130,7 @@ body:not(.playing) #hud { visibility:hidden; }
 .atm-done { text-align:center; color:var(--lime); font-size:12px; padding:20px; }
 #hero, #namebox { z-index:6; }
 #comic { z-index:8; background:#0b0d17; }
-#comic-box { width:min(68%,660px); display:flex; flex-direction:column; gap:12px; }
+#comic-box { width:min(90%,900px); display:flex; flex-direction:column; gap:12px; }
 #comic-c { width:100%; aspect-ratio:16/9; image-rendering:auto; border:4px solid var(--yellow); background:#000; box-shadow:0 0 0 3px #000; }
 #comic-c.flash { animation:cflash .5s ease-out; } @keyframes cflash { 0%{ filter:brightness(2.2); } 100%{ filter:none; } }
 #comic-cap { min-height:62px; background:var(--night); border:3px solid #3b4573; padding:12px 16px; font-size:11px; line-height:1.9; color:var(--white); }
@@ -3073,23 +3065,17 @@ function updateHUD(dt) {
 }
 
 // ---------- запуск ----------
-const UI_K = 1.08, HUD_K = 0.81;       // интерфейс (письма, меню, подсказки) на 8% крупнее сцены, верхняя панель на 10% мельче: на 2K-мониторах мелкий шрифт тяжело читать, но и огромным он быть не должен
-let hudZ = 1;
 function fit() {
-  const hud = $('hud');
-  const hud1 = hud.getBoundingClientRect().height / hudZ;                 // высота шапки в «дизайнерских» пикселях
-  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - 4) / (VH + hud1 * HUD_K)) * 8) / 8);
+  const hud = $('hud').offsetHeight;
+  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - hud - 4) / VH) * 8) / 8);
   const stage = $('stage'); stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
-  hudZ = s * HUD_K; hud.style.zoom = hudZ; hud.style.width = (VW / HUD_K) + 'px';
-  const r = document.documentElement.style, z2 = s * UI_K;
-  r.setProperty('--z1', s); r.setProperty('--z2', z2);
-  r.setProperty('--w2', (VW / UI_K) + 'px'); r.setProperty('--h2', (VH / UI_K) + 'px');
+  $('hud').style.width = VW * s + 'px';
 }
 addEventListener('resize', fit);
 let last = performance.now();
 let hudH = 0;
 function frame(now) {
-  const hh = Math.round($('hud').getBoundingClientRect().height); if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
+  const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (started) { update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
   else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }

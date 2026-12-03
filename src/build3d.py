@@ -123,16 +123,8 @@ body='''
 </div>
 '''
 extra='''
-/* масштаб интерфейса: оверлеи рассчитаны на сцену 960x540, при росте окна (2K и т.п.) растут вместе с ней, плюс запас K2 */
+:root { --red:#c4483f; }
 #hud, #stage { flex-shrink:0; }
-:root { --red:#c4483f; --z1:1; --z2:1.08; --w1:960px; --h1:540px; --w2:889px; --h2:500px; }
-#stage .overlay { inset:auto; left:0; top:0; width:var(--w2); height:var(--h2); zoom:var(--z2); }
-#stage #title, #stage #comic, #stage #bye, #stage #lockhint, #stage #hero { width:var(--w1); height:var(--h1); zoom:var(--z1); }
-#stage #mailpop, #stage #softhint { zoom:var(--z2); }
-#stage #prompt { zoom:calc(var(--z1) * .95); }
-#stage #tut { zoom:calc(var(--z1) * .8); }
-#stage #debt { zoom:calc(var(--z1) * .85); }
-#stage #savemark, #stage #combo { zoom:var(--z1); }
 #stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
 #ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
@@ -185,7 +177,7 @@ body:not(.playing) #hud { visibility:hidden; }
 .atm-done { text-align:center; color:var(--lime); font-size:12px; padding:20px; }
 #hero, #namebox { z-index:6; }
 #comic { z-index:8; background:#0b0d17; }
-#comic-box { width:min(68%,660px); display:flex; flex-direction:column; gap:12px; }
+#comic-box { width:min(90%,900px); display:flex; flex-direction:column; gap:12px; }
 #comic-c { width:100%; aspect-ratio:16/9; image-rendering:auto; border:4px solid var(--yellow); background:#000; box-shadow:0 0 0 3px #000; }
 #comic-c.flash { animation:cflash .5s ease-out; } @keyframes cflash { 0%{ filter:brightness(2.2); } 100%{ filter:none; } }
 #comic-cap { min-height:62px; background:var(--night); border:3px solid #3b4573; padding:12px 16px; font-size:11px; line-height:1.9; color:var(--white); }
