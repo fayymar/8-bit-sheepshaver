@@ -128,7 +128,10 @@ extra='''
 :root { --red:#c4483f; --z1:1; --z2:1.08; --w1:960px; --h1:540px; --w2:889px; --h2:500px; }
 #stage .overlay { inset:auto; left:0; top:0; width:var(--w2); height:var(--h2); zoom:var(--z2); }
 #stage #title, #stage #comic, #stage #bye, #stage #lockhint, #stage #hero { width:var(--w1); height:var(--h1); zoom:var(--z1); }
-#stage #prompt, #stage #tut, #stage #debt, #stage #mailpop, #stage #softhint { zoom:var(--z2); }
+#stage #mailpop, #stage #softhint { zoom:var(--z2); }
+#stage #prompt { zoom:calc(var(--z1) * .95); }
+#stage #tut { zoom:calc(var(--z1) * .8); }
+#stage #debt { zoom:calc(var(--z1) * .85); }
 #stage #savemark, #stage #combo { zoom:var(--z1); }
 #stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }

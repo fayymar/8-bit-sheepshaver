@@ -1549,7 +1549,7 @@ function tutTick() {
   const T = S.tutorial, box = $('tut'); if (!T || T.done) { box.classList.add('hidden'); document.body.classList.remove('tut-on'); return; }
   while (T.step < TUT_STEPS.length && TUT_STEPS[T.step].ok()) { T.step++; Sound.ding(); toast('ШАГ ВЫПОЛНЕН: ' + T.step + ' ИЗ ' + TUT_STEPS.length); }
   if (T.step >= TUT_STEPS.length) { T.done = true; toast('ОБУЧЕНИЕ ПРОЙДЕНО! СПРАВКА: КЛАВИША H'); Sound.win(); save(); tutTick(); return; }
-  const html = `<h4>ОБУЧЕНИЕ ${T.step + 1} / ${TUT_STEPS.length}</h4>` + TUT_STEPS.map((s, i) => i < T.step ? `<div class="ts ok">${s.t.split(':')[0]}</div>` : i === T.step ? `<div class="ts cur">${s.t}</div>` : '').join('') + '<div class="th">T — ПРОПУСТИТЬ · H — СПРАВКА</div>';
+  const html = `<h4>ОБУЧЕНИЕ ${T.step + 1} / ${TUT_STEPS.length}</h4>` + `<div class="ts cur">${TUT_STEPS[T.step].t}</div>` + '<div class="th">T — ПРОПУСТИТЬ · H — СПРАВКА</div>';
   if (box._h !== html) { box.innerHTML = html; box._h = html; }
   box.classList.remove('hidden'); document.body.classList.add('tut-on');
 }

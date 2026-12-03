@@ -81,7 +81,10 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 :root { --red:#c4483f; --z1:1; --z2:1.08; --w1:960px; --h1:540px; --w2:889px; --h2:500px; }
 #stage .overlay { inset:auto; left:0; top:0; width:var(--w2); height:var(--h2); zoom:var(--z2); }
 #stage #title, #stage #comic, #stage #bye, #stage #lockhint, #stage #hero { width:var(--w1); height:var(--h1); zoom:var(--z1); }
-#stage #prompt, #stage #tut, #stage #debt, #stage #mailpop, #stage #softhint { zoom:var(--z2); }
+#stage #mailpop, #stage #softhint { zoom:var(--z2); }
+#stage #prompt { zoom:calc(var(--z1) * .95); }
+#stage #tut { zoom:calc(var(--z1) * .8); }
+#stage #debt { zoom:calc(var(--z1) * .85); }
 #stage #savemark, #stage #combo { zoom:var(--z1); }
 #stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
@@ -2714,7 +2717,7 @@ function tutTick() {
   const T = S.tutorial, box = $('tut'); if (!T || T.done) { box.classList.add('hidden'); document.body.classList.remove('tut-on'); return; }
   while (T.step < TUT_STEPS.length && TUT_STEPS[T.step].ok()) { T.step++; Sound.ding(); toast('ШАГ ВЫПОЛНЕН: ' + T.step + ' ИЗ ' + TUT_STEPS.length); }
   if (T.step >= TUT_STEPS.length) { T.done = true; toast('ОБУЧЕНИЕ ПРОЙДЕНО! СПРАВКА: КЛАВИША H'); Sound.win(); save(); tutTick(); return; }
-  const html = `<h4>ОБУЧЕНИЕ ${T.step + 1} / ${TUT_STEPS.length}</h4>` + TUT_STEPS.map((s, i) => i < T.step ? `<div class="ts ok">${s.t.split(':')[0]}</div>` : i === T.step ? `<div class="ts cur">${s.t}</div>` : '').join('') + '<div class="th">T — ПРОПУСТИТЬ · H — СПРАВКА</div>';
+  const html = `<h4>ОБУЧЕНИЕ ${T.step + 1} / ${TUT_STEPS.length}</h4>` + `<div class="ts cur">${TUT_STEPS[T.step].t}</div>` + '<div class="th">T — ПРОПУСТИТЬ · H — СПРАВКА</div>';
   if (box._h !== html) { box.innerHTML = html; box._h = html; }
   box.classList.remove('hidden'); document.body.classList.add('tut-on');
 }
