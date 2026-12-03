@@ -1999,8 +1999,7 @@ $('m-yes').addEventListener('click', () => showHero());
 $('m-no').addEventListener('click', () => { menu.confirm = false; menuRender(); });
 $('bye-back').addEventListener('click', () => { menu.bye = false; $('bye').classList.add('hidden'); });
 $('btn-menu').addEventListener('click', toMenu);
-$('lock-menu').addEventListener('mousedown', e => { e.stopPropagation(); });
-$('lock-menu').addEventListener('click', e => { e.stopPropagation(); toMenu(); });
+$('lock-go').addEventListener('click', e => { e.stopPropagation(); relock(); });
 ['m-new', 'm-load', 'm-exit'].forEach((id, i) => $(id).addEventListener('mouseenter', () => { if (menuEnabled(id)) { menu.sel = i; menuRender(); } }));
 addEventListener('keydown', e => {
   if (started) return;

@@ -118,7 +118,7 @@ body='''
     <div id="pause" class="overlay hidden"><div id="pause-box"><h2 id="pause-t">ПАУЗА</h2><div id="pause-view"></div></div></div>
     <div id="savemark">СОХРАНЕНО</div>
     <div id="softhint" class="hidden">КЛИК — ПРОДОЛЖИТЬ</div>
-    <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ<br><button id="lock-menu">В ГЛАВНОЕ МЕНЮ</button></div></div>
+    <div id="lockhint" class="overlay hidden"><div>КЛИКНИТЕ, ЧТОБЫ УПРАВЛЯТЬ МЫШЬЮ<br><button id="lock-go">ПРОДОЛЖИТЬ ИГРУ</button></div></div>
   </div>
 </div>
 '''
@@ -233,7 +233,7 @@ body.tut-on #qtrack { top:190px; }
 .wrow { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; } .wcard { background:#222a4d; border:2px solid #3b4573; padding:8px; display:flex; flex-direction:column; gap:4px; font-size:8px; } .wcard b { font-weight:normal; color:var(--white); font-size:9px; } .wcard small { color:var(--lgrey); font-size:7px; line-height:1.5; flex:1; } .wcard.own { border-color:#3c8a5a; } .wcard.on { border-color:var(--lime); background:#17402d; }
 .ach-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; } .ach { background:#222a4d; border:2px dashed #3b4573; padding:10px; display:flex; flex-direction:column; gap:4px; align-items:center; text-align:center; font-size:8px; color:var(--lgrey); opacity:.7; } .ach .ic { opacity:.35; filter:grayscale(1); } .ach b { font-weight:normal; color:#9a96b0; font-size:11px; } .ach.got { opacity:1; border-style:solid; border-color:var(--yellow); } .ach.got .ic { opacity:1; filter:none; } .ach.got b { color:var(--yellow); } .ach b { font-size:9px; } .ach i { font-style:normal; font-size:7px; color:#5f574f; } .ach.got i { color:var(--lime); }
 .rw.ach-pop { border-color:var(--yellow); box-shadow:0 0 0 3px #000, 0 0 26px rgba(255,236,39,.5); } .rw.ach-pop .rt { color:var(--yellow); }
-#lock-menu { margin-top:12px; font:inherit; font-size:9px; background:#222a4d; color:var(--white); border:2px solid #3b4573; padding:7px 10px; cursor:pointer; } #lock-menu:hover { background:var(--red); }
+#lock-go { display:block; margin:14px auto 0; font:inherit; font-size:12px; background:var(--lime); color:var(--night); border:0; border-bottom:4px solid #007a2c; padding:11px 22px; cursor:pointer; } #lock-go:hover { background:#5dff8a; }
 #reward { position:absolute; top:11%; left:50%; transform:translateX(-50%); display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; z-index:3; }
 .rw { min-width:320px; max-width:520px; background:var(--night); border:4px solid var(--lime); box-shadow:0 0 0 3px #000, 0 0 24px rgba(0,228,54,.45); padding:12px 20px; text-align:center; animation:rwpop .35s ease-out, rwout .5s 6.3s forwards; }
 .rw .rt { color:var(--lime); font-size:10px; letter-spacing:1px; } .rw .rq { color:var(--white); font-size:12px; margin:6px 0 10px; line-height:1.6; }
