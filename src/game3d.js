@@ -1248,7 +1248,7 @@ function showQuest(id) {
 }
 function showDone(i) { const e = S.q.inbox[i], q = QMAP[e.id]; e.new = false; Sound.place(); showPaper(q.who, 'ИТОГ: ' + q.title, tx(q.done) + (e.reward ? '\n\nНаграда: ' + e.reward + '.' : '')); }
 $('mail').addEventListener('click', e => {
-  if (e.target.id === 'mail-close' || e.target.id === 'mail-close2') return closeMail();
+  if (e.target.id === 'mail-close2') return closeMail();
   if (e.target.id === 'mail-back') return showMailList();
   if (e.target.id === 'mail-accept') { acceptQuest(e.target.dataset.id); return showMailList(); }
   const qb = e.target.closest('[data-q]'); if (qb) return showQuest(qb.dataset.q);
@@ -1902,14 +1902,14 @@ function updateHUD(dt) {
 }
 
 // ---------- запуск ----------
-const UI_K = 1.2;       // интерфейс (письма, меню, подсказки) крупнее на 20% относительно размера сцены: на 2K-мониторах мелкий шрифт тяжело читать
+const UI_K = 1.08, HUD_K = 0.9;       // интерфейс (письма, меню, подсказки) на 8% крупнее сцены, верхняя панель на 10% мельче: на 2K-мониторах мелкий шрифт тяжело читать, но и огромным он быть не должен
 let hudZ = 1;
 function fit() {
   const hud = $('hud');
   const hud1 = hud.getBoundingClientRect().height / hudZ;                 // высота шапки в «дизайнерских» пикселях
-  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - 4) / (VH + hud1)) * 8) / 8);
+  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - 4) / (VH + hud1 * HUD_K)) * 8) / 8);
   const stage = $('stage'); stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
-  hudZ = s; hud.style.zoom = s; hud.style.width = VW + 'px';
+  hudZ = s * HUD_K; hud.style.zoom = hudZ; hud.style.width = (VW / HUD_K) + 'px';
   const r = document.documentElement.style, z2 = s * UI_K;
   r.setProperty('--z1', s); r.setProperty('--z2', z2);
   r.setProperty('--w2', (VW / UI_K) + 'px'); r.setProperty('--h2', (VH / UI_K) + 'px');

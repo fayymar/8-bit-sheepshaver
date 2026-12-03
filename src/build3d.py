@@ -69,9 +69,9 @@ body='''
     </div>
 
     <div id="mail" class="overlay hidden"><div id="mail-box">
-      <div id="mail-head"><h3 id="mail-title">ПОЧТОВЫЙ ЯЩИК</h3><button id="mail-close">ЗАКРЫТЬ [ESC]</button></div>
+      <div id="mail-head"><h3 id="mail-title">ПОЧТОВЫЙ ЯЩИК</h3></div>
       <div id="mail-body"></div>
-      <button id="mail-close2" class="bigclose">ЗАКРЫТЬ [ПРОБЕЛ]</button>
+      <button id="mail-close2" class="bigclose">ЗАКРЫТЬ [ESC / ПРОБЕЛ]</button>
     </div></div>
 
     <div id="modal" class="overlay hidden"><div><h3 id="modal-title"></h3><div id="modal-body"></div><button id="modal-ok">ОК</button></div></div>
@@ -125,7 +125,7 @@ body='''
 extra='''
 /* масштаб интерфейса: оверлеи рассчитаны на сцену 960x540, при росте окна (2K и т.п.) растут вместе с ней, плюс запас K2 */
 #hud, #stage { flex-shrink:0; }
-:root { --red:#c4483f; --z1:1; --z2:1.2; --w1:960px; --h1:540px; --w2:800px; --h2:450px; }
+:root { --red:#c4483f; --z1:1; --z2:1.08; --w1:960px; --h1:540px; --w2:889px; --h2:500px; }
 #stage .overlay { inset:auto; left:0; top:0; width:var(--w2); height:var(--h2); zoom:var(--z2); }
 #stage #title, #stage #comic, #stage #bye, #stage #lockhint, #stage #hero { width:var(--w1); height:var(--h1); zoom:var(--z1); }
 #stage #prompt, #stage #tut, #stage #debt, #stage #mailpop, #stage #softhint { zoom:var(--z2); }
