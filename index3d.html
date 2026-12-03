@@ -267,9 +267,9 @@ body.tut-on #qtrack { top:190px; }
     <div id="qtrack" style="display:none"></div>
 
     <div id="shop" class="overlay hidden">
-      <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
+      <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span></div>
       <div id="shop-list"></div>
-      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="shop-close2" class="bigclose">ЗАКРЫТЬ [ПРОБЕЛ]</button><button id="reset">СБРОС ПРОГРЕССА</button></div>
+      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="shop-close2" class="bigclose">ЗАКРЫТЬ [ESC / ПРОБЕЛ]</button><button id="reset">СБРОС ПРОГРЕССА</button></div>
     </div>
 
     <div id="mail" class="overlay hidden"><div id="mail-box">
@@ -3038,7 +3038,7 @@ $('shop').addEventListener('click', e => {
   const ab = e.target.closest('[data-atm]'); if (ab) { if (!ab.disabled && !ab.classList.contains('hold')) atmAct(ab.dataset.atm); return; }
   const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
-  if (e.target.id === 'shop-close' || e.target.id === 'shop-close2') closePanel();
+  if (e.target.id === 'shop-close2') closePanel();
   if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
 });
 $('shop').addEventListener('mousedown', e => { const b = e.target.closest('[data-atm].hold'); if (b && !b.disabled) atmStartHold(b); });

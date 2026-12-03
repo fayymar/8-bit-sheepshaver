@@ -1873,7 +1873,7 @@ $('shop').addEventListener('click', e => {
   const ab = e.target.closest('[data-atm]'); if (ab) { if (!ab.disabled && !ab.classList.contains('hold')) atmAct(ab.dataset.atm); return; }
   const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
-  if (e.target.id === 'shop-close' || e.target.id === 'shop-close2') closePanel();
+  if (e.target.id === 'shop-close2') closePanel();
   if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
 });
 $('shop').addEventListener('mousedown', e => { const b = e.target.closest('[data-atm].hold'); if (b && !b.disabled) atmStartHold(b); });

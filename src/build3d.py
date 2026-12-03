@@ -63,9 +63,9 @@ body='''
     <div id="qtrack" style="display:none"></div>
 
     <div id="shop" class="overlay hidden">
-      <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span><button id="shop-close">ЗАКРЫТЬ [ESC]</button></div>
+      <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span></div>
       <div id="shop-list"></div>
-      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="shop-close2" class="bigclose">ЗАКРЫТЬ [ПРОБЕЛ]</button><button id="reset">СБРОС ПРОГРЕССА</button></div>
+      <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="shop-close2" class="bigclose">ЗАКРЫТЬ [ESC / ПРОБЕЛ]</button><button id="reset">СБРОС ПРОГРЕССА</button></div>
     </div>
 
     <div id="mail" class="overlay hidden"><div id="mail-box">
