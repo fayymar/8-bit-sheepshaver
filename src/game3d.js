@@ -381,23 +381,6 @@ function buildBarn() {
   solid(17, -17.4, 21, -16.2, 1.05);
   reg('bench', bench, 2.9);
   makeSign('МАГАЗИН', 2.0, 0.5, C.night, C.yellow, g, 0, 3.35, -5.66);
-
-  // МЕШОК у двери (слева)
-  const bag = new THREE.Group(); bag.position.set(14.2, 0, -10.5); bag.rotation.y = Math.PI / 2; scene.add(bag);   // внутри сарая у левой стены, лицом в центр
-  box(bag, 0.9, 1.05, 0.65, C.hay, 0, 0.52, 0); box(bag, 0.7, 0.25, 0.5, C.hay2, 0, 1.15, 0); box(bag, 0.5, 0.12, 0.12, C.brown, 0, 1.0, 0.33);
-  box(bag, 0.12, 0.5, 0.06, C.brown, -0.25, 0.6, 0.34); box(bag, 0.12, 0.5, 0.06, C.brown, 0.25, 0.6, 0.34);
-  solid(13.75, -11.0, 14.65, -10.0, 1.2);
-  reg('bag', bag, 1.9);
-  makeSign('СНАРЯЖЕНИЕ', 1.7, 0.4, C.night, C.yellow, bag, 0, 1.7, 0.1);
-
-  // ДОСКА НАЙМА (справа)
-  const board = new THREE.Group(); board.position.set(23.8, 0, -10.5); board.rotation.y = -Math.PI / 2; scene.add(board);   // внутри сарая у правой стены
-  box(board, 0.16, 2.2, 0.16, C.wood, -0.8, 1.1, 0); box(board, 0.16, 2.2, 0.16, C.wood, 0.8, 1.1, 0);
-  box(board, 1.9, 1.3, 0.1, C.woodL, 0, 1.55, 0.06);
-  box(board, 0.5, 0.6, 0.02, C.white, -0.4, 1.6, 0.13); box(board, 0.45, 0.5, 0.02, C.yellow, 0.2, 1.7, 0.13); box(board, 0.4, 0.45, 0.02, C.pink, 0.5, 1.4, 0.13);
-  makeSign('НАЙМ', 1.5, 0.4, C.night, C.yellow, board, 0, 2.45, 0.1);
-  solid(23.4, -11.4, 24.2, -9.6, 2);
-  reg('board', board, 3.0);
 }
 
 // АК45: приёмный склад (бывший рынок). Склад не прокачивается; справа от окна заметная дверь №7, закрытая до выполнения плана.
@@ -809,7 +792,7 @@ $('lockhint').addEventListener('mousedown', e => { e.stopPropagation(); relock()
 // ---------- прыжок ----------
 function jump() {
   if (!active()) return;
-  if (!ST.jump) { toast('ПРЫЖОК: КУПИТЕ В МЕШКЕ В САРАЕ'); Sound.error(); return; }
+  if (!ST.jump) { toast('ПРЫЖОК: КУПИТЕ В МАГАЗИНЕ В САРАЕ, ВКЛАДКА «ПЕРСОНАЖ»'); Sound.error(); return; }
   if (player.onGround) { player.vy = Math.sqrt(2 * GRAV * ST.jump); player.onGround = false; Sound.jump(); }
 }
 function floorAt(x, z, y) {

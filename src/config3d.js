@@ -100,7 +100,7 @@ const ACHIEVEMENTS = [
 const needDog = () => (lvl('dog') < 1 ? 'Сначала купите щенка' : null);
 
 // ---------- панели ----------
-// Единый магазин улучшений (внутри сарая) с вкладками. Верстак, мешок и доска найма — просто входы в него на нужной вкладке.
+// Единый магазин улучшений (внутри сарая) с вкладками. Прилавок «МАГАЗИН», загон, столы и будка — входы в него на нужной вкладке.
 const SHOP_TABS = [
   { id: 'tools', n: 'ИНСТРУМЕНТЫ',   items: ['tool'] },
   { id: 'cut',   n: 'СТРИЖКА',       items: ['width', 'blades', 'rhythm'] },
@@ -112,7 +112,7 @@ const SHOP_TABS = [
   { id: 'auto',  n: 'АВТОМАТИЗАЦИЯ', items: ['helpers', 'logistics', 'auto'] },
   { id: 'wear',  n: 'ОДЕЖДА',        items: [], wear: true },
 ];
-const SHOP_ENTRY = { bench: 'tools', bag: 'char', board: 'auto', pen: 'sheep', tables: 'equip', kennel: 'pet' };   // объект фермы -> вкладка единого магазина
+const SHOP_ENTRY = { bench: 'tools', pen: 'sheep', tables: 'equip', kennel: 'pet' };   // объект фермы -> вкладка единого магазина
 const PANELS = {
   shop:    { title: 'МАГАЗИН УЛУЧШЕНИЙ', sub: 'Сарай: всё для фермы в одном месте', icon: 'tool0', items: [] },
   kennel:  { title: 'БУДКА',        sub: 'Питомец',                      icon: 'dog',      items: [] },

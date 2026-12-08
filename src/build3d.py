@@ -76,8 +76,8 @@ body='''
     </div></div>
 
     <div id="fin" class="overlay hidden"><div id="fin-box"><h3 id="fin-t"></h3><div id="fin-body"></div><div id="fin-btns"></div></div></div>
-    <div id="credits" class="overlay hidden"><div id="credits-in"></div><button id="credits-skip" class="mbtn">ПРОПУСТИТЬ [ESC]</button></div>
-    <div id="gallery" class="overlay hidden"><div id="gallery-box"><h2>КОНЦОВКИ</h2><div id="gallery-list"></div><button id="gallery-back" class="mbtn">НАЗАД</button></div></div>
+    <div id="credits" class="overlay hidden" style="z-index:50"><div id="credits-in"></div><button id="credits-skip" class="mbtn">ПРОПУСТИТЬ [ESC]</button></div>
+    <div id="gallery" class="overlay hidden" style="z-index:40"><div id="gallery-box"><h2>КОНЦОВКИ</h2><div id="gallery-list"></div><button id="gallery-back" class="mbtn">НАЗАД</button></div></div>
     <div id="modal" class="overlay hidden"><div><h3 id="modal-title"></h3><div id="modal-body"></div><button id="modal-ok">ОК</button></div></div>
 
     <div id="title" class="overlay">

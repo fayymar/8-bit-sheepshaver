@@ -15,6 +15,11 @@ const { chromium } = require('playwright');
   await p.keyboard.press('ArrowDown'); s=await st(); ok('цикл обратно на «Новая игра»', s.sel===0);
   ok('сохранение в меню не создаётся', await p.evaluate(k=>localStorage.getItem(k)===null,KEY));
   await p.evaluate(()=>dispatchEvent(new Event('beforeunload'))); ok('beforeunload в меню не пишет пустой S', await p.evaluate(k=>localStorage.getItem(k)===null,KEY));
+  // галерея концовок открывается ПОВЕРХ меню, а не под ним
+  await p.click('#m-gal'); await p.waitForTimeout(200);
+  ok('галерея концовок поверх главного меню', await p.evaluate(()=>{ const g=document.getElementById('gallery'); const r=document.getElementById('gallery-box').getBoundingClientRect(); const e=document.elementFromPoint(r.left+r.width/2, r.top+r.height/2); return !g.classList.contains('hidden') && !!e && g.contains(e); }));
+  await p.click('#gallery-back'); await p.hover('#m-new'); await p.waitForTimeout(100);
+  ok('«Назад» закрывает галерею', await p.evaluate(()=>document.getElementById('gallery').classList.contains('hidden')));
   // 2. новая игра Enter
   await p.keyboard.press('Enter'); await p.waitForTimeout(300);
   ok('Enter на «Новая игра» открывает экран персонажа', await p.evaluate(()=>!document.getElementById('hero').classList.contains('hidden')));
