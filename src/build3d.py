@@ -303,6 +303,7 @@ cfg=open(os.path.join(HERE,'config3d.js')).read()
 game=open(os.path.join(HERE,'game3d.js')).read()
 story=open(os.path.join(HERE,'story3d.js')).read()
 comic=open(os.path.join(HERE,'comic3d.js')).read()
+lowpoly=open(os.path.join(HERE,'lowpoly3d.js')).read()
 html=f'''<!doctype html>
 <html lang="ru">
 <head>
@@ -326,6 +327,8 @@ html=f'''<!doctype html>
 {story}</script>
 <script>
 {comic}</script>
+<script>
+{lowpoly}</script>
 <script>
 {game}</script>
 </body>
