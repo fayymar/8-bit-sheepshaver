@@ -9,10 +9,10 @@ const { chromium } = require('playwright');
   await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); }); await p.waitForTimeout(400);
   const got=()=>p.evaluate(()=>Object.keys(S.ach).sort().join(','));
-  ok('в списке 10 достижений', await p.evaluate(()=>ACHIEVEMENTS.length)===10);
+  ok('в списке 16 достижений (11 + 5 концовок)', await p.evaluate(()=>ACHIEVEMENTS.length)===16);
   ok('в начале игры ничего не получено', (await got())==='');
   await p.evaluate(()=>__game.openPanel('ach')); await p.waitForTimeout(300);
-  ok('на стенде 10 карточек с названиями и условиями', await p.evaluate(()=>document.querySelectorAll('.ach').length===10 && /Первая стрижка/.test(document.getElementById('shop-list').textContent) && /не получено/.test(document.querySelector('.ach i').textContent)));
+  ok('на стенде 16 карточек с названиями и условиями', await p.evaluate(()=>document.querySelectorAll(".ach").length===16 && /Первая стрижка/.test(document.getElementById('shop-list').textContent) && /не получено/.test(document.querySelector('.ach i').textContent)));
   await p.screenshot({path:require('os').tmpdir()+'/ach2.png'});
   await p.evaluate(()=>__game.closePanel(true));
   // события
@@ -38,8 +38,8 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>{ S.levels.dog=1; calcStats(); for (let i=0;i<24;i++) { dog.x=__game.player.x+1; dog.z=__game.player.z; petDog(); } checkAch(); });
   ok('24 поглаживания: ещё нет', !(await p.evaluate(()=>!!S.ach.friend)));
   await p.evaluate(()=>{ dog.x=__game.player.x+1; dog.z=__game.player.z; petDog(); checkAch(); }); ok('25-е поглаживание даёт «Лучшего друга»', await p.evaluate(()=>!!S.ach.friend));
-  // банкомат, одежда, овцы, деньги, выкуп
-  await p.evaluate(()=>{ S.coins=5000; atmPay(50); checkAch(); }); ok('первый взнос в банкомат даёт «Первый транш»', await p.evaluate(()=>!!S.ach.tranche));
+  // поставка, одежда, овцы, деньги, автоферма, план
+  await p.evaluate(()=>{ S.stat.deliveries=1; checkAch(); }); ok('первая сдача на АК45 даёт «Первую поставку»', await p.evaluate(()=>!!S.ach.delivery));
   await p.evaluate(()=>{ for (const sl of WEAR_SLOTS) { const w=WEAR.find(x=>x.slot===sl.id); S.wearOwned[w.id]=true; if (sl.id!=='charm') S.wear[sl.id]=w.id; } checkAch(); });
   ok('четыре ячейки из пяти — ещё не «Модник»', !(await p.evaluate(()=>!!S.ach.fashion)));
   await p.evaluate(()=>{ S.wear.charm='charm1'; checkAch(); }); ok('все пять ячеек — «Модник»', await p.evaluate(()=>!!S.ach.fashion));
@@ -47,17 +47,14 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>{ S.sheared=100; checkAch(); }); ok('100 овец — «Сотня»', await p.evaluate(()=>!!S.ach.hundred));
   await p.evaluate(()=>{ S.coins=999999; checkAch(); }); ok('999 999 монет — ещё не «Миллионер»', !(await p.evaluate(()=>!!S.ach.million)));
   await p.evaluate(()=>{ S.coins=1000000; checkAch(); }); ok('1 000 000 монет — «Миллионер»', await p.evaluate(()=>!!S.ach.million));
-  await p.evaluate(()=>{ S.flags.bought=true; checkAch(); }); ok('выкуп фермы — «Хозяин фермы»', await p.evaluate(()=>!!S.ach.owner));
-  ok('все 10 получены', (await p.evaluate(()=>Object.keys(S.ach).length))===10);
+  await p.evaluate(()=>{ S.levels.auto=1; checkAch(); }); ok('АВТОФЕРМА — «Автоферма»', await p.evaluate(()=>!!S.ach.autofarm));
+  await p.evaluate(()=>{ S.delivered=99999e6; checkAch(); }); ok('99 999 т — ещё не «План выполнен»', !(await p.evaluate(()=>!!S.ach.plan)));
+  await p.evaluate(()=>{ S.delivered=1e11; checkAch(); }); ok('100 000 т — «План выполнен»', await p.evaluate(()=>!!S.ach.plan));
+  ok('получены все 11 обычных (концовки отдельно)', (await p.evaluate(()=>Object.keys(S.ach).length))===11);
   await p.evaluate(()=>__game.openPanel('ach')); await p.waitForTimeout(300);
-  ok('на стенде 10 отмеченных «ПОЛУЧЕНО»', await p.evaluate(()=>document.querySelectorAll('.ach.got').length===10 && document.querySelectorAll('.ach.got i')[0].textContent==='ПОЛУЧЕНО'));
+  ok('на стенде 11 отмеченных «ПОЛУЧЕНО»', await p.evaluate(()=>document.querySelectorAll('.ach.got').length===11 && document.querySelectorAll('.ach.got i')[0].textContent==='ПОЛУЧЕНО'));
   await p.screenshot({path:require('os').tmpdir()+'/ach3.png'});
   await p.evaluate(()=>{ save(); });
-  ok('достижения сохраняются', await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('strigal8bit.v1')).ach).length)===10);
-  // старое сохранение: условия засчитываются тихо, без карточек
-  await p.evaluate(()=>{ localStorage.setItem('strigal8bit.v1', JSON.stringify({coins:2000000,sheared:150,levels:{tool:1}})); window.removeEventListener('beforeunload', save); });
-  await p.goto(url); await p.waitForTimeout(500); await p.keyboard.press('Enter'); await p.waitForTimeout(800);
-  ok('в старом сохранении засчитаны выполненные условия', await p.evaluate(()=>['first','hundred','million'].every(k=>S.ach[k])), await p.evaluate(()=>Object.keys(S.ach).join(',')));
-  ok('и без всплывающих карточек', await p.evaluate(()=>document.querySelectorAll('#reward .ach-pop').length===0));
+  ok('достижения сохраняются', await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('strigal_3d_v3_run')).ach).length)===11);
   console.log('errors',errs); await b.close();
 })();

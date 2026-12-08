@@ -75,6 +75,9 @@ body='''
       <button id="mail-close2" class="bigclose">ЗАКРЫТЬ [ESC / ПРОБЕЛ]</button>
     </div></div>
 
+    <div id="fin" class="overlay hidden"><div id="fin-box"><h3 id="fin-t"></h3><div id="fin-body"></div><div id="fin-btns"></div></div></div>
+    <div id="credits" class="overlay hidden"><div id="credits-in"></div><button id="credits-skip" class="mbtn">ПРОПУСТИТЬ [ESC]</button></div>
+    <div id="gallery" class="overlay hidden"><div id="gallery-box"><h2>КОНЦОВКИ</h2><div id="gallery-list"></div><button id="gallery-back" class="mbtn">НАЗАД</button></div></div>
     <div id="modal" class="overlay hidden"><div><h3 id="modal-title"></h3><div id="modal-body"></div><button id="modal-ok">ОК</button></div></div>
 
     <div id="title" class="overlay">
@@ -83,6 +86,7 @@ body='''
       <div id="menu">
         <button class="mbtn" id="m-new">НОВАЯ ИГРА</button>
         <button class="mbtn" id="m-load">ЗАГРУЗИТЬ ИГРУ<small id="m-save"></small></button>
+        <button class="mbtn" id="m-gal">КОНЦОВКИ</button>
         <button class="mbtn" id="m-exit">ВЫХОД</button>
       </div>
       <div id="m-confirm" class="hidden">
@@ -245,6 +249,15 @@ body.tut-on #qtrack { top:190px; }
 .ic { width:44px; height:44px; image-rendering:pixelated; image-rendering:crisp-edges; background:#12183a; border:2px solid #3b4573; padding:3px; flex:none; align-self:flex-start; }
 .ic.big { width:52px; height:52px; border-color:var(--yellow); }
 #shop-head > div { flex:1; } #shop-sub { color:var(--lgrey); font-size:8px; margin-top:6px; }
+#fin-box { background:#161d3a; border:3px solid var(--yellow); padding:18px 22px; max-width:640px; width:90%; display:flex; flex-direction:column; gap:12px; }
+#fin-box h3 { margin:0; color:var(--yellow); font-size:12px; } #fin-body { font-size:9px; line-height:1.9; color:var(--white); }
+.fin-pre { margin:0; padding:10px 12px; background:#000; color:var(--lime); border:2px solid #3b4573; font:inherit; font-size:8px; line-height:2; white-space:pre-wrap; }
+#fin-btns { display:flex; flex-direction:column; gap:6px; } #fin-btns .mbtn { font-size:8px; padding:9px 10px; text-align:left; }
+#credits { background:#000; align-items:center; justify-content:center; overflow:hidden; } #credits-in { text-align:center; color:var(--white); font-size:11px; line-height:2.6; animation:crawl 20s linear forwards; }
+#credits-skip { position:absolute; right:14px; bottom:14px; font-size:8px; }
+@keyframes crawl { from { transform:translateY(60vh) } to { transform:translateY(-70vh) } }
+#gallery-box { background:#161d3a; border:3px solid var(--yellow); padding:16px 20px; max-width:620px; width:92%; display:flex; flex-direction:column; gap:10px; } #gallery-box h2 { margin:0; color:var(--yellow); font-size:13px; text-align:center; }
+.gl { display:grid; grid-template-columns:1fr auto; gap:4px 10px; align-items:center; background:#222a4d; border:2px solid #3b4573; padding:8px 10px; font-size:9px; } .gl.got { border-color:var(--lime); } .gl b { color:var(--yellow); font-weight:normal; } .gl small { grid-column:1; color:var(--lgrey); font-size:8px; line-height:1.6; } .gl button { grid-column:2; grid-row:1/3; font-size:8px; padding:8px 10px; }
 #shop-tabs { display:flex; flex-wrap:wrap; gap:4px; padding:6px 10px; background:#161d3a; border-bottom:2px solid #3b4573; }
 .stab { position:relative; font:inherit; font-size:8px; padding:7px 9px; background:#222a4d; color:var(--lgrey); border:2px solid #3b4573; cursor:pointer; }
 .stab:hover { background:#2c3560; } .stab.sel { background:var(--white); color:var(--night); border-color:var(--yellow); }

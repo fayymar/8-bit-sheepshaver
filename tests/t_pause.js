@@ -56,6 +56,6 @@ const { chromium } = require('playwright');
   ok('индикатор «Сохранено» показывается при автосохранении', await p.evaluate(()=>document.getElementById('savemark').classList.contains('on')));
   // выход в меню
   await p.click('#pause [data-p="menu"]'); await p.waitForTimeout(1200);
-  ok('выход в главное меню: показано меню, прогресс сохранён', await p.evaluate(()=>!document.getElementById('title').classList.contains('hidden') && JSON.parse(localStorage.getItem('strigal8bit.v1')).coins===777));
+  ok('выход в главное меню: показано меню, прогресс сохранён', await p.evaluate(()=>!document.getElementById('title').classList.contains('hidden') && JSON.parse(localStorage.getItem('strigal_3d_v3_run')).coins===777));
   console.log('errors',errs); await b.close();
 })();

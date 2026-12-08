@@ -12,10 +12,10 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>{ S.tut.start=2; });   // стартовое письмо-подсказка здесь не проверяем
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(300);
   ok('3 вкладки', await p.evaluate(()=>document.querySelectorAll('.mtab').length===3), await dots());
-  ok('красная точка только у «Задания и итоги» (пришло s1)', (await dots())==='tasks:1* letters:0 tips:0');
+  ok('красная точка только у «Задания и итоги» (пришло s1; письмо «Назначение» на вкладке «Письма»)', (await dots())==='tasks:1* letters:1 tips:0');
   await p.screenshot({path:'/tmp/claude-0/ui_mail_tabs.png'});
   // письмо деревни и письмо-подсказка
-  await p.evaluate(()=>{ __game.closeMail(); S.sheared=8; }); await p.waitForTimeout(1500);
+  await p.evaluate(()=>{ __game.closeMail(); S.sheared=8; checkLetters(); }); await p.waitForTimeout(1500);
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(300);
   ok('точки у «Письма» и «Подсказки»', /letters:1/.test(await dots()) && /tips:1/.test(await dots()), await dots());
   await p.click('.mtab[data-tab="tips"]'); await p.waitForTimeout(200);
@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>document.getElementById('mail-back').click()); await p.waitForTimeout(200);
   ok('после прочтения точка у «Подсказки» погасла, вкладка осталась', /tips:0\*/.test(await dots()), await dots());
   await p.click('.mtab[data-tab="letters"]'); await p.waitForTimeout(200);
-  ok('вкладка «Письма»: письма деревни, без заданий', await p.evaluate(()=>/Староста Ермолай/.test(document.getElementById('mail-body').innerText) && !document.querySelector('#mail-body [data-q]') && !document.querySelector('#mail-body [data-d]')));
+  ok('вкладка «Письма»: письма Администрации, без заданий', await p.evaluate(()=>/Назначение на объект АК45/.test(document.getElementById('mail-body').innerText) && !document.querySelector('#mail-body [data-q]') && !document.querySelector('#mail-body [data-d]')));
   // итог задания
   await p.evaluate(()=>{ __game.closeMail(); S.q.offered.s1=true; acceptQuest('s1'); const a=S.q.active.s1; a.p=a.need[0]; tickQuests(0.01); }); await p.waitForTimeout(300);
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(300);
@@ -34,12 +34,6 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>document.querySelector('[data-d]').click()); await p.waitForTimeout(300);
   await p.evaluate(()=>document.getElementById('mail-back').click()); await p.waitForTimeout(200);
   ok('прочитанный итог гасит точку', /tasks:0/.test(await dots()), await dots());
-  // продавец в найме
-  await p.evaluate(()=>{ __game.closeMail(); __game.openPanel('board'); }); await p.waitForTimeout(300);
-  ok('Продавец на доске найма', await p.evaluate(()=>!!document.querySelector('#shop-list [data-id="seller"]')));
-  await p.evaluate(()=>{ __game.closePanel(true); __game.openPanel('market'); }); await p.waitForTimeout(300);
-  ok('на рынке продавца больше нет', await p.evaluate(()=>!document.querySelector('#shop-list [data-id="seller"]')));
-  await p.evaluate(()=>{ __game.closePanel(true); });
   // темп заданий
   const r=await p.evaluate(()=>{
     S.q.done={}; S.q.offered={}; S.q.active={}; S.q.cd={}; S.sheared=60; const out={};

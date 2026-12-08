@@ -112,7 +112,7 @@ const SHOP_TABS = [
   { id: 'auto',  n: 'АВТОМАТИЗАЦИЯ', items: ['helpers', 'logistics', 'auto'] },
   { id: 'wear',  n: 'ОДЕЖДА',        items: [], wear: true },
 ];
-const SHOP_ENTRY = { bench: 'tools', bag: 'char', board: 'auto' };   // объект сарая -> вкладка по умолчанию
+const SHOP_ENTRY = { bench: 'tools', bag: 'char', board: 'auto', pen: 'sheep', tables: 'equip', kennel: 'pet' };   // объект фермы -> вкладка единого магазина
 const PANELS = {
   shop:    { title: 'МАГАЗИН УЛУЧШЕНИЙ', sub: 'Сарай: всё для фермы в одном месте', icon: 'tool0', items: [] },
   kennel:  { title: 'БУДКА',        sub: 'Питомец',                      icon: 'dog',      items: [] },

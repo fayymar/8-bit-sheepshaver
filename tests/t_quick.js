@@ -10,8 +10,8 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); }); await p.waitForTimeout(300);
   // 027 золото
   ok('027 новая игра: шанс золота 0', await p.evaluate(()=>{ calcStats(); return __game.ST.golden===0; }));
-  ok('027 нюх на золото уже куплен, но золота нет (до задания)', await p.evaluate(()=>{ S.levels.nose=2; S.levels.dog=1; calcStats(); const r=__game.ST.golden; S.levels.nose=0; S.levels.dog=0; calcStats(); return r===0; }));
-  ok('027 после принятия задания о золоте шанс >0', await p.evaluate(()=>{ S.q.offered.s5=true; acceptQuest('s5'); calcStats(); return __game.ST.golden>0 && S.flags.gold===true; }));
+  ok('027 нюх на золото уже куплен, но золота нет (пока нет бритвы)', await p.evaluate(()=>{ S.levels.sniff=2; S.levels.dog=1; calcStats(); const r=__game.ST.golden; S.levels.sniff=0; S.levels.dog=0; calcStats(); return r===0; }));
+  ok('027 с бритвой (инструмент 2) шанс золота >0', await p.evaluate(()=>{ S.levels.tool=2; calcStats(); const r=__game.ST.golden>0; S.levels.tool=0; calcStats(); return r; }));
   // 028 сложность
   const r28 = await p.evaluate(()=>{
     const out=[]; S.q.offered.b1=true; acceptQuest('b1'); let a=S.q.active.b1; const n1=a.need[0], t1=a.tm[0];

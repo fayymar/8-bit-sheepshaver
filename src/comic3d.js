@@ -103,14 +103,91 @@ const Comic = (() => {
       spr(g, SP.sheep, 36, 100 + Math.round(Math.sin(t * 3)), 4); spr(g, SP.sheep, 180, 100 + Math.round(Math.sin(t * 3 + 2)), 4);
     },
   ];
-  const CAPS = [
-    '{Дорогой|Дорогая} {имя}! В почтовом ящике письмо из города: дядя оставил вам ферму в деревне Овсянка. Ура? Ну, почти.',
-    'Автобус, ещё автобус, и вот она, Овсянка. Дальше пешком.',
-    'Ферма встретила вас покосившимся сараем, пятью овцами и полной тишиной. На заборе табличка «ПРОДАЁТСЯ».',
-    'Староста деревни протянул бумагу: «Рад вас видеть! Только ферма в долгах. Банку нужно 25 000 000 монет, иначе участок уйдёт с торгов».',
-    'Овцы смотрели на вас с надеждой. Одна даже принесла вам ножницы. Намёк понят.',
-    'Что ж, начнём!',
-  ];
+  // ---- дополнительные сцены v3 ----
+  const grass = (g, y0 = 104) => { px(g, 0, y0, W, H - y0, '#12a156'); for (let i = 0; i < 40; i++) px(g, (i * 61) % W, y0 + 4 + (i * 13) % 34, 2, 3, '#0b7a41'); };
+  const sockShape = (g, x, y, s2, c = '#fff1e8') => { px(g, x, y, 11 * s2, 18 * s2, c); px(g, x, y + 12 * s2, 22 * s2, 7 * s2, c); px(g, x, y, 11 * s2, 2 * s2, '#ff004d'); px(g, x + 17 * s2, y + 12 * s2, 5 * s2, 7 * s2, '#c2c3c7'); px(g, x, y + 12 * s2, 4 * s2, 4 * s2, '#c2c3c7'); };
+  const SCN = {
+    ak: (g, t) => {                                   // склад АК45 и табло плана
+      sky(g, t, ['#a8c7ff', '#cfe3ff']); hills(g, 96, '#0b7a41', 8, 26, 10); grass(g, 100);
+      px(g, 50, 40, 156, 66, '#c2c3c7'); px(g, 46, 34, 164, 8, '#5f574f'); for (let i = 0; i < 9; i++) px(g, 58 + i * 17, 46, 2, 56, '#a9aab3');
+      px(g, 64, 62, 44, 26, '#1d2b53'); px(g, 66, 64, 40, 22, '#6fb6d6'); px(g, 62, 88, 52, 4, '#c97a4a');
+      px(g, 150, 54, 34, 52, '#1d2b53'); px(g, 152, 56, 30, 48, '#5f574f'); text(g, '№7', 167, 50, 7, '#fff1e8');
+      px(g, 84, 18, 88, 14, '#000'); px(g, 82, 16, 88, 14, '#1d2b53'); text(g, 'АК45', 126, 23, 9, '#ffec27');
+      px(g, 60, 108, 136, 18, '#000'); px(g, 58, 106, 136, 18, '#1d2b53'); px(g, 58, 106, 136, 2, '#00e436'); text(g, '0 / 100 000 т', 126, 116, 8, '#00e436');
+    },
+    door: (g, t, h) => {                              // письмо про помещение №7
+      px(g, 0, 0, W, H, '#8a4326'); for (let x = 0; x < W; x += 20) px(g, x, 0, 2, 100, '#6a3320'); px(g, 0, 100, W, 44, '#5f3a1c');
+      const by = Math.sin(t * 2.5) * 1.5;
+      px(g, 40, 14 + by, 110, 80, '#000'); px(g, 37, 11 + by, 110, 80, '#fff1e8'); px(g, 37, 11 + by, 110, 3, '#c9a04a');
+      text(g, 'ПЛАН: 100 000 т', 92, 26 + by, 7, '#7e2553'); text(g, 'ПОСЛЕ ВЫПОЛНЕНИЯ:', 92, 44 + by, 6, '#1d2b53'); text(g, 'ПОМЕЩЕНИЕ №7', 92, 58 + by, 8, '#ff004d'); text(g, 'ДОСТУП ОТКРОЕТСЯ', 92, 74 + by, 6, '#1d2b53');
+      px(g, 176, 30, 50, 70, '#1d2b53'); px(g, 180, 34, 42, 66, '#3a3f4f'); px(g, 214, 68, 4, 4, '#ffec27'); text(g, '№7', 201, 24, 8, '#fff1e8');
+      hero(g, h, 150, 56, 3);
+    },
+    machine: (g, t, h, c) => {                        // зал: носок, машина, принтер
+      const mode = c.mode || 'run';
+      px(g, 0, 0, W, H, '#1d2b53'); px(g, 0, 108, W, 36, '#3a3f4f'); px(g, 0, 108, W, 2, '#5f574f');
+      sockShape(g, 22, 14, 4); px(g, 136, 50, 100, 58, '#5f574f'); px(g, 140, 54, 92, 8, '#c2c3c7');
+      for (let i = 0; i < 10; i++) px(g, 144 + i * 9, 62, 3, 18, '#c2c3c7');
+      const on = mode === 'run' ? Math.sin(t * 6) > 0 : false;
+      px(g, 144, 90, 8, 8, on ? '#ff004d' : '#3a1020'); px(g, 158, 90, 8, 8, mode === 'run' ? (Math.sin(t * 6 + 2) > 0 ? '#00e436' : '#06402a') : mode === 'pair' ? '#00e436' : '#06402a');
+      px(g, 190, 88, 36, 20, '#c2c3c7'); px(g, 196, 80 + (mode === 'paper' ? 0 : 6), 24, 18, '#fff1e8');
+      if (mode === 'pair') { sockShape(g, 168, 60, 0.9); sockShape(g, 198, 60, 0.9); }
+      hero(g, h, 110, 60, 3);
+    },
+    road: (g, t, h) => { SCENES[1](g, t); },
+    sunset: (g, t, h, c) => {                         // закат у сарая
+      const gr = g.createLinearGradient(0, 0, 0, 104); gr.addColorStop(0, '#7e2553'); gr.addColorStop(0.55, '#ff77a8'); gr.addColorStop(1, '#ffccaa'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      px(g, 180, 62, 30, 30, '#ffec27'); hills(g, 98, '#0b7a41', 8, 28, 30); grass(g, 104);
+      for (let r = 0; r < 44; r++) px(g, 20 + r * 0.1, 54 + r, 96, 1, r % 6 === 0 ? '#8a2f2f' : '#a8483a'); px(g, 14, 40, 116, 16, '#1d2b53'); px(g, 56, 82, 22, 26, '#1d2b53');
+      px(g, 120, 90, 52, 5, '#c97a4a'); px(g, 124, 95, 4, 12, '#8a4326'); px(g, 164, 95, 4, 12, '#8a4326');
+      hero(g, h, 134, 70, 3); if (c.dog) spr(g, ICONS.dog, 108, 94, 2); if (c.socks) { px(g, 140, 100, 6, 4, '#fff1e8'); px(g, 150, 100, 6, 4, '#fff1e8'); }
+      for (let i = 0; i < 4; i++) spr(g, SP.sheep, 20 + i * 30 + (i % 2) * 8, 118 + Math.round(Math.sin(t * 2 + i)), 2);
+    },
+    worker: (g, t, h, c) => {                         // новый сотрудник получает пять овец
+      sky(g, t, ['#a8e0ff', '#cfeeff']); hills(g, 84, '#12a156', 6, 30, 0); grass(g, 92);
+      const nh = { gender: h.gender === 'f' ? 'm' : 'f', model: 2 };
+      hero(g, nh, 40, 66, 3); spr(g, ICONS.tool0, 90, 70 + Math.round(Math.sin(t * 3) * 2), 3);
+      for (let i = 0; i < 5; i++) spr(g, SP.sheep, 130 + i * 24, 80 + (i % 2) * 8 + Math.round(Math.sin(t * 2 + i)), 3);
+      text(g, 'НОВЫЙ СОТРУДНИК', 128, 26, 8, '#1d2b53');
+    },
+    cycle: (g, t, h) => {                             // цикл №2
+      px(g, 0, 0, W, 100, '#e8d5b0'); px(g, 0, 100, W, 44, '#a8832f');
+      const by = Math.sin(t * 3) * 2; px(g, 70, 16 + by, 116, 70, '#000'); px(g, 67, 13 + by, 116, 70, '#fff1e8'); px(g, 67, 13 + by, 116, 3, '#ff77a8');
+      text(g, 'ПРОИЗВОДСТВЕННЫЙ', 125, 28 + by, 6, '#7e2553'); text(g, 'ЦИКЛ №2', 125, 44 + by, 11, '#ff004d'); text(g, 'СОТРУДНИК НАЗНАЧЕН', 125, 66 + by, 6, '#1d2b53');
+      hero(g, h, 16, 56, 4); for (let i = 0; i < 3; i++) spr(g, SP.sheep, 196 + i * 18, 92 + (i % 2) * 6, 2);
+    },
+  };
+  // ---- наборы кадров: вступление и пять концовок ----
+  // fx: 'sun' лучи, 'dust' пылинки. Метки [[dog]] подставляет игра (пёс рядом, если он был).
+  const SETS = {
+    intro: { scenes: [SCENES[0], SCENES[1], SCENES[4], SCN.ak, SCN.door, SCENES[5]], fx: ['dust', 'sun', 'sun', 'sun', 'dust', ''], last: 'НАЧАТЬ [ПРОБЕЛ]', caps: [
+      '{Дорогой|Дорогая} {имя}! В почтовом ящике письмо: «Ваше заявление одобрено». Работа есть, и даже далеко ехать не нужно.',
+      'Автобус, ещё автобус, и вот она, Овсянка. Дальше пешком.',
+      'На ферме вас ждали пять овец и старые ножницы. Остальное, как сказано в письме, придёт с опытом.',
+      'Рядом серый склад АК45. На табло ровные цифры: 0 / 100 000 т. «Тонн?..» Наверное, опечатка.',
+      'Второе письмо: «После выполнения плана откроется помещение №7. Назначение изделия не относится к вашим обязанностям». Ну что ж.',
+      'СТРИГАЛЬ. Первый рабочий день.' ] },
+    positive: { scenes: [(g, t, h) => SCN.machine(g, t, h, { mode: 'run' }), (g, t, h) => SCN.machine(g, t, h, { mode: 'paper' }), SCN.road], fx: ['dust', 'dust', 'sun'], last: 'ДАЛЬШЕ [ПРОБЕЛ]', caps: [
+      'Отчёт ясен: шаг 2 повторяет шаг 1, завершение недостижимо. Вы отменяете ошибочный повтор. Терминал: «Повтор отменён. Заявка на нового сотрудника аннулирована».',
+      'Машина затихает. Принтер выдаёт справку: «Контракт завершён. Отдел кадров желает вам хорошего дня».',
+      'Ворота открыты. Вы идёте по дороге домой, а на ферме тихо.' ] },
+    neutral: { scenes: [(g, t, h) => SCN.machine(g, t, h, { mode: 'paper' }), SCN.road, SCN.worker], fx: ['dust', 'sun', 'sun'], last: 'ДАЛЬШЕ [ПРОБЕЛ]', caps: [
+      'Вы получаете обещанное вознаграждение. Терминал: «Ваша часть контракта выполнена. Ответственность передана следующему сотруднику».',
+      'Автобус увозит вас из Овсянки.',
+      'А на ферме новый работник получает пять овец и ножницы. Система продолжается.' ] },
+    negative: { scenes: [(g, t, h) => SCN.machine(g, t, h, { mode: 'run' }), SCN.cycle, (g, t, h) => SCN.door(g, t, h)], fx: ['dust', 'dust', 'dust'], last: 'ДАЛЬШЕ [ПРОБЕЛ]', caps: [
+      'Вы принимаете предложение: двойная награда за второе изделие. Терминал: «Создание следующего цикла… Изделие №1… Сотрудник назначен».',
+      'Пять овец, ножницы и тот же герой. На документах: «Производственный цикл №2».',
+      'Новый рабочий день. В этот раз точно последний.' ] },
+    stay: { scenes: [(g, t, h) => SCN.machine(g, t, h, { mode: 'off' }), (g, t, h) => SCN.sunset(g, t, h, { dog: true }), (g, t, h) => SCN.sunset(g, t, h, { dog: true })], fx: ['dust', 'sun', 'sun'], last: 'ДАЛЬШЕ [ПРОБЕЛ]', caps: [
+      'Вы опускаете рубильник. Участок отключается от Администрации, оборудование затихает.',
+      'Спокойный закат, овцы на пастбище. Вы сидите у сарая.[[dog]]',
+      '«На сегодня достаточно».' ] },
+    secret: { scenes: [(g, t, h) => SCN.door(g, t, h), (g, t, h) => SCN.machine(g, t, h, { mode: 'pair' }), (g, t, h) => SCN.sunset(g, t, h, { socks: true })], fx: ['dust', 'dust', 'sun'], last: 'ДАЛЬШЕ [ПРОБЕЛ]', caps: [
+      'Оригинальная заявка №000001: 100 000 миллиграммов, а не тонн. Вы исправляете единицу измерения.',
+      'Машина вяжет пару обычных белых носков. Принтер: «Ваш заказ успешно доставлен. Спасибо, что выбрали нас!»',
+      'Скамейка у сарая, новые носки. Идеально по размеру.' ] },
+  };
   let st = null;
   const el = id => document.getElementById(id);
   // постобработка в полном разрешении 512×288: свечение, тёплый свет, лучи, пылинки, виньетка, зерно
@@ -121,10 +198,10 @@ const Comic = (() => {
     const bg = bloomCv.getContext('2d'); bg.imageSmoothingEnabled = true; bg.clearRect(0, 0, 128, 72); bg.drawImage(cv, 0, 0, 128, 72);
     g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.15; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(bloomCv, 0, 0, CW, CH); g.restore();
     const warm = g.createLinearGradient(0, 0, CW, CH); warm.addColorStop(0, 'rgba(255,214,150,.10)'); warm.addColorStop(0.55, 'rgba(255,214,150,0)'); warm.addColorStop(1, 'rgba(40,30,110,.14)'); g.fillStyle = warm; g.fillRect(0, 0, CW, CH);
-    if ([1, 2, 4].includes(scene)) {                                      // солнечные лучи
+    if (scene === 'sun') {                                      // солнечные лучи
       g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const a = 0.05 + 0.025 * Math.sin(t * 0.8 + i * 1.7), x0 = CW * (0.72 + i * 0.07), gr = g.createLinearGradient(x0, 0, x0 - 160, CH); gr.addColorStop(0, `rgba(255,240,190,${a})`); gr.addColorStop(1, 'rgba(255,240,190,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0 + 34, 0); g.lineTo(x0 - 150, CH); g.lineTo(x0 - 210, CH); g.closePath(); g.fill(); } g.restore();
     }
-    if ([0, 3].includes(scene)) {                                         // пылинки в помещении
+    if (scene === 'dust') {                                         // пылинки в помещении
       g.fillStyle = 'rgba(255,245,210,.5)'; for (let i = 0; i < 18; i++) { const x = (i * 97 + t * (6 + i % 4)) % CW, y = (i * 53 + Math.sin(t * 0.7 + i) * 14 + CH) % CH; g.beginPath(); g.arc(x, y, 1 + (i % 3) * 0.4, 0, 6.2832); g.fill(); }
     }
     const vg = g.createRadialGradient(CW / 2, CH / 2, CH * 0.35, CW / 2, CH / 2, CH * 0.95); vg.addColorStop(0, 'rgba(8,4,28,0)'); vg.addColorStop(1, 'rgba(8,4,28,.5)'); g.fillStyle = vg; g.fillRect(0, 0, CW, CH);
@@ -138,25 +215,26 @@ const Comic = (() => {
     if (!st) return;
     const cv = el('comic-c'), g = cv.getContext('2d'), tt = (now - st.t0) / 1000;
     g.setTransform(2, 0, 0, 2, 0, 0); g.imageSmoothingEnabled = false;
-    SCENES[st.i](g, tt, st.hero);
-    g.setTransform(1, 0, 0, 1, 0, 0); post(g, cv, tt, st.i);
+    st.set.scenes[st.i](g, tt, st.hero, {});
+    g.setTransform(1, 0, 0, 1, 0, 0); post(g, cv, tt, st.set.fx[st.i]);
     st.raf = requestAnimationFrame(frame);
   }
   function show(i) {
-    st.i = i; el('comic-dots').textContent = SCENES.map((_, j) => j === i ? '●' : '○').join(' ');
-    el('comic-next').textContent = i === SCENES.length - 1 ? 'НАЧАТЬ [ПРОБЕЛ]' : 'ДАЛЬШЕ [ПРОБЕЛ]'; st.t0 = performance.now(); typeCaption();
+    st.i = i; el('comic-dots').textContent = st.set.scenes.map((_, j) => j === i ? '●' : '○').join(' ');
+    el('comic-next').textContent = i === st.set.scenes.length - 1 ? st.set.last : 'ДАЛЬШЕ [ПРОБЕЛ]'; st.t0 = performance.now(); typeCaption();
     el('comic-c').classList.remove('flash'); void el('comic-c').offsetWidth; el('comic-c').classList.add('flash');
   }
-  function next() { if (!st) return; if (st.typing) { clearInterval(st.timer); st.typing = false; el('comic-cap').textContent = st.caps[st.i]; return; } if (st.i >= SCENES.length - 1) return finish(); show(st.i + 1); }
+  function next() { if (!st) return; if (st.typing) { clearInterval(st.timer); st.typing = false; el('comic-cap').textContent = st.caps[st.i]; return; } if (st.i >= st.set.scenes.length - 1) return finish(); show(st.i + 1); }
   function finish() { if (!st) return; const cb = st.done; cancelAnimationFrame(st.raf); clearInterval(st.timer); el('comic').classList.add('hidden'); window.removeEventListener('keydown', onKey, true); st = null; if (cb) cb(); }
   function onKey(e) {
     if (['Space', 'Enter', 'ArrowRight'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); next(); }
     else if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); finish(); }
   }
-  function start(heroObj, done, tx) {
-    st = { i: 0, hero: heroObj, done, caps: CAPS.map(c => tx ? tx(c) : c), raf: 0, t0: performance.now() };
+  function start(heroObj, done, tx, setId = 'intro') {
+    const set = SETS[setId] || SETS.intro;
+    st = { i: 0, hero: heroObj, done, set, caps: set.caps.map(c => tx ? tx(c) : c), raf: 0, t0: performance.now() };
     el('comic').classList.remove('hidden'); window.addEventListener('keydown', onKey, true); show(0); st.raf = requestAnimationFrame(frame);
   }
   document.addEventListener('DOMContentLoaded', () => {});
-  return { start, next, finish, get open() { return !!st; }, scenes: SCENES.length };
+  return { start, next, finish, get open() { return !!st; }, scenes: SETS.intro.scenes.length, sets: Object.keys(SETS) };
 })();

@@ -31,11 +31,11 @@ const { chromium } = require('playwright');
   // подстановка в письма
   const t = await p.evaluate(()=>[tx('{Дорогой|Дорогая} {имя}!'), tx('{Внучек|Внучка}, привет'), tx('без подстановок {n}')]);
   ok('подстановка {имя} и формы по полу', t[0]==='Дорогая Ася!' && t[1]==='Внучка, привет' && t[2]==='без подстановок {n}', JSON.stringify(t));
-  await p.evaluate(()=>{ S.sheared=3; }); await p.waitForTimeout(1500);
+  await p.evaluate(()=>{ S.sheared=18; checkLetters(); });
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(200);
-  await p.click('.mtab[data-tab="letters"]'); await p.waitForTimeout(200);
-  await p.evaluate(()=>document.querySelector('[data-l]').click()); await p.waitForTimeout(1800);
-  ok('в первом письме деревни имя героя и женская форма', await p.evaluate(()=>/Дорогая Ася!/.test(document.getElementById('paper-txt').textContent)), await p.evaluate(()=>document.getElementById('paper-txt').textContent.slice(0,40)));
+  await p.click('.mtab[data-tab="tips"]'); await p.waitForTimeout(200);
+  await p.evaluate(()=>document.querySelector('[data-t="jump"]').click()); await p.waitForTimeout(1800);
+  ok('в письме старосты имя героя и женская форма', await p.evaluate(()=>/Дорогая Ася!/.test(document.getElementById('paper-txt').textContent)), await p.evaluate(()=>document.getElementById('paper-txt').textContent.slice(0,40)));
   await p.evaluate(()=>__game.closeMail());
   // пол «Он»: другая форма
   await p.evaluate(()=>{ S.hero={name:'Фёдор',gender:'m'}; });

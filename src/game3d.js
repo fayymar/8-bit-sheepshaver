@@ -289,7 +289,7 @@ function buildWorld() {
   }
   buildPen(lvl('pen'));
 
-  buildBarn(); buildMarket(); buildProps(); buildConveyor();
+  buildBarn(); buildMarket(); buildFinal(); buildProps(); buildConveyor();
 
   // деревья, кусты, облака
   for (let i = 0; i < 70; i++) {
@@ -396,7 +396,7 @@ function buildMarket() {
   box(g, 0.7, 0.4, 0.5, C.hay, -1.2, 1.35, -0.5); box(g, 0.5, 0.3, 0.4, C.white, -1.8, 1.3, -0.55);
   akSign = makeSign('АК45', 3.0, 0.8, C.night, C.yellow, g, -1.9, 3.0, -0.12, Math.PI);
   // табло плана
-  const plan = makeSign('0%', 1.5, 0.5, C.night, C.lime, g, 2.9, 3.0, -0.12, Math.PI); akSign.userData.plan = plan;
+  const plan = makeSign('0%', 1.3, 0.5, C.night, C.lime, g, -0.1, 3.0, -0.12, Math.PI); akSign.userData.plan = plan;
   // дверь №7
   door7 = new THREE.Group(); door7.position.set(2.3, 0, -0.05); g.add(door7);
   box(door7, 1.7, 2.6, 0.2, C.night, 0, 1.3, 0); box(door7, 1.1, 2.2, 0.04, '#06060f', 0, 1.15, -0.1);
@@ -729,7 +729,8 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (pauseOpen) return;
   if (mailOpen) { if (e.code === 'Escape' || e.code === 'KeyL' || e.code === 'Space') { closeMail(); softAfterEsc(e); } return; }
-  if (modalOpen) { if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) { closeModal(); softAfterEsc(e); } return; }
+  if (S.phase === 'ended') return;
+  if (modalOpen) { if (finOpen) { if (e.code === 'Escape') { finClose(); softAfterEsc(e); } return; } if (['Enter', 'Space', 'Escape', 'KeyL'].includes(e.code)) { closeModal(); softAfterEsc(e); } return; }
   if (shopOpen) {
     if (e.code === 'Escape' || e.code === 'KeyE' || e.code === 'Space' || (e.code === 'KeyI' && curPanel === 'inv')) { closePanel(); softAfterEsc(e); } return; }
   if (e.code === 'KeyL') openMail();
@@ -885,7 +886,9 @@ function hoverObject() {
   return o ? { id: o.userData.obj, click: o.userData.click !== false } : null;
 }
 const tabName = id => (SHOP_TABS.find(t => t.id === id) || {}).n || '';
+const F_NAMES = { f_machine: 'ВЯЗАЛЬНАЯ МАШИНА', f_term: 'ТЕРМИНАЛ', f_desk: 'ПИСЬМЕННЫЙ СТОЛ', f_switch: 'РУБИЛЬНИК', f_exit: 'ВЫХОД НА ФЕРМУ' };
 function objName(id) {
+  if (F_NAMES[id]) return F_NAMES[id];
   if (id === 'mail') return 'ПОЧТОВЫЙ ЯЩИК';
   if (id === 'door7') return 'ДВЕРЬ №7';
   if (id === 'bench') return 'МАГАЗИН УЛУЧШЕНИЙ';
@@ -894,7 +897,7 @@ function objName(id) {
 }
 const objExtra = id => id === 'mail' ? (unread() ? ` (НОВЫХ: ${unread()})` : '') : id === 'door7' ? (S.flags.doorOpen ? ': ВОЙТИ' : ': ЗАКРЫТО, ' + planText()) : id === 'wear' ? ': ПРИМЕРИТЬ ВЕЩИ' : '';
 const planText = () => E.fmtMass(S.delivered) + ' / 100 000 т';
-function openObject(id) { if (id === 'mail') openMail(); else if (id === 'door7') useDoor7(); else openPanel(id); }
+function openObject(id) { if (F_NAMES[id]) finInteract(id); else if (id === 'mail') openMail(); else if (id === 'door7') useDoor7(); else openPanel(id); }
 function context() {
   const { x, z } = player;
   if (S.phase === 'ended') return null;
@@ -1294,7 +1297,8 @@ function collide(p, r, y) {
       else { const px = Math.min(p.x - c.x1, c.x2 - p.x), pz = Math.min(p.z - c.z1, c.z2 - p.z); if (px < pz) p.x += (p.x - c.x1 < c.x2 - p.x ? -1 : 1) * (px + r); else p.z += (p.z - c.z1 < c.z2 - p.z ? -1 : 1) * (pz + r); }
     }
   }
-  p.x = clamp(p.x, BOUNDS.x1, BOUNDS.x2); p.z = clamp(p.z, BOUNDS.z1, BOUNDS.z2);
+  const B = inFinal ? FB : BOUNDS;
+  p.x = clamp(p.x, B.x1, B.x2); p.z = clamp(p.z, B.z1, B.z2);
 }
 function sheepY(s) {
   if (!s.tab) return 0;
@@ -1319,6 +1323,7 @@ function update(dt, now) {
   player.vy -= GRAV * dt; player.y += player.vy * dt;
   const fl = floorAt(player.x, player.z, player.y);
   if (player.y <= fl) { player.y = fl; player.vy = 0; player.onGround = true; } else if (player.y > fl + 0.02) player.onGround = false;
+  if (inFinal) { updateParticles(dt); return; }                      // в помещении №7 экономика стоит: ни начислений, ни таймеров
   if (act) {
     const rot = (keys.KeyX ? 1 : 0) - (keys.KeyZ ? 1 : 0);
     if (rot) rotateFocus(rot * 2.2 * ST.tabRot * dt); else rotIdle += dt;
@@ -1748,7 +1753,7 @@ const buffText = b => Object.entries(b).filter(([k, v]) => v).map(([k, v]) => ({
 function renderInv() {
   const hr = S.hero || { name: 'Стригаль', gender: 'm', model: 0 }, sp = HEROES[hr.gender === 'f' ? 'f' : 'm'][hr.model | 0] || HEROES.m[0], wb = wearBuffs(), cur = eqTool();
   const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-  const stats = row('ИНСТРУМЕНТ', TOOLS[cur].n) + row('ЗОНА СТРИЖКИ', Math.round(ST.w * 200) + '×' + Math.round(ST.h * 200) + ' см') + row('СКОРОСТЬ СТРИЖКИ', ST.speed.toFixed(1)) + row('МЕШОК', fmt(ST.cap) + ' шерсти') + row('ХОДЬБА', ST.move.toFixed(1) + ' м/с') + row('ЦЕНА ШЕРСТИ', '×' + ST.price.toFixed(2)) + row('ПАУЗА СЕРИИ', ST.comboWin.toFixed(2) + ' с') + row('ШАНС ЗОЛОТОЙ', (ST.golden * 100).toFixed(1).replace('.', ',') + '%');
+  const stats = row('ИНСТРУМЕНТ', TOOLS[cur].n) + row('ЗОНА СТРИЖКИ', Math.round(ST.w * 200) + '×' + Math.round(ST.h * 200) + ' см') + row('СКОРОСТЬ СТРИЖКИ', ST.speed.toFixed(1)) + row('МЕШОК', fmt(ST.cap) + ' шерсти') + row('ХОДЬБА', ST.move.toFixed(1) + ' м/с') + row('С ОВЦЫ', fmt(Math.floor(E.valueOf('price', lvl('price')) * ST.dogMul * ST.outfitMul * ST.autoMul)) + ' мон. · ' + E.fmtMass(E.valueOf('weight', lvl('weight')) * 1000)) + row('ПАУЗА СЕРИИ', ST.comboWin.toFixed(2) + ' с') + row('ШАНС ЗОЛОТОЙ', (ST.golden * 100).toFixed(1).replace('.', ',') + '%');
   const tools = TOOLS.map((t, i) => {
     const own = i <= lvl('tool'), eq = i === cur, cost = i ? ITEMS.find(x => x.id === 'tool').cost(i - 1) : 0;
     return `<button class="icard${eq ? ' eq' : ''}${own ? '' : ' lock'}" ${own ? `data-eq="${i}"` : 'disabled'}><img class="ic" src="${iconURL('tool' + i)}" alt=""><b>${t.n}</b><small>захват ${Math.round(t.w * 200)}×${Math.round(t.h * 200)} см · скорость ${t.s}</small><span>${eq ? 'В РУКАХ' : own ? 'ВЗЯТЬ' : 'НЕ КУПЛЕН · ' + fmt(cost, true)}</span></button>`;
@@ -1867,6 +1872,142 @@ function updateHUD(dt) {
   if (shopOpen) renderPanel();
 }
 
+// ---------- помещение №7: финальная комната ----------
+const FIN = { x: 100, z: 0 }, FB = { x1: 93.2, x2: 106.8, z1: -5.2, z2: 5.2 };
+let finOpen = false, finBtns = [], finLamp = null, finLight = null;
+function buildFinal() {
+  const g = new THREE.Group(); g.position.set(FIN.x, 0, FIN.z); scene.add(g);
+  box(g, 16, 0.3, 12.4, '#3a3f4f', 0, -0.15, 0); box(g, 16, 0.3, 12.4, '#2b2f3c', 0, 6.15, 0);                  // пол и потолок
+  box(g, 16, 6, 0.4, '#4a5062', 0, 3, -6.2); box(g, 16, 6, 0.4, '#4a5062', 0, 3, 6.2); box(g, 0.4, 6, 12.4, '#4a5062', -8.2, 3, 0); box(g, 0.4, 6, 12.4, '#4a5062', 8.2, 3, 0);
+  for (let x = -7; x <= 7; x += 3.5) { box(g, 0.6, 0.15, 1.8, '#fff1e8', x, 5.9, -2, flat('#fff6d8')); box(g, 0.6, 0.15, 1.8, '#fff1e8', x, 5.9, 2.5, flat('#fff6d8')); }
+  // огромный носок
+  box(g, 2.6, 4.2, 2.4, '#cfc8c0', -5.2, 3.0, -3.8); box(g, 5.2, 1.9, 2.4, '#cfc8c0', -4.0, 0.95, -3.8); box(g, 2.7, 0.5, 2.5, C.red, -5.2, 5.2, -3.8);
+  box(g, 1.2, 1.9, 2.5, C.lgrey, -1.6, 0.95, -3.8); box(g, 1.2, 1.2, 2.5, C.lgrey, -6.3, 1.0, -3.8);
+  for (let i = 0; i < 6; i++) box(g, 2.2, 0.06, 2.45, '#e6dcd0', -5.2, 1.2 + i * 0.6, -3.8);
+  // вязальная машина
+  const m = new THREE.Group(); m.position.set(0.2, 0, -4.6); g.add(m);
+  box(m, 3.0, 1.5, 1.3, C.dgrey, 0, 0.75, 0); box(m, 3.2, 0.2, 1.5, C.lgrey, 0, 1.6, 0); for (let i = 0; i < 10; i++) box(m, 0.08, 0.7, 0.08, C.lgrey, -1.2 + i * 0.27, 1.95, 0.4);
+  box(m, 3.0, 0.5, 0.2, C.night, 0, 1.0, 0.7); finLamp = box(m, 0.22, 0.22, 0.1, C.red, -1.0, 1.05, 0.82, flat(C.red)); box(m, 0.5, 0.25, 0.1, C.yellow, 0.9, 1.05, 0.82, flat(C.yellow));
+  makeSign('МАШИНА', 1.6, 0.4, C.night, C.yellow, m, 0, 2.7, 0.7); reg('f_machine', m, 3.0); solid(FIN.x - 1.4, -5.4, FIN.x + 1.8, -3.9, 2);
+  // терминал
+  const t = new THREE.Group(); t.position.set(4.0, 0, -4.8); g.add(t);
+  box(t, 2.0, 0.9, 1.0, C.woodL, 0, 0.45, 0); box(t, 1.4, 0.9, 0.1, C.night, 0, 1.6, -0.2); box(t, 1.25, 0.75, 0.05, C.lime, 0, 1.6, -0.14, flat('#0a5a2a')); box(t, 0.3, 0.2, 0.3, C.dgrey, 0, 1.0, 0);
+  makeSign('ТЕРМИНАЛ', 1.6, 0.4, C.night, C.yellow, t, 0, 2.5, 0.2); reg('f_term', t, 2.9); solid(FIN.x + 2.9, -5.4, FIN.x + 5.1, -4.3, 2);
+  // письменный стол с лампой: заметный, стоит на свету
+  const d = new THREE.Group(); d.position.set(4.6, 0, 1.2); d.rotation.y = -Math.PI / 2; g.add(d);
+  box(d, 2.2, 0.12, 1.1, C.wood, 0, 0.95, 0); for (const sx of [-1, 1]) for (const sz of [-0.45, 0.45]) box(d, 0.12, 0.9, 0.12, C.wood, sx, 0.45, sz); box(d, 0.9, 0.5, 0.9, C.brown, 0.6, 0.55, 0);
+  box(d, 0.5, 0.04, 0.4, C.white, -0.6, 1.03, 0.1); box(d, 0.45, 0.04, 0.35, '#e6dcd0', -0.5, 1.07, 0.05);
+  box(d, 0.08, 0.5, 0.08, C.dgrey, 0.8, 1.3, -0.3); box(d, 0.4, 0.2, 0.4, C.yellow, 0.8, 1.6, -0.3, flat('#fff0a0'));
+  box(g, 1.6, 0.04, 1.6, '#fff0a0', 4.6, 0.02, 1.2, flat('#6a6a50'));
+  makeSign('СТОЛ', 1.2, 0.4, C.night, C.yellow, d, 0, 2.3, 0); reg('f_desk', d, 2.6); solid(FIN.x + 3.4, 0.0, FIN.x + 5.8, 2.4, 1.1);
+  // рубильник на правой стене
+  const sw = new THREE.Group(); sw.position.set(7.9, 0, -2.2); sw.rotation.y = -Math.PI / 2; g.add(sw);
+  box(sw, 0.9, 1.4, 0.2, C.dgrey, 0, 1.4, 0); box(sw, 0.12, 0.9, 0.12, C.red, 0, 1.6, 0.18); box(sw, 0.3, 0.3, 0.3, C.red, 0, 2.1, 0.2);
+  makeSign('РУБИЛЬНИК', 1.6, 0.4, C.night, C.yellow, sw, 0, 2.6, 0.12); reg('f_switch', sw, 3.0);
+  // образец шерсти на столике
+  box(g, 1.0, 0.8, 0.8, C.woodL, -0.5, 0.4, 1.0); box(g, 0.6, 0.3, 0.5, C.white, -0.5, 0.95, 1.0);
+  // выход
+  const ex = new THREE.Group(); ex.position.set(0, 0, 5.95); ex.rotation.y = Math.PI; g.add(ex);
+  box(ex, 1.8, 2.8, 0.2, C.night, 0, 1.4, 0); box(ex, 1.4, 2.5, 0.1, '#5a8a5a', 0, 1.25, 0.1); box(ex, 0.14, 0.14, 0.1, C.yellow, 0.5, 1.2, 0.17);
+  makeSign('ВЫХОД', 1.4, 0.4, C.night, C.yellow, ex, 0, 3.15, 0.1); reg('f_exit', ex, 3.3);
+  finLight = new THREE.PointLight(0xfff0d0, 0.45, 26); finLight.position.set(FIN.x, 5, FIN.z); scene.add(finLight);
+}
+function enterFinal() {
+  if (inFinal) return; inFinal = true; save(); Sound.place();
+  Object.assign(player, { x: FIN.x, z: FIN.z + 4.2, y: 0, vy: 0, yaw: 0, pitch: 0 }); leash.forEach(sh => { sh.state = 'leave'; sh.keepReady = true; }); leash.length = 0;
+  toast('ПОМЕЩЕНИЕ №7. ЭКОНОМИКА ПРИОСТАНОВЛЕНА');
+}
+function exitFinal() {
+  if (!inFinal) return; inFinal = false; Object.assign(player, { x: AK.x + 2.3, z: 2.6, y: 0, vy: 0, yaw: Math.PI, pitch: 0 }); Sound.place(); toast('ВЫ НА ФЕРМЕ');
+}
+function finShow(title, html, buttons) {
+  finOpen = modalOpen = true; try { document.exitPointerLock(); } catch (e) {}
+  $('fin-t').textContent = title; $('fin-body').innerHTML = html; finBtns = buttons;
+  $('fin-btns').innerHTML = buttons.map((b, i) => `<button class="mbtn ${b.cls || ''}" data-fb="${i}">${b.t}</button>`).join('');
+  $('fin').classList.remove('hidden'); syncLockHint();
+}
+function finClose() { finOpen = modalOpen = false; $('fin').classList.add('hidden'); relock(); syncLockHint(); }
+$('fin').addEventListener('click', e => { const b = e.target.closest('[data-fb]'); if (b) { const f = finBtns[+b.dataset.fb]; if (f && f.fn) f.fn(); } });
+const finConfirm = (id, back) => finShow('ПОДТВЕРЖДЕНИЕ', '<p>Это действие завершит ваше прохождение. Продолжить?</p>', [{ t: 'ПРОДОЛЖИТЬ', cls: 'danger', fn: () => { finClose(); commitEnding(id); } }, { t: 'ОТМЕНА', fn: back || finClose }]);
+const REPORT_TXT = 'ПРОИЗВОДСТВЕННЫЙ ОТЧЁТ\nЗаказ: Носки шерстяные (пара)\nМатериал: 100 000 т (поставлено: 100 000 т)\nШаг 1: изделие №1\nШаг 2: повтор шага 1\nЗавершение: недостижимо';
+const pre = t => `<pre class="fin-pre">${t}</pre>`;
+function finTerminal() {
+  const F = S.flags, btns = [
+    { t: 'ПОЛУЧИТЬ ВОЗНАГРАЖДЕНИЕ И ЗАКРЫТЬ КОНТРАКТ', fn: () => finConfirm('neutral', finTerminal) },
+    { t: 'НАЧАТЬ ПРОИЗВОДСТВО ВТОРОГО ИЗДЕЛИЯ: ДВОЙНОЕ ВОЗНАГРАЖДЕНИЕ', fn: () => finConfirm('negative', finTerminal) },
+    { t: 'ПРОСМОТРЕТЬ ПРОИЗВОДСТВЕННЫЙ ОТЧЁТ', fn: finReport },
+  ];
+  if (F.finOriginal && !F.finCorrected) btns.push({ t: 'СВЕРИТЬ С ОРИГИНАЛЬНОЙ ЗАЯВКОЙ', fn: finCompare });
+  btns.push({ t: 'ОТОЙТИ', fn: finClose });
+  finShow('ТЕРМИНАЛ', pre('АДМИНИСТРАЦИЯ / ОБЪЕКТ АК45 / ПОМЕЩЕНИЕ №7\nЗаказ: Носки шерстяные\nЗаказчик: ЗАКРЫТАЯ ЗАПИСЬ\nМатериал: Шерсть\nПлан поставок: 100 000 т\nПоставки: ВЫПОЛНЕНО\nИзделий: 1 из 2\nСтатус: Требуется решение сотрудника' + (F.finCorrected ? '\nЗаявка: ИСПРАВЛЕНА (единица измерения)' : '')), btns);
+}
+function finReport() {
+  S.flags.finReport = true; save();
+  const btns = [{ t: 'НАЗАД', fn: finTerminal }];
+  btns.unshift({ t: 'ОСТАНОВИТЬ ОШИБОЧНЫЙ ЗАКАЗ И ЗАКРЫТЬ ПРОИЗВОДСТВО', fn: () => finConfirm('positive', finReport) });
+  finShow('ПРОИЗВОДСТВЕННЫЙ ОТЧЁТ', pre(REPORT_TXT.replace(/\\n/g, '\n')), btns);
+}
+function finOriginalTxt() { return `ОРИГИНАЛЬНАЯ ЗАЯВКА №000001\nЗаказчик: ${heroName()}\nИзделие: Носки шерстяные\nКоличество: 1 пара\nРазмер: 42\nМатериал: 100 000 мг (100 г)\nКомментарий: Тёплые, желательно без рисунка.`; }
+function finCompare() {
+  finShow('СВЕРКА С ОРИГИНАЛОМ', pre('ОРИГИНАЛ:  Материал 100 000 мг (100 г)\nПРОИЗВОД.: Материал 100 000 т\n\nРасхождение единицы измерения.'), [
+    { t: 'ИСПРАВИТЬ ЕДИНИЦУ ИЗМЕРЕНИЯ: МИЛЛИГРАММЫ', fn: () => { S.flags.finCorrected = true; save(); toast('ЗАЯВКА ИСПРАВЛЕНА. МАШИНА ГОТОВА К ИЗГОТОВЛЕНИЮ ПАРЫ'); finTerminal(); } },
+    { t: 'НАЗАД', fn: finTerminal }]);
+}
+function finInteract(id) {
+  if (id === 'f_exit') return exitFinal();
+  if (id === 'f_term') return finTerminal();
+  if (id === 'f_machine') {
+    if (S.flags.finCorrected) return finShow('ВЯЗАЛЬНАЯ МАШИНА', pre('Заявка исправлена.\nНа лотке лежит образец обычной шерсти из принятой партии.'), [{ t: 'ИЗГОТОВИТЬ 1 ПАРУ ПО ОРИГИНАЛЬНОЙ ЗАЯВКЕ', fn: () => finConfirm('secret', () => finInteract('f_machine')) }, { t: 'ОТОЙТИ', fn: finClose }]);
+    return finShow('ВЯЗАЛЬНАЯ МАШИНА', pre('Выполняется производственный заказ.\nИзделие №1 готово. Следующее изделие: повтор шага 1.\nРучное управление отключено.'), [{ t: 'ОТОЙТИ', fn: finClose }]);
+  }
+  if (id === 'f_switch') return finShow('РУБИЛЬНИК', pre('Отключение локального участка от Администрации.\nОбщий заказ не закрывается.\nВознаграждение не предусмотрено.'), [{ t: 'ОТКЛЮЧИТЬ И ОСТАТЬСЯ', fn: () => finConfirm('stay', () => finInteract('f_switch')) }, { t: 'ОТМЕНА', fn: finClose }]);
+  if (id === 'f_desk') {
+    const open = () => { S.flags.finOriginal = true; save(); toast('ВЫ ПРОЧИТАЛИ ОРИГИНАЛЬНУЮ ЗАЯВКУ'); finShow('ЯЩИК СТОЛА', pre(finOriginalTxt()) + '<p>Рядом лежит производственная версия заявки: в ней материал указан как «100 000 т».</p>', [{ t: 'ПОЛОЖИТЬ НА МЕСТО', fn: finClose }]); };
+    return finShow('ПИСЬМЕННЫЙ СТОЛ', '<p>На столе лежит производственный отчёт. Под столешницей закрытый ящик.</p>', [{ t: 'ЧИТАТЬ ОТЧЁТ', fn: () => { S.flags.finReport = true; finShow('ПРОИЗВОДСТВЕННЫЙ ОТЧЁТ', pre(REPORT_TXT.replace(/\\n/g, '\n')), [{ t: 'НАЗАД', fn: () => finInteract('f_desk') }]); } }, { t: 'ОТКРЫТЬ ЯЩИК', fn: open }, { t: 'ОТОЙТИ', fn: finClose }]);
+  }
+}
+// ---------- концовки, титры, галерея ----------
+const ENDINGS = [
+  { id: 'positive', n: 'Заказ выполнен', d: 'Остановить ошибочный повтор на основании производственного отчёта.' },
+  { id: 'neutral',  n: 'Спасибо за работу', d: 'Получить вознаграждение и уйти.' },
+  { id: 'negative', n: 'Ещё один носок', d: 'Подтвердить новый производственный цикл.' },
+  { id: 'stay',     n: 'Мне и здесь хорошо', d: 'Отключить локальный участок рубильником и остаться.' },
+  { id: 'secret',   n: 'Идеально по размеру', d: 'Найти оригинал заявки, исправить её и изготовить пару для себя.' },
+];
+const makeTx = h => str => str.replace(/\{имя\}/g, h.name || 'Стригаль').replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m, a, b) => h.gender === 'f' ? b : a);
+// одно действие = ровно один финал. Порядок записи: метаданные (галерея), затем прохождение со статусом «завершено»; только после этого эпилог
+function commitEnding(id) {
+  if (S.phase === 'ended') return;
+  const hero = S.hero || { name: 'Стригаль', gender: 'm', model: 0 }, dogHad = lvl('dog') > 0;
+  META.endings[id] = Date.now(); META.lastHero = hero; META.lastDog = dogHad; saveMeta();
+  S.phase = 'ended'; S.ending = id; S.delivered = Math.max(S.delivered, E.GOAL_G); const a = ACHIEVEMENTS.find(x => x.ending === id); if (a && !S.ach[a.id]) S.ach[a.id] = Date.now();
+  save(); stopEpilogueInput(); Sound.win();
+  playEnding(id, hero, dogHad, () => showCredits(() => toMenu()));
+}
+function stopEpilogueInput() { try { document.exitPointerLock(); } catch (e) {} for (const k in keys) keys[k] = false; mouse.down = false; }
+function playEnding(id, hero, dogHad, done) {
+  const base = makeTx(hero);
+  Comic.start(hero, done, str => base(str).replace('[[dog]]', dogHad ? ' Рядом лежит пёс.' : ''), id);
+}
+const CREDITS = ['СТРИГАЛЬ', '', 'Спасибо, что стригли', '', 'Идея, дизайн, сюжет: автор игры', 'Код, графика, музыка: сделано в браузере', '', 'Овцы благодарят вас за каждую стрижку', '', 'КОНЕЦ'];
+let creditsT = null;
+function showCredits(done) {
+  const el = $('credits'); $('credits-in').innerHTML = CREDITS.map(l => `<p>${l || '&nbsp;'}</p>`).join(''); el.classList.remove('hidden'); $('credits-in').style.animation = 'none'; void $('credits-in').offsetWidth; $('credits-in').style.animation = '';
+  const end = () => { clearTimeout(creditsT); el.classList.add('hidden'); removeEventListener('keydown', onK, true); done(); };
+  const onK = e => { if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); end(); } };
+  addEventListener('keydown', onK, true); $('credits-skip').onclick = end; creditsT = setTimeout(end, 22000);
+}
+function openGallery() {
+  menu.gal = true; $('gallery').classList.remove('hidden');
+  $('gallery-list').innerHTML = ENDINGS.map(en => { const got = !!META.endings[en.id]; return `<div class="gl${got ? ' got' : ''}"><b>${got ? en.n : '???'}</b><small>${got ? en.d : 'Концовка не открыта'}</small>${got ? `<button class="mbtn" data-replay="${en.id}">СМОТРЕТЬ</button>` : ''}</div>`; }).join('');
+}
+function closeGallery() { menu.gal = false; $('gallery').classList.add('hidden'); }
+$('gallery').addEventListener('click', e => {
+  if (e.target.id === 'gallery-back') return closeGallery();
+  const r = e.target.closest('[data-replay]'); if (r) { closeGallery(); playEnding(r.dataset.replay, META.lastHero || { name: 'Стригаль', gender: 'm', model: 0 }, !!META.lastDog, () => { openGallery(); menuRender(); }); }
+});
+$('m-gal').addEventListener('click', openGallery);
+
 // ---------- запуск ----------
 function fit() {
   const hud = $('hud').offsetHeight;
@@ -1880,7 +2021,7 @@ let hudH = 0;
 function frame(now) {
   const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (started) { update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
+  if (started) { if (S.phase !== 'ended') update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
   else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -1901,7 +2042,7 @@ function initWorld() {
   inited = true;
 }
 // ---------- главное меню ----------
-const menu = { items: ['m-new', 'm-load', 'm-exit'], sel: 0, confirm: false, bye: false, hero: false };
+const menu = { items: ['m-new', 'm-load', 'm-gal', 'm-exit'], sel: 0, confirm: false, bye: false, hero: false, gal: false };
 function menuEnabled(id) { return id !== 'm-load' || !!peekSave(); }
 function menuRender() {
   const sv = peekSave();
@@ -1939,7 +2080,7 @@ function heroOk() {
   const name = cleanName($('hero-name').value, 14, heroG === 'f' ? 'Марфа' : 'Фёдор'), h = { name, gender: heroG, model: heroM };
   menu.hero = false; $('hero').classList.add('hidden');
   const txH = str => str.replace(/\{имя\}/g, h.name).replace(/\{([^{}|]+)\|([^{}|]+)\}/g, (m, a, b) => h.gender === 'f' ? b : a);
-  Comic.start(h, () => begin('new', h), txH);            // комикс-вступление, затем игра
+  Comic.start(h, () => begin('new', h), txH, 'intro');            // комикс-вступление, затем игра
 }
 $('comic-next').addEventListener('click', () => Comic.next()); $('comic-skip').addEventListener('click', () => Comic.finish());
 document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.addEventListener('click', () => heroPick(b.dataset.g)));
@@ -1960,10 +2101,11 @@ $('m-no').addEventListener('click', () => { menu.confirm = false; menuRender(); 
 $('bye-back').addEventListener('click', () => { menu.bye = false; $('bye').classList.add('hidden'); });
 $('btn-menu').addEventListener('click', toMenu);
 $('lock-go').addEventListener('click', e => { e.stopPropagation(); relock(); });
-['m-new', 'm-load', 'm-exit'].forEach((id, i) => $(id).addEventListener('mouseenter', () => { if (menuEnabled(id)) { menu.sel = i; menuRender(); } }));
+['m-new', 'm-load', 'm-gal', 'm-exit'].forEach((id, i) => $(id).addEventListener('mouseenter', () => { if (menuEnabled(id)) { menu.sel = i; menuRender(); } }));
 addEventListener('keydown', e => {
   if (started) return;
-  if (menu.hero || Comic.open) return;          // экран персонажа и комикс обрабатывают клавиши сами
+  if (menu.hero || Comic.open) return;
+  if (menu.gal) { if (e.code === 'Escape' || e.code === 'Enter') { e.preventDefault(); closeGallery(); } return; }          // экран персонажа и комикс обрабатывают клавиши сами
   e.stopImmediatePropagation();   // клавиши меню не должны попадать в игровой обработчик (иначе Enter закроет вводную модалку)
   if (menu.bye) { if (e.code === 'Enter' || e.code === 'Escape') { e.preventDefault(); $('bye-back').click(); } return; }
   if (menu.confirm) { if (e.code === 'KeyY') { e.preventDefault(); showHero(); } else if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'KeyN') { e.preventDefault(); $('m-no').click(); } return; }   // Enter = отмена: стирание только осознанно
@@ -1976,7 +2118,7 @@ menuRender();
 fit(); requestAnimationFrame(frame);
 addEventListener('beforeunload', save);
 window.__game = {
-  begin, peekSave, toMenu, menu, S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell: acceptWool, acceptWool, E, META, setFree(v) { FREE = v; syncLockHint(); },
+  begin, peekSave, toMenu, menu, S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell: acceptWool, acceptWool, E, META, enterFinal, exitFinal, finInteract, commitEnding, get inFinal() { return inFinal; }, setFree(v) { FREE = v; syncLockHint(); },
   mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
   get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
 };

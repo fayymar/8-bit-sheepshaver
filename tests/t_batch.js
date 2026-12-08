@@ -10,11 +10,9 @@ const fs=require('fs');
   await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
   await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); S.coins=1e6; }); await p.waitForTimeout(500);
   const card=id=>p.evaluate(id=>{ const el=document.querySelector(`#shop-list [data-id="${id}"]`); return el?{t:el.textContent.trim(),dis:el.disabled}:null; },id);
-  // 10. нож цирюльника закрыт до письма
+  // 10. в v3 покупки не закрыты письмами: единый магазин открыт сразу
   await p.evaluate(()=>__game.openPanel('bench')); await p.waitForTimeout(300);
-  let c=await card('tool'); ok('10 «Инструмент» закрыт до письма Прохора', c&&c.dis&&/ЖДИТЕ/.test(c.t), JSON.stringify(c));
-  await p.evaluate(()=>{ __game.closePanel(true); S.q.offered.s3=true; acceptQuest('s3'); __game.openPanel('bench'); }); await p.waitForTimeout(300);
-  c=await card('tool'); ok('10 …и открыт после принятия задания «Инструмент получше»', c&&!/ЖДИТЕ/.test(c.t), JSON.stringify(c));
+  let c=await card('tool'); ok('10 «Инструмент» доступен сразу, без писем-гейтов', c&&!c.dis&&/КУПИТЬ 96/.test(c.t), JSON.stringify(c));
   // 8. закрытие
   ok('8 внизу окна большая кнопка «Закрыть»', await p.evaluate(()=>!!document.getElementById('shop-close2')&&/ЗАКРЫТЬ/.test(document.getElementById('shop-close2').textContent)));
   await p.evaluate(()=>document.getElementById('shop-close2').click()); await p.waitForTimeout(200);
@@ -26,8 +24,8 @@ const fs=require('fs');
   await p.evaluate(()=>{ __game.openMail(); }); await p.waitForTimeout(200); await p.evaluate(()=>document.getElementById('mail-close2').click()); await p.waitForTimeout(200);
   ok('8 большая кнопка закрывает почту', await p.evaluate(()=>!__game.mailOpen));
   // 9. попап почты
-  await p.evaluate(()=>{ S.sheared=3; }); await p.waitForTimeout(1500);
-  ok('9 при новом письме показан попап «Проверьте почту»', await p.evaluate(()=>!document.getElementById('mailpop').classList.contains('hidden') && /Новое письмо/.test(document.getElementById('mailpop-t').textContent)), await p.evaluate(()=>document.getElementById('mailpop-t').textContent));
+  await p.evaluate(()=>{ S.sheared=12; checkLetters(); }); await p.waitForTimeout(300);
+  ok('9 при новом письме показан попап «Проверьте почту»', await p.evaluate(()=>!document.getElementById('mailpop').classList.contains('hidden') && /Нов(ое|ых)/.test(document.getElementById('mailpop-t').textContent)), await p.evaluate(()=>document.getElementById('mailpop-t').textContent));
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(200);
   ok('9 попап исчезает, когда открыли почту', await p.evaluate(()=>document.getElementById('mailpop').classList.contains('hidden')));
   await p.evaluate(()=>__game.closeMail());

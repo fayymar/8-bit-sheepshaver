@@ -20,7 +20,7 @@ const { chromium } = require('playwright');
   // смена инструмента
   await p.evaluate(()=>{ S.q.done.s3=1; S.levels.tool=0; __game.buy('tool'); __game.buy('tool'); __game.buy('tool'); }); await p.waitForTimeout(200);
   const zone=()=>p.evaluate(()=>({w:__game.ST.w, tool:document.getElementById('h-tool').textContent, eq:S.equip}));
-  let z=await zone(); ok('купленный инструмент сразу в руках (бритва, ур. 3)', z.eq===null && /ЭЛЕКТРОМАШИНКА/.test(z.tool), JSON.stringify(z));
+  await p.waitForTimeout(300); let z=await zone(); ok('купленный инструмент сразу в руках (бритва, ур. 3)', z.eq===null && /ЭЛЕКТРОМАШИНКА/.test(z.tool), JSON.stringify(z));
   await p.evaluate(()=>__game.openPanel('inv')); await p.waitForTimeout(300);
   ok('четыре инструмента доступны', await p.evaluate(()=>document.querySelectorAll('.icard:not(.lock)').length)===4);
   await p.evaluate(()=>document.querySelector('.icard[data-eq="1"]').click()); await p.waitForTimeout(200);
@@ -31,22 +31,21 @@ const { chromium } = require('playwright');
   // --- гардероб
   ok('гардероб и стенд достижений стоят в сарае', await p.evaluate(()=>['wear','ach'].every(k=>{ const r=__game.OBJ[k].root; const v=new (r.position.constructor)(); r.getWorldPosition(v); return v.x>13&&v.x<25&&v.z>-18&&v.z<-6; })));
   await p.evaluate(()=>__game.openPanel('wear')); await p.waitForTimeout(300);
-  ok('гардероб заперт до письма Матрёны', await p.evaluate(()=>/ГАРДЕРОБ ЗАПЕРТ/.test(document.getElementById('shop-list').textContent)));
-  await p.evaluate(()=>{ __game.closePanel(true); S.tut.wear=2; __game.openPanel('wear'); }); await p.waitForTimeout(300);
-  ok('после письма видны 15 вещей в 5 ячейках', await p.evaluate(()=>document.querySelectorAll('.wcard').length===15 && document.querySelectorAll('.wslot').length===5));
-  const base = await p.evaluate(()=>({price:__game.ST.price, cap:__game.ST.cap, move:__game.ST.move, speed:__game.ST.speed, cw:__game.ST.comboWin, coins:S.coins}));
+  await p.evaluate(()=>{ __game.closePanel(true); __game.openPanel('shop'); document.querySelector('[data-stab="wear"]').click(); }); await p.waitForTimeout(300);
+  ok('в гардеробе видны 15 вещей в 5 ячейках', await p.evaluate(()=>document.querySelectorAll('.wcard').length===15 && document.querySelectorAll('.wslot').length===5));
+  const base = await p.evaluate(()=>({price:__game.ST.outfitMul, cap:__game.ST.cap, move:__game.ST.move, speed:__game.ST.speed, cw:__game.ST.comboWin, coins:S.coins}));
   await p.evaluate(()=>document.querySelector('[data-wb="hat1"]').click()); await p.waitForTimeout(200);
-  let a = await p.evaluate(()=>({price:__game.ST.price, coins:S.coins, worn:S.wear.hat, own:!!S.wearOwned.hat1}));
-  ok('шляпа куплена, надета и поднимает цену шерсти на 3%', a.own && a.worn==='hat1' && Math.abs(a.price/base.price-1.03)<1e-6 && a.coins===base.coins-600, JSON.stringify(a));
+  let a = await p.evaluate(()=>({price:__game.ST.outfitMul, coins:S.coins, worn:S.wear.hat, own:!!S.wearOwned.hat1}));
+  ok('шляпа куплена, надета и поднимает цену шерсти на 3%', a.own && a.worn==='hat1' && Math.abs(a.price/base.price-1.03)<1e-6 && a.coins===base.coins-400, JSON.stringify(a));
   for (const id of ['coat2','boots2','gloves2','charm2']) await p.evaluate(id=>document.querySelector(`[data-wb="${id}"]`).click(), id);
   await p.waitForTimeout(200);
-  const all = await p.evaluate(()=>({price:__game.ST.price, cap:__game.ST.cap, move:__game.ST.move, speed:__game.ST.speed, cw:__game.ST.comboWin}));
+  const all = await p.evaluate(()=>({price:__game.ST.outfitMul, cap:__game.ST.cap, move:__game.ST.move, speed:__game.ST.speed, cw:__game.ST.comboWin}));
   ok('баффы складываются: мешок +10%, ходьба +8%, стрижка +6%, серия +12%', Math.abs(all.cap/base.cap-1.10)<0.005 && Math.abs(all.move/base.move-1.08)<1e-6 && Math.abs(all.speed/base.speed-1.06)<1e-6 && Math.abs(all.cw/base.cw-1.12)<1e-6, JSON.stringify([all.cap/base.cap, all.move/base.move, all.speed/base.speed, all.cw/base.cw]));
   await p.evaluate(()=>document.querySelector('[data-wt="hat1"]').click()); await p.waitForTimeout(200);
-  ok('«Снять» убирает баф', await p.evaluate((pr)=>Math.abs(__game.ST.price-pr)<1e-9 && S.wear.hat===null, base.price));
+  ok('«Снять» убирает баф', await p.evaluate((pr)=>Math.abs(__game.ST.outfitMul-pr)<1e-9 && S.wear.hat===null, base.price));
   ok('не хватает монет: покупка не проходит', await p.evaluate(()=>{ S.coins=100; const c=S.coins; buyWear('hat3'); return S.coins===c && !S.wearOwned.hat3; }));
-  await p.evaluate(()=>{ S.coins=1e7; S.flags.gold=true; document.querySelector('[data-wb="charm3"]') ; buyWear('charm3'); }); await p.waitForTimeout(100);
-  ok('«Золотое руно»: шанс золотой овцы +0,3%', await p.evaluate(()=>{ const base=0.02+0.015*lvl('nose'); return Math.abs(__game.ST.golden-(base+0.003))<1e-9; }));
+  await p.evaluate(()=>{ S.coins=1e7; document.querySelector('[data-wb="charm3"]') ; buyWear('charm3'); }); await p.waitForTimeout(100);
+  ok('«Золотое руно»: шанс золотой овцы +0,3%', await p.evaluate(()=>{ const base=0.02+E.valueOf('sniff', lvl('sniff')); return Math.abs(__game.ST.golden-(base+0.003))<1e-9; }));
   await p.evaluate(()=>__game.closePanel(true));
   // инвентарь показывает носимое
   await p.evaluate(()=>__game.openPanel('inv')); await p.waitForTimeout(300);
@@ -56,11 +55,11 @@ const { chromium } = require('playwright');
   await p.evaluate(()=>__game.closePanel(true));
   // --- достижения
   await p.evaluate(()=>__game.openPanel('ach')); await p.waitForTimeout(300);
-  ok('стенд достижений: 10 ячеек', await p.evaluate(()=>document.querySelectorAll('.ach').length===10));
+  ok('стенд достижений: 16 ячеек', await p.evaluate(()=>document.querySelectorAll('.ach').length===16));
   await p.screenshot({path:require('os').tmpdir()+'/ach.png'});
   await p.evaluate(()=>__game.closePanel(true));
   // сохранение вещей
   await p.evaluate(()=>{ save(); }); await p.reload(); await p.waitForTimeout(400);
-  ok('вещи и выбор инструмента сохраняются', await p.evaluate(()=>{ const j=JSON.parse(localStorage.getItem('strigal8bit.v1')); return j.wearOwned.hat1===true && j.wear.boots==='boots2' && 'equip' in j; }));
+  ok('вещи и выбор инструмента сохраняются', await p.evaluate(()=>{ const j=JSON.parse(localStorage.getItem('strigal_3d_v3_run')); return j.wearOwned.hat1===true && j.wear.boots==='boots2' && 'equip' in j; }));
   console.log('errors',errs); await b.close();
 })();
