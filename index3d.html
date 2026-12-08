@@ -1860,6 +1860,9 @@ const GRAV = 18;
 const cv = $('c');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' });
 renderer.setPixelRatio(1); renderer.setSize(RW, RH, false);
+// потеря контекста WebGL (сброс драйвера, нехватка видеопамяти): даём three.js восстановиться сам, прогресс сохраняем
+cv.addEventListener('webglcontextlost', e => { e.preventDefault(); try { save(); toast('ГРАФИКА ПРИОСТАНОВЛЕНА, ПРОГРЕСС СОХРАНЁН. ЖДИТЕ ВОССТАНОВЛЕНИЯ'); } catch (er) {} });
+cv.addEventListener('webglcontextrestored', () => { try { toast('ГРАФИКА ВОССТАНОВЛЕНА'); } catch (er) {} });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;      // мягкие тени (cozy low poly)
 const scene = new THREE.Scene();
 const SKY = 0xd4efff;                                    // цвет горизонта и тумана
@@ -1892,11 +1895,19 @@ function setGfx(q) {
 }
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal_3d_v3_run';          // активное прохождение v3 (старые ключи не трогаем)
+const BAK_KEY = SAVE_KEY + '.bak';             // резервная копия: предыдущее сохранение не чаще раза в минуту (на случай порчи основного)
 const META_KEY = 'strigal_3d_v3_meta';        // метаданные: концовки, настройки (переживают завершение прохождения)
 const OLD_KEY = 'strigal8bit.v1';             // сохранение версий 1–2.5: только читаем, чтобы показать пояснение
 const S = { stat: {}, gfx: 'high', style: 'blocks', equip: null, wear: {}, wearOwned: {}, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, bag: ECON.emptyBatch(), hst: ECON.emptyBatch(), delivered: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: [], readL: {}, owned: null, bought: 0, q: null, schemaVersion: 3, phase: 'farming', ending: null };
+// читаем основное сохранение, при порче или отсутствии пригодного — резервное; null, если нет ни того ни другого
+function readSave() {
+  for (const k of [SAVE_KEY, BAK_KEY]) {
+    try { const j = JSON.parse(localStorage.getItem(k)); if (j && typeof j === 'object' && j.schemaVersion === 3) return j; } catch (e) {}
+  }
+  return null;
+}
 function load() {
-  try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
+  try { const j = readSave(); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.bought) S.bought = 0;
   if (!Array.isArray(S.letters)) S.letters = [];
   S.bag = Object.assign(ECON.emptyBatch(), S.bag || {}); S.hst = Object.assign(ECON.emptyBatch(), S.hst || {}); S.delivered = S.delivered || 0;
@@ -1909,10 +1920,21 @@ function load() {
   if (S.owned == null) S.owned = CFG.START_SHEEP;
 }
 let inited = false;   // мир создан и S загружен: до выбора в меню сохранять нельзя, иначе пустой S затрёт сохранение
-function save(flash) { if (!inited) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); lastSave = performance.now(); if (flash === true) { const m = document.getElementById('savemark'); if (m) { m.classList.add('on'); clearTimeout(save._t); save._t = setTimeout(() => m.classList.remove('on'), 1300); } } } catch (e) {} }
+let lastBak = -1e9, saveFailT = -1e9;
+function save(flash) {
+  if (!inited) return;
+  try {
+    const prev = localStorage.getItem(SAVE_KEY);
+    if (prev && performance.now() - lastBak > 60000) { localStorage.setItem(BAK_KEY, prev); lastBak = performance.now(); }
+    localStorage.setItem(SAVE_KEY, JSON.stringify(S)); lastSave = performance.now();
+    if (flash === true) { const m = document.getElementById('savemark'); if (m) { m.classList.add('on'); clearTimeout(save._t); save._t = setTimeout(() => m.classList.remove('on'), 1300); } }
+  } catch (e) {
+    if (performance.now() - saveFailT > 30000) { saveFailT = performance.now(); toast('НЕ УДАЛОСЬ СОХРАНИТЬ: ПАМЯТЬ БРАУЗЕРА ЗАПОЛНЕНА ИЛИ ЗАПРЕЩЕНА'); }
+  }
+}
 // краткая сводка сохранения для меню (без побочных эффектов); null, если сохранения нет или оно повреждено
 function peekSave() {
-  try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); return j && typeof j === 'object' && j.schemaVersion === 3 && j.phase !== 'ended' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
+  try { const j = readSave(); return j && j.phase !== 'ended' && (j.sheared > 0 || j.coins > 0 || Object.keys(j.levels || {}).length) ? j : null; } catch (e) { return null; }
 }
 // старое сохранение (v1–2.5) не конвертируется: экономика другая. Оно остаётся нетронутым в своём ключе.
 function hasOldSave() { try { const j = JSON.parse(localStorage.getItem(OLD_KEY)); return !!(j && (j.sheared > 0 || j.coins > 0)); } catch (e) { return false; } }
@@ -2368,7 +2390,8 @@ function applyLook(s) {
 function makeVoxSheep(golden, kind = 'normal') {
   const g = new THREE.Group();
   const a = { x: 0.62, y: 0.35, z: 0.33 }, cy = 0.78, step = 0.088, cube = 0.112;
-  const skin = new THREE.Mesh(new THREE.SphereGeometry(1, 9, 7), mat(C.skin));
+  const skinGeo = new THREE.SphereGeometry(1, 9, 7); skinGeo.userData.own = true;          // собственная геометрия овцы на столе: освобождается в finishSheep
+  const skin = new THREE.Mesh(skinGeo, mat(C.skin));
   skin.scale.set(a.x * 0.74, a.y * 0.74, a.z * 0.74); skin.position.y = cy; g.add(skin);
   box(g, 0.34, 0.32, 0.34, C.dgrey, 0.78, cy + 0.12, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, -0.1);
   box(g, 0.05, 0.05, 0.02, C.night, 0.99, cy + 0.17, 0.1); box(g, 0.05, 0.05, 0.02, C.night, 0.99, cy + 0.17, -0.1);
@@ -2849,6 +2872,7 @@ function autoShear(dt) {
 function finishSheep(st) {
   const sh = st.sheep, v = st.vox;
   scene.remove(v.g); if (v.inst.dispose) v.inst.dispose();
+  v.g.traverse(o => { if (o.geometry && o.geometry.userData && o.geometry.userData.own) o.geometry.dispose(); });   // без этого геометрия копилась на каждой стрижке
   st.sheep = null; st.vox = null;
   sh.mesh.visible = true; sh.state = 'leave'; const p = randPen(); sh.tx = p.x; sh.tz = p.z; sh.ready = false; sh.keepReady = false;
   const wasGold = sh.golden; sh.golden = false; applyLook(sh);
@@ -3691,7 +3715,7 @@ $('shop').addEventListener('click', e => {
   const sb = e.target.closest('[data-sheep]'); if (sb && !sb.disabled) { buySheep(+sb.dataset.sheep); return; }
   const b = e.target.closest('[data-id]'); if (b && !b.disabled) buy(b.dataset.id);
   if (e.target.id === 'shop-close2') closePanel();
-  if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); } catch (er) {} location.reload(); } }
+  if (e.target.id === 'reset') { if (confirm('Стереть весь прогресс?')) { inited = false; try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BAK_KEY); } catch (er) {} location.reload(); } }
 });
 $('btn-sound').addEventListener('click', () => { Sound.toggle(); S.muted = Sound.muted; $('btn-sound').textContent = Sound.muted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ'; $('btn-sound').blur(); });
 
@@ -3903,7 +3927,7 @@ function menuMove(d) {
 function begin(mode, hero) {
   if (started) return;
   if (mode === 'load' && !peekSave()) return;
-  if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+  if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BAK_KEY); } catch (e) {} }
   menu.confirm = false; initWorld();
   if (mode === 'new') S.tutorial = { step: 0, done: false, sold: false, shop: false, mail: false };
   if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm', model: Math.max(0, Math.min(4, hero.model | 0)) } : { name: 'Стригаль', gender: 'm', model: 0 };
