@@ -38,7 +38,7 @@ body='''
 <div id="app">
   <div id="hud">
     <div class="st"><small>МОНЕТЫ</small><b id="h-coins">0</b></div>
-    <div class="st"><small>МЕШОК</small><b id="h-bag">0/60</b></div>
+    <div class="st"><small>МЕШОК</small><b id="h-bag">0 / 60 ед.</b></div>
     <div class="st"><small>ОВЦЫ</small><b id="h-leash">0/1</b></div>
     <div class="st"><small>СТАДО</small><b id="h-flock">5/10</b></div>
     <div class="st"><small>ГОТОВО</small><b id="h-ready">0</b></div>
@@ -55,7 +55,7 @@ body='''
   <div id="stage">
     <canvas id="c"></canvas>
     <div id="fl"></div><div id="ring"></div><div id="combo"><span>×1.0</span><div id="combo-wrap"><div id="combo-bar"></div></div></div><div id="prompt"></div>
-    <div id="debt"><small id="debt-l">ВЫКУП ФЕРМЫ</small><b id="debt-t"></b><div id="debt-bar"><div></div></div></div>
+    <div id="plan"><small id="plan-l">ПРОИЗВОДСТВЕННЫЙ ПЛАН</small><b id="plan-t"></b><div id="plan-bar"><div></div></div></div>
     <div id="tut" class="hidden"></div>
     <div id="toast"></div>
     <div id="mailpop" class="hidden"><b>ПРОВЕРЬТЕ ПОЧТУ</b> [L]<span id="mailpop-t"></span></div>
@@ -64,6 +64,7 @@ body='''
 
     <div id="shop" class="overlay hidden">
       <div id="shop-head"><img id="shop-icon" class="ic big"><div><h3 id="shop-title"></h3><div id="shop-sub"></div></div><span class="coins">МОНЕТЫ: <span id="shop-coins">0</span></span></div>
+      <div id="shop-tabs" style="display:none"></div>
       <div id="shop-list"></div>
       <div id="shop-foot"><span>ИГРА ИДЁТ, ПОКА ВЫ ВЫБИРАЕТЕ</span><button id="shop-close2" class="bigclose">ЗАКРЫТЬ [ESC / ПРОБЕЛ]</button><button id="reset">СБРОС ПРОГРЕССА</button></div>
     </div>
@@ -159,10 +160,10 @@ body:not(.playing) #hud { visibility:hidden; }
 #mailpop { position:absolute; top:46px; left:50%; transform:translateX(-50%); background:var(--pink); color:var(--night); border:3px solid #fff1e8; box-shadow:0 0 0 2px #000; padding:8px 14px; font-size:10px; text-align:center; pointer-events:none; z-index:3; animation:mailpop .35s ease-out, blink 1s steps(2) infinite; }
 #mailpop span { display:block; margin-top:4px; font-size:8px; color:#5f2a43; }
 @keyframes mailpop { 0%{transform:translateX(-50%) scale(.7);opacity:0} 100%{transform:translateX(-50%) scale(1);opacity:1} }
-#debt { position:absolute; right:8px; top:8px; background:rgba(29,43,83,.88); border-right:3px solid var(--lime); padding:6px 10px; font-size:8px; line-height:1.6; text-align:right; pointer-events:none; min-width:150px; }
-#debt small { display:block; color:var(--lgrey); } #debt b { color:var(--yellow); font-weight:normal; font-size:10px; }
-#debt-bar { height:5px; background:#000; margin-top:4px; } #debt-bar div { height:100%; background:var(--lime); }
-#debt.done { border-right-color:var(--yellow); } #debt.done b { color:var(--lime); }
+#plan { position:absolute; right:8px; top:8px; background:rgba(29,43,83,.88); border-right:3px solid var(--lime); padding:6px 10px; font-size:8px; line-height:1.6; text-align:right; pointer-events:none; min-width:150px; }
+#plan small { display:block; color:var(--lgrey); } #plan b { color:var(--yellow); font-weight:normal; font-size:10px; }
+#plan-bar { height:5px; background:#000; margin-top:4px; } #plan-bar div { height:100%; background:var(--lime); }
+#plan.done { border-right-color:var(--yellow); } #plan.done b { color:var(--lime); }
 .atm { grid-column:1/-1; display:flex; flex-direction:column; gap:12px; align-items:stretch; max-width:760px; margin:0 auto; width:100%; }
 .atm-prog { position:relative; height:22px; background:#000; border:2px solid #3b4573; } .atm-prog div { height:100%; background:var(--lime); }
 .atm-prog span { position:absolute; inset:0; text-align:center; line-height:22px; font-size:10px; color:var(--white); text-shadow:1px 1px 0 #000; }
@@ -244,6 +245,10 @@ body.tut-on #qtrack { top:190px; }
 .ic { width:44px; height:44px; image-rendering:pixelated; image-rendering:crisp-edges; background:#12183a; border:2px solid #3b4573; padding:3px; flex:none; align-self:flex-start; }
 .ic.big { width:52px; height:52px; border-color:var(--yellow); }
 #shop-head > div { flex:1; } #shop-sub { color:var(--lgrey); font-size:8px; margin-top:6px; }
+#shop-tabs { display:flex; flex-wrap:wrap; gap:4px; padding:6px 10px; background:#161d3a; border-bottom:2px solid #3b4573; }
+.stab { position:relative; font:inherit; font-size:8px; padding:7px 9px; background:#222a4d; color:var(--lgrey); border:2px solid #3b4573; cursor:pointer; }
+.stab:hover { background:#2c3560; } .stab.sel { background:var(--white); color:var(--night); border-color:var(--yellow); }
+.stab .dot { position:absolute; top:-6px; right:-6px; width:11px; height:11px; border-radius:50%; background:var(--lime); border:2px solid var(--night); }
 #shop-list { grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); }
 .item { flex-direction:row; gap:10px; align-items:stretch; }
 .item .body { display:flex; flex-direction:column; gap:5px; flex:1; min-width:0; }
@@ -280,6 +285,7 @@ body.tut-on #qtrack { top:190px; }
 @keyframes unfold { from { transform:scaleY(.2); opacity:0 } to { transform:scaleY(1); opacity:1 } }
 '''
 three=open(os.path.join(HERE,'vendor','three.min.js')).read()
+econ=open(os.path.join(HERE,'econ3d.js')).read()
 cfg=open(os.path.join(HERE,'config3d.js')).read()
 game=open(os.path.join(HERE,'game3d.js')).read()
 story=open(os.path.join(HERE,'story3d.js')).read()
@@ -297,6 +303,7 @@ html=f'''<!doctype html>
 {css}{extra}</style>
 </head>
 <body>{body}<script>
+{econ}
 {cfg}</script>
 <script>
 {audio}</script>
