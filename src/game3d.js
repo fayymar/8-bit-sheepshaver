@@ -32,7 +32,7 @@ scene.fog = new THREE.Fog(SKY, 42, 100);
 const camera = new THREE.PerspectiveCamera(72, RW / RH, 0.05, 140);
 camera.rotation.order = 'YXZ';
 scene.add(camera);
-scene.add(new THREE.HemisphereLight(0xfff3dc, 0x9bbf86, 0.78));          // тёплое небо, зелёный отсвет земли
+const hemi = new THREE.HemisphereLight(0xfff3dc, 0x9bbf86, 0.78); scene.add(hemi);          // тёплое небо, зелёный отсвет земли
 const sun = new THREE.DirectionalLight(0xffe8b8, 0.62); sun.position.set(-26, 38, 20); sun.target.position.set(8, 0, -6);
 sun.castShadow = true; sun.shadow.mapSize.set(3072, 3072); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.5;
 Object.assign(sun.shadow.camera, { left: -48, right: 48, top: 42, bottom: -42, near: 5, far: 120 }); sun.shadow.camera.updateProjectionMatrix();
@@ -56,7 +56,7 @@ function setGfx(q) {
 }
 // ---------- сохранение ----------
 const SAVE_KEY = 'strigal8bit.v1';
-const S = { stat: {}, gfx: 'high', equip: null, wear: {}, wearOwned: {}, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
+const S = { stat: {}, gfx: 'high', style: 'blocks', equip: null, wear: {}, wearOwned: {}, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, wool: 0, stock: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: 0, readL: {}, owned: null, bought: 0, kinds: { bred: 0, champ: 0 }, q: null };
 function load() {
   try { const j = JSON.parse(localStorage.getItem(SAVE_KEY)); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.kinds) S.kinds = { bred: 0, champ: 0 }; if (!S.bought) S.bought = 0;
@@ -160,11 +160,11 @@ const rnd0 = (a, b) => a + srnd() * (b - a);
 
 // ---------- материалы и примитивы ----------
 const _m = {};
-const mat = hex => _m[hex] || (_m[hex] = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) }));
-const wmat = hex => _m['w' + hex] || (_m['w' + hex] = new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), emissive: new THREE.Color(hex).multiplyScalar(0.25) }));
-const flat = hex => _m['f' + hex] || (_m['f' + hex] = new THREE.MeshBasicMaterial({ color: new THREE.Color(hex) }));
+const mat = hex => _m[hex] || (_m[hex] = LPX.tint(new THREE.MeshLambertMaterial({ color: new THREE.Color(hex) })));
+const wmat = hex => _m['w' + hex] || (_m['w' + hex] = LPX.tint(new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), emissive: new THREE.Color(hex).multiplyScalar(0.25) })));
+const flat = hex => _m['f' + hex] || (_m['f' + hex] = LPX.tint(new THREE.MeshBasicMaterial({ color: new THREE.Color(hex) })));
 const decal = (hex, n = 1) => _m['d' + hex + n] || (_m['d' + hex + n] =
-  new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n }));
+  LPX.tint(new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n })));
 const UNIT = new THREE.BoxGeometry(1, 1, 1);
 function box(parent, w, h, d, color, x, y, z, m) {
   const o = new THREE.Mesh(UNIT, m || mat(color)); o.scale.set(w, h, d); o.position.set(x, y, z);
@@ -224,9 +224,11 @@ function buildPen(level) {
     flatPlane(0.3 + pr() * 0.6, 0.2 + pr() * 0.3, pr() < 0.5 ? C.hay2 : C.dirt, PEN.x1 + pr() * W, PEN.z1 + pr() * H, 3, 0.01, penGroup);
   const fence = (x1, z1, x2, z2) => {
     const len = Math.hypot(x2 - x1, z2 - z1), n = Math.max(1, Math.round(len / 2));
+    if (!LPX.fence(penGroup, x1, z1, x2, z2, len, n)) {          // стиль low poly рисует столбики и перекладины сам
     for (let i = 0; i <= n; i++) box(penGroup, 0.26, 1.25, 0.26, C.wood, x1 + (x2 - x1) * i / n, 0.62, z1 + (z2 - z1) * i / n);
     const alongX = Math.abs(z2 - z1) < 0.01, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
     [0.45, 0.95].forEach(y => box(penGroup, alongX ? len : 0.1, 0.14, alongX ? 0.1 : len, C.brown, cx, y, cz));
+    }
     solid(Math.min(x1, x2) - 0.2, Math.min(z1, z2) - 0.2, Math.max(x1, x2) + 0.2, Math.max(z1, z2) + 0.2, 1.25, true);
   };
   fence(fx1, fz1, fx2, fz1); fence(fx1, fz2, fx2, fz2); fence(fx1, fz1, fx1, fz2);
@@ -249,8 +251,10 @@ function buildPond() {
   const water = new THREE.Mesh(new THREE.CircleGeometry(5.8, 28), new THREE.MeshLambertMaterial({ color: '#45b8ff', emissive: '#0f4f86', transparent: true, opacity: 0.9 }));
   water.rotation.x = -Math.PI / 2; water.position.set(cx, 0.03, cz); scene.add(water); ripples.push(water);
   for (let i = 0; i < 6; i++) { const a = i * 1.05, r = 1.5 + (i % 3) * 1.4, p = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8), new THREE.MeshLambertMaterial({ color: i % 2 ? '#2fae5c' : '#47c06f' })); p.rotation.x = -Math.PI / 2; p.position.set(cx + Math.cos(a) * r, 0.045, cz + Math.sin(a) * r); scene.add(p); }   // кувшинки
+  const _lp = LPX.begin(scene);
   for (let i = 0; i < 16; i++) { const a = rnd0(0, 6.28), r = 5.6 + rnd0(0, 0.8), h = rnd0(0.9, 1.7); const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; box(scene, 0.06, h, 0.06, '#2f9a52', x, h / 2, z); box(scene, 0.1, 0.34, 0.1, C.brown, x, h + 0.1, z); }                             // камыш
   for (let i = 0; i < 8; i++) { const a = i * 0.8, x = cx + Math.cos(a) * 6.6, z = cz + Math.sin(a) * 6.6, s = 0.4 + (i % 3) * 0.25; box(scene, s, s * 0.6, s * 0.9, i % 2 ? '#9a9aa3' : '#b6b6bf', x, s * 0.3, z); }  // камни у берега
+  LPX.end(scene, _lp, g => LPX.pond(g, cx, cz));
   solid(cx - 5.8, cz - 5.8, cx + 5.8, cz + 5.8, 0.4);
 }
 function buildDetails(free) {
@@ -259,6 +263,7 @@ function buildDetails(free) {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), items.length), d = new THREE.Object3D(), col = new THREE.Color();
     items.forEach((it, i) => { fn(d, col, it, i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, col); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.receiveShadow = true; scene.add(m); return m;
   };
+  const _lp = LPX.begin(scene);
   const fcols = [C.white, C.yellow, C.pink, C.blue, '#ff9a3c', '#c77dff'];
   const fl = place(260);
   inst(UNIT, 0, fl, (d, col, [x, z], i) => { d.position.set(x, 0.12, z); d.scale.set(0.03, 0.24, 0.03); d.rotation.set(0, 0, 0); col.set('#2f9a52'); });
@@ -280,6 +285,7 @@ function buildDetails(free) {
   for (const [x, z] of [[16.6, -5.2], [21.4, -5.2]]) {            // фонари у входа в сарай
     box(scene, 0.12, 2.0, 0.12, C.dgrey, x, 1.0, z); box(scene, 0.42, 0.42, 0.42, '#ffd266', x, 2.1, z, flat('#ffd266')); box(scene, 0.55, 0.12, 0.55, C.night, x, 2.4, z);
   }
+  LPX.end(scene, _lp, g => LPX.details(g, free));
   for (let i = 0; i < 14; i++) {                 // бабочки
     const g = new THREE.Group(), wc = [C.yellow, C.pink, C.white, C.orange][i % 4];
     const w1 = box(g, 0.16, 0.02, 0.12, wc, -0.08, 0, 0, flat(wc)), w2 = box(g, 0.16, 0.02, 0.12, wc, 0.08, 0, 0, flat(wc)); box(g, 0.03, 0.03, 0.14, C.night, 0, 0, 0);
@@ -288,13 +294,17 @@ function buildDetails(free) {
   }
 }
 function buildWorld() {
+  const _lg = LPX.begin(scene);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: pixTex(64, '#3fb566', ['#37a95c', '#49c271', '#2f9a52', '#58cc7c', '#6ad48a', '#2a8f4c'], 620, 65) }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  LPX.end(scene, _lg, g => g.add(LPX.ground()));       // low poly: холмистая сетка, игровая плоскость остаётся плоской
   const free = (x, z) => Math.hypot(x + 25, z + 21.5) > 8.5 && !(x > -33 && x < -7 && z > -14 && z < 14) && !(x > 12 && x < 26 && z > -19 && z < -5) && !(Math.abs(z) < 2 && x > -10 && x < 26) && !(z < -1.5 && z > -5.5 && x > -3 && x < 13);   // не под загоном, сараем и тропинками
   buildDetails(free); buildPond();
-  for (const [w, d, x, z] of [[34, 3.2, 8, 0], [15, 3.2, 5, -3.6], [3.4, 7, 19, -2.5]]) {      // тропинки с текстурой гальки
+  const _pr = [[34, 3.2, 8, 0], [15, 3.2, 5, -3.6], [3.4, 7, 19, -2.5]], _lpp = LPX.begin(scene);
+  for (const [w, d, x, z] of _pr) {      // тропинки с текстурой гальки
     const p = flatPlane(w, d, C.dirt, x, z, 2); p.material = new THREE.MeshLambertMaterial({ map: pixTex(16, '#dcbb82', ['#cfa96c', '#e8cd98', '#c49c60', '#b88f55'], 60, Math.round(w / 1.5), Math.round(d / 1.5)), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); p.receiveShadow = true;
   }
+  LPX.end(scene, _lpp, g => LPX.paths(g, _pr));
   buildPen(lvl('pen'));
 
   buildBarn(); buildMarket(); buildProps(); buildConveyor();
@@ -304,6 +314,7 @@ function buildWorld() {
     const x = rnd0(-60, 60), z = rnd0(-50, 40);
     if (x > -34 && x < 32 && z > -22 && z < 20) continue;
     const t = new THREE.Group(); t.position.set(x, 0, z); t.rotation.y = rnd0(0, 6.28); scene.add(t);
+    const _lt = LPX.begin(t);
     const h = rnd0(1.6, 2.8), kind = srnd();
     if (kind < 0.34) {            // сосна: ярусы
       box(t, 0.4, h * 0.6, 0.4, C.wood, 0, h * 0.3, 0);
@@ -316,13 +327,18 @@ function buildWorld() {
       box(t, 0.5, h, 0.5, C.wood, 0, h / 2, 0); box(t, 2.2, 1.4, 2.2, C.grass2, 0, h + 0.5, 0); box(t, 1.5, 1.2, 1.5, C.green, 0, h + 1.5, 0); box(t, 0.9, 0.7, 0.9, '#3fcf72', 0, h + 2.3, 0);
     }
     box(t, 0.8, 0.1, 0.8, C.dgrey, 0, 0.05, 0);                  // корни
+    LPX.end(t, _lt, g => LPX.tree(g, kind, h));
   }
   for (const [x, z] of [[24, 12], [-26, 12], [30, 5], [-28, -12], [8, 16], [-6, 14], [26, 8]]) {
+    const _lb = LPX.begin(scene);
     box(scene, 1.5, 0.8, 1.2, C.grass2, x, 0.4, z); box(scene, 0.12, 0.12, 0.12, C.red, x + 0.4, 0.6, z + 0.62); box(scene, 0.12, 0.12, 0.12, C.red, x - 0.3, 0.5, z + 0.62);
+    LPX.end(scene, _lb, g => LPX.bush(g, x, z, true));
   }
   for (let i = 0; i < 9; i++) {
     const c = new THREE.Group(); c.position.set(rnd0(-70, 70), rnd0(26, 36), rnd0(-60, 20)); scene.add(c);
+    const _lc = LPX.begin(c);
     box(c, 7, 1.4, 3, C.white, 0, 0, 0, flat(C.white)); box(c, 4, 1.4, 2.5, C.white, 1.5, 1.2, 0.3, flat(C.white));
+    LPX.end(c, _lc, g => LPX.cloud(g));
     clouds.push(c);
   }
 }
@@ -330,6 +346,7 @@ function buildWorld() {
 // Сарай: открытый с фасада, внутри верстак с ножницами
 function buildBarn() {
   const g = new THREE.Group(); g.position.set(19, 0, -12); scene.add(g);
+  const _lb = LPX.begin(g);
   box(g, 11.8, 0.06, 11.8, C.woodL, 0, 0.03, 0);
   for (let x = -5.5; x <= 5.5; x += 1.1) box(g, 0.05, 0.02, 11.8, C.brown, x, 0.07, 0);
   box(g, 12, 5, 0.3, C.brick, 0, 2.5, -5.85);                                  // задняя стена
@@ -340,6 +357,7 @@ function buildBarn() {
   for (let k = 0; k < 6; k++) { const w = 12 * (1 - (0.5 * k + 0.25) / 3); box(g, w, 0.5, 11.9, C.brick, 0, 5.25 + 0.5 * k, 0); }
   const r1 = box(g, 6.9, 0.35, 12.8, C.night, -3.05, 6.55, 0); r1.rotation.z = 0.45;
   const r2 = box(g, 6.9, 0.35, 12.8, C.night, 3.05, 6.55, 0); r2.rotation.z = -0.45;
+  LPX.end(g, _lb, b => LPX.barn(b));                                           // low poly: стены с рейками, скошенная крыша с фронтонами
   makeSign('САРАЙ', 3.6, 0.9, C.night, C.yellow, g, 0, 4.4, 6.03);
   solid(13, -18.2, 25, -17.8, 5); solid(12.8, -18, 13.2, -6, 5); solid(24.8, -18, 25.2, -6, 5);
   solid(13, -6.2, 16.5, -5.8, 5); solid(21.5, -6.2, 25, -5.8, 5);
@@ -404,8 +422,10 @@ function buildMarket() {
   const mk = new THREE.Group(); mk.position.set(19.5, 0, 3.5); scene.add(mk);
   box(mk, 4, 1.05, 1.2, C.woodL, 0, 0.52, 0); box(mk, 4.1, 0.12, 1.3, C.wood, 0, 1.08, 0);
   for (const sx of [-1.9, 1.9]) for (const sz of [-0.55, 0.55]) box(mk, 0.14, 2.8, 0.14, C.wood, sx, 1.4, sz);
+  const _la = LPX.begin(mk);
   for (let i = 0; i < 8; i++) { const s = box(mk, 0.55, 0.1, 1.9, i % 2 ? C.white : C.brick, -1.93 + i * 0.55, 2.85, -0.1); s.rotation.x = 0.12; }
   box(mk, 4.4, 0.4, 0.1, C.brick, 0, 2.7, -1.15);
+  LPX.end(mk, _la, g => LPX.awning(g));                                        // low poly: полосатый навес с зубчатым краем
   box(mk, 0.7, 0.45, 0.5, C.white, -1.2, 1.38, 0); box(mk, 0.6, 0.35, 0.45, C.lgrey, -0.5, 1.33, 0.1); box(mk, 0.8, 0.5, 0.5, C.white, 0.5, 1.42, 0); box(mk, 0.5, 0.3, 0.4, C.pink, 1.3, 1.3, 0);
   const sign = makeSign('РЫНОК', 3.2, 0.8, C.night, C.yellow, mk, 0, 2.2, -0.68, Math.PI);
   solid(17.5, 2.9, 21.5, 4.1, 1.1);
@@ -416,7 +436,9 @@ function buildProps() {
   // БУДКА (справа от дорожки)
   const k = new THREE.Group(); k.position.set(14.5, 0, -13.2); k.rotation.y = Math.PI; scene.add(k);   // внутри сарая у левой стены
   box(k, 1.6, 1.0, 1.5, C.woodL, 0, 0.5, 0); box(k, 0.7, 0.75, 0.05, C.night, -0.82, 0.4, 0);
+  const _lk = LPX.begin(k);
   const a = box(k, 1.1, 0.12, 1.8, C.brick, -0.45, 1.3, 0); a.rotation.z = 0.7; const b2 = box(k, 1.1, 0.12, 1.8, C.brick, 0.45, 1.3, 0); b2.rotation.z = -0.7;
+  LPX.end(k, _lk, g => LPX.kennelRoof(g));
   box(k, 0.5, 0.12, 0.5, C.lgrey, -1.4, 0.06, 0.9); box(k, 0.4, 0.04, 0.4, C.brown, -1.4, 0.13, 0.9);
   // табличка на двух стойках перед будкой: на стенке её перекрывал скат крыши (нижний край крыши ≈ 0,95 м)
   box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.2); box(k, 0.07, 0.8, 0.07, C.brown, -1.3, 0.4, -0.9);
@@ -484,7 +506,7 @@ function makePerson(shirt, hat, pants) {
   box(g, 0.05, 0.05, 0.02, C.night, -0.07, 1.38, 0.15); box(g, 0.05, 0.05, 0.02, C.night, 0.07, 1.38, 0.15);
   box(g, 0.3, 0.1, 0.3, hat, 0, 1.55, 0); box(g, 0.42, 0.04, 0.42, hat, 0, 1.5, 0);
   const arm = new THREE.Group(); arm.position.set(0.28, 1.12, 0); box(arm, 0.12, 0.5, 0.12, shirt, 0, -0.22, 0); box(arm, 0.14, 0.14, 0.14, C.peach, 0, -0.5, 0);
-  g.add(arm); g.userData.arm = arm; scene.add(g); return g;
+  g.add(arm); g.userData.arm = arm; scene.add(g); return LPX.skin(g, 'person', [shirt, hat, pants]);
 }
 function makeDog() {
   const g = new THREE.Group();
@@ -493,7 +515,7 @@ function makeDog() {
   box(g, 0.1, 0.16, 0.08, C.night, 0.38, 0.8, 0.12); box(g, 0.1, 0.16, 0.08, C.night, 0.38, 0.8, -0.12);
   for (const [x, z] of [[0.25, 0.1], [0.25, -0.1], [-0.25, 0.1], [-0.25, -0.1]]) box(g, 0.1, 0.3, 0.1, C.brown, x, 0.15, z);
   const tail = new THREE.Group(); tail.position.set(-0.36, 0.52, 0); box(tail, 0.28, 0.07, 0.07, C.brown, -0.12, 0.05, 0); g.add(tail); g.userData.tail = tail;
-  scene.add(g); return g;
+  scene.add(g); return LPX.skin(g, 'dog');
 }
 function makeSheepMesh() {
   const g = new THREE.Group();
@@ -509,13 +531,14 @@ function makeSheepMesh() {
   for (const [x, z] of [[0.3, 0.2], [0.3, -0.2], [-0.3, 0.2], [-0.3, -0.2]]) box(g, 0.13, 0.4, 0.13, C.night, x, 0.2, z);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
-  g.userData.wool = wool; scene.add(g); return g;
+  g.userData.wool = wool; scene.add(g); return LPX.skin(g, 'sheep');
 }
 function applyLook(s) {
   const w = s.mesh.userData.wool, shorn = !s.ready;
   w.material = shorn ? mat(C.skin) : wmat(s.golden ? C.yellow : SHEEP_KINDS[s.kind || 'normal'].coat);
   w.scale.set(shorn ? 0.82 : 0.95, shorn ? 0.46 : 0.62, shorn ? 0.5 : 0.66);
   w.position.y = shorn ? 0.58 : 0.68;
+  LPX.look(s, shorn);
 }
 
 // воксельная овца на столе: ~240 кубиков шерсти, срезаются по одному
@@ -548,10 +571,11 @@ function makeVoxSheep(golden, kind = 'normal') {
   }
   inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
   v.col0 = inst.instanceColor.array.slice();
+  v.nBody = g.children.length;          // сколько первых детей — тело овцы (для смены стиля)
   g.add(inst);
   v.order = pts.map((_, i) => i).sort((p, q) => pts[p].x - pts[q].x || pts[p].y - pts[q].y);
   v.dummy = dummy;
-  return v;
+  return LPX.vox(v);
 }
 function setCube(v, i) {
   const d = v.dummy, p = v.pts[i];
@@ -1594,7 +1618,7 @@ function renderPause() {
   const v = $('pause-view'), t = $('pause-t'), slider = (id, label) => `<div class="vol"><label for="${id}">${label}</label><input type="range" id="${id}" min="0" max="100" step="1" value="${volOf(id.slice(4))}"><output id="${id}-o">${volOf(id.slice(4))}%</output></div>`;
   if (pauseView === 'main') {
     t.textContent = 'ПАУЗА';
-    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
+    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><div class="ptog"><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-ps="style">СТИЛЬ: ${LPX.on ? 'LOW POLY' : 'КУБИКИ'}</button></div><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
       <div class="pause-note"><b>АВТОСОХРАНЕНИЕ ВКЛЮЧЕНО.</b> Прогресс записывается каждые 5 секунд, при каждой покупке и при выходе в меню. Последнее сохранение: <span id="pause-save"></span>.</div>`;
     updatePauseSave();
   } else if (pauseView === 'audio') {
@@ -1611,6 +1635,8 @@ function renderPause() {
   }
 }
 $('pause').addEventListener('click', e => {
+  const bs = e.target.closest('[data-ps="style"]');       // переключатель стиля графики (кубики / low poly) стоит в одной строке с качеством
+  if (bs) { LPX.set(LPX.on ? 'blocks' : 'lowpoly'); renderPause(); toast('СТИЛЬ ГРАФИКИ: ' + (LPX.on ? 'LOW POLY' : 'КУБИКИ')); return; }
   const b = e.target.closest('[data-p]'); if (!b) return; const a = b.dataset.p;
   if (a === 'resume') closePause(false);
   else if (a === 'audio' || a === 'controls') { pauseView = a; renderPause(); }
@@ -1934,7 +1960,7 @@ function start() {
 }
 function initWorld() {
   if (inited) return;
-  load(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
+  load(); LPX.init(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv(); LPX.apply();
   inited = true;
 }
 // ---------- главное меню ----------
