@@ -1833,7 +1833,7 @@ function equipTool(i) {
 function renderAch() {
   const gotA = a => !!((S.ach && S.ach[a.id]) || (a.ending && META.endings[a.ending]));
   const done = ACHIEVEMENTS.filter(gotA).length;
-  const cells = ACHIEVEMENTS.length ? ACHIEVEMENTS.map(a => { const got = gotA(a); return `<div class="ach${got ? ' got' : ''}"><img class="ic" src="${iconURL(a.icon || 'w_charm')}" alt=""><b>${a.name}</b><small>${a.desc}</small><i>${got ? 'ПОЛУЧЕНО' : 'не получено'}</i></div>`; }).join('')
+  const cells = ACHIEVEMENTS.length ? ACHIEVEMENTS.map(a => { const got = gotA(a), hide = a.ending && !got; return `<div class="ach${got ? ' got' : ''}${hide ? ' secret' : ''}"><img class="ic" src="${iconURL(hide ? 'secret' : a.icon || 'w_charm')}" alt=""><b>${hide ? '???' : a.name}</b><small>${hide ? 'Скрытое достижение' : a.desc}</small><i>${got ? 'ПОЛУЧЕНО' : 'не получено'}</i></div>`; }).join('')
     : Array.from({ length: 12 }, () => `<div class="ach"><img class="ic" src="${iconURL('w_charm')}" alt=""><b>???</b><small>Скоро</small></div>`).join('');
   const html = `<div class="atm"><div class="atm-sum">${ACHIEVEMENTS.length ? `ПОЛУЧЕНО ${done} ИЗ ${ACHIEVEMENTS.length}` : 'ЗДЕСЬ БУДУТ НАГРАДЫ ЗА ДОСТИЖЕНИЯ. СКОРО!'}</div><div class="ach-grid">${cells}</div></div>`;
   const lEl = $('shop-list'); if (lEl._h !== html) { lEl.innerHTML = html; lEl._h = html; }

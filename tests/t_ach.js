@@ -13,6 +13,10 @@ const { chromium } = require('playwright');
   ok('в начале игры ничего не получено', (await got())==='');
   await p.evaluate(()=>__game.openPanel('ach')); await p.waitForTimeout(300);
   ok('на стенде 15 карточек с названиями и условиями', await p.evaluate(()=>document.querySelectorAll(".ach").length===15 && /Первая стрижка/.test(document.getElementById('shop-list').textContent) && /не получено/.test(document.querySelector('.ach i').textContent)));
+  ok('достижения за концовки скрыты: 5 карточек «???», названий и условий концовок не видно', await p.evaluate(()=>{ const t=document.getElementById('shop-list').textContent; return document.querySelectorAll('.ach.secret').length===5 && !/Достаточно|Рабочий день окончен|последний|Я дома|Оно того стоило|носки|ошибочный|цикл|участок/i.test(t) && /Скрытое достижение/.test(t); }));
+  await p.evaluate(()=>{ __game.META.endings.secret = true; __game.closePanel(); __game.openPanel('ach'); }); await p.waitForTimeout(200);
+  ok('после концовки её достижение открывается, остальные скрыты', await p.evaluate(()=>/Оно того стоило/.test(document.getElementById('shop-list').textContent) && document.querySelectorAll('.ach.secret').length===4));
+  await p.evaluate(()=>{ delete __game.META.endings.secret; });
   await p.screenshot({path:require('os').tmpdir()+'/ach2.png'});
   await p.evaluate(()=>__game.closePanel(true));
   // события

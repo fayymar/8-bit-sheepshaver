@@ -218,6 +218,7 @@ const ICONS = {
   w_coat:   ['.nn....nn.', 'nnnnnnnnnn', 'nnbbbbbbnn', 'nnbbbbbbnn', '.nbbbbbbn.', '..bbbbbb..', '..bbbbbb..', '..bbbbbb..'],
   w_boots:  ['..........', '.nn.......', '.nn.......', '.nn.......', '.nnnnn....', 'nnnnnnn...', 'kkkkkkk...'],
   w_gloves: ['.w.w.w.w..', '.wwwwwww..', '.wwwwwww..', '.wwwwwww..', '..wwwww...', '..rrrrr...'],
+  secret:   ['...gggg...', '..gg..gg..', '......gg..', '.....gg...', '....gg....', '....gg....', '..........', '....gg....'],
   w_charm:  ['....yy....', '...yyyy...', '..yy..yy..', '..y....y..', '..yy..yy..', '...yyyy...', '....yy....', '....oo....'],
   hero_m: ['...yyyy...', '.yyyyyyyy.', '..aaaaaa..', '..akaaka..', '..aaaaaa..', '...aaaa...', '..bbbbbb..', '.bbbbbbbb.', '.bb.bb.bb.', '..bb..bb..'],
   hero_f: ['...yyyy...', '.yyyyyyyy.', 'n.aaaaaa.n', 'n.akaaka.n', 'n.aaaaaa.n', '..n.aa.n..', '..pppppp..', '.pppppppp.', '.pppppppp.', '..pp..pp..'],

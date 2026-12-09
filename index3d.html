@@ -670,6 +670,7 @@ const ICONS = {
   w_coat:   ['.nn....nn.', 'nnnnnnnnnn', 'nnbbbbbbnn', 'nnbbbbbbnn', '.nbbbbbbn.', '..bbbbbb..', '..bbbbbb..', '..bbbbbb..'],
   w_boots:  ['..........', '.nn.......', '.nn.......', '.nn.......', '.nnnnn....', 'nnnnnnn...', 'kkkkkkk...'],
   w_gloves: ['.w.w.w.w..', '.wwwwwww..', '.wwwwwww..', '.wwwwwww..', '..wwwww...', '..rrrrr...'],
+  secret:   ['...gggg...', '..gg..gg..', '......gg..', '.....gg...', '....gg....', '....gg....', '..........', '....gg....'],
   w_charm:  ['....yy....', '...yyyy...', '..yy..yy..', '..y....y..', '..yy..yy..', '...yyyy...', '....yy....', '....oo....'],
   hero_m: ['...yyyy...', '.yyyyyyyy.', '..aaaaaa..', '..akaaka..', '..aaaaaa..', '...aaaa...', '..bbbbbb..', '.bbbbbbbb.', '.bb.bb.bb.', '..bb..bb..'],
   hero_f: ['...yyyy...', '.yyyyyyyy.', 'n.aaaaaa.n', 'n.akaaka.n', 'n.aaaaaa.n', '..n.aa.n..', '..pppppp..', '.pppppppp.', '.pppppppp.', '..pp..pp..'],
@@ -5024,7 +5025,7 @@ function equipTool(i) {
 function renderAch() {
   const gotA = a => !!((S.ach && S.ach[a.id]) || (a.ending && META.endings[a.ending]));
   const done = ACHIEVEMENTS.filter(gotA).length;
-  const cells = ACHIEVEMENTS.length ? ACHIEVEMENTS.map(a => { const got = gotA(a); return `<div class="ach${got ? ' got' : ''}"><img class="ic" src="${iconURL(a.icon || 'w_charm')}" alt=""><b>${a.name}</b><small>${a.desc}</small><i>${got ? 'ПОЛУЧЕНО' : 'не получено'}</i></div>`; }).join('')
+  const cells = ACHIEVEMENTS.length ? ACHIEVEMENTS.map(a => { const got = gotA(a), hide = a.ending && !got; return `<div class="ach${got ? ' got' : ''}${hide ? ' secret' : ''}"><img class="ic" src="${iconURL(hide ? 'secret' : a.icon || 'w_charm')}" alt=""><b>${hide ? '???' : a.name}</b><small>${hide ? 'Скрытое достижение' : a.desc}</small><i>${got ? 'ПОЛУЧЕНО' : 'не получено'}</i></div>`; }).join('')
     : Array.from({ length: 12 }, () => `<div class="ach"><img class="ic" src="${iconURL('w_charm')}" alt=""><b>???</b><small>Скоро</small></div>`).join('');
   const html = `<div class="atm"><div class="atm-sum">${ACHIEVEMENTS.length ? `ПОЛУЧЕНО ${done} ИЗ ${ACHIEVEMENTS.length}` : 'ЗДЕСЬ БУДУТ НАГРАДЫ ЗА ДОСТИЖЕНИЯ. СКОРО!'}</div><div class="ach-grid">${cells}</div></div>`;
   const lEl = $('shop-list'); if (lEl._h !== html) { lEl.innerHTML = html; lEl._h = html; }
