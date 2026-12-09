@@ -42,4 +42,23 @@ ok('формат массы', () => { assert.strictEqual(E.fmtMass(500), '500 г
   assert.strictEqual(E.fmtMass(99999.999e6), '99 999 т'); assert.strictEqual(E.fmtMass(E.GOAL_G), '100 000 т'); });
 ok('99 999,999 т не округляется до цели', () => assert.ok(99999.999e6 < E.GOAL_G));
 ok('письма по массе идут по возрастанию', () => { const t = E.MASS_LETTERS.map(x => x[0]); assert.deepStrictEqual(t, [...t].sort((a, b) => a - b)); assert.strictEqual(t[t.length - 1], 100000); });
+// удалённый конфиг (Supabase): проверка, применение, откат
+ok('встроенный снимок валиден и применяется без изменений', () => { const c = E.embeddedConfig(); assert.strictEqual(E.validateConfig(c), null);
+  assert.strictEqual(E.applyConfig(c), null); assert.strictEqual(E.catalogSum(), 31009179); assert.strictEqual(E.sheepPrice(1), 75); });
+ok('снимок с другими числами меняет цены, константы и шанс золота; resetConfig возвращает встроенные', () => {
+  const c = E.embeddedConfig(); c.upg.bag.cost[0] = 50; c.upg.sniff.value[3] = 0.06; c.const.gold_max = 0.06; c.const.sheep_price_base = 100; c.const.clean_bonus = 20;
+  assert.strictEqual(E.applyConfig(c), null);
+  assert.strictEqual(E.costOf('bag', 0), 50); assert.strictEqual(E.sheepPrice(0), 100); assert.strictEqual(E.cleanBonus(), 20);
+  assert.ok(Math.abs(E.goldChance(true, 3) - 0.06) < 1e-12); assert.strictEqual(E.GOLD_MAX, 0.06);
+  E.resetConfig(); assert.strictEqual(E.costOf('bag', 0), 48); assert.strictEqual(E.sheepPrice(0), 60); assert.strictEqual(E.GOLD_MAX, 0.05); assert.strictEqual(E.catalogSum(), 31009179); });
+ok('невалидный снимок не применяется ни частично, ни целиком', () => {
+  const bad = [
+    c => { c.schema = 2; }, c => { delete c.upg.tool; }, c => { c.upg.bag.cost.push(999); }, c => { c.upg.bag.value.pop(); },
+    c => { c.upg.price.cost[1] = -5; }, c => { c.upg.price.cost[1] = 1.5; }, c => { c.upg.pen.value[2] = 'x'; }, c => { c.upg.weight.gate = [0, 1]; },
+    c => { c.const.gold_max = 2; }, c => { c.const.sheep_price_growth = 0.5; },
+  ];
+  for (const f of bad) { const c = E.embeddedConfig(); c.upg.bag.cost[0] = 77; f(c); assert.notStrictEqual(E.applyConfig(c), null, f.toString()); assert.strictEqual(E.costOf('bag', 0), 48, f.toString()); }
+  assert.notStrictEqual(E.validateConfig(null), null); });
+ok('незнакомые константы и улучшения пропускаются (их понимает более новая игра)', () => { const c = E.embeddedConfig(); c.const.future_thing = 5; c.upg.future = { cost: [1], value: [0, 1] };
+  assert.strictEqual(E.applyConfig(c), null); assert.ok(!('future_thing' in E.K)); assert.ok(!E.UPG.future); E.resetConfig(); });
 console.log(n + ' проверок пройдено');

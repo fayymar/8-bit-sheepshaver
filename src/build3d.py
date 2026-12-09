@@ -325,6 +325,7 @@ body.tut-on #qtrack { top:190px; }
 '''
 three=open(os.path.join(HERE,'vendor','three.min.js')).read()
 econ=open(os.path.join(HERE,'econ3d.js')).read()
+remote=open(os.path.join(HERE,'remote3d.js')).read()
 cfg=open(os.path.join(HERE,'config3d.js')).read()
 game=open(os.path.join(HERE,'game3d.js')).read()
 story=open(os.path.join(HERE,'story3d.js')).read()
@@ -347,6 +348,7 @@ html=f'''<!doctype html>
 </head>
 <body>{body}<script>
 {econ}
+{remote}
 {cfg}</script>
 <script>
 {audio}</script>

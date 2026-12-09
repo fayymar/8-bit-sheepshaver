@@ -47,7 +47,8 @@ const DOG_INT = [14, 8, 4];             // сек между подачей ов
 
 const cm = m => Math.round(m * 200);    // полуразмер (м) -> поперечник (см)
 const E = ECON;                          // цены и эффекты лежат в src/econ3d.js (единый источник чисел)
-TOOLS.forEach((t, i) => { if (i) t.cost = E.UPG.tool.cost[i - 1]; });
+// цена читается в момент обращения: удалённый конфиг (src/remote3d.js) может заменить числа уже после загрузки скрипта
+TOOLS.forEach((t, i) => { if (i) Object.defineProperty(t, 'cost', { get: () => E.UPG.tool.cost[i - 1], enumerable: true }); });
 const RHYTHM_WIN = [1.5, 1.9, 2.3, 2.75];   // сколько секунд можно отдыхать, не теряя серию
 const rus = n => String(n).replace('.', ',');
 const kg = e => E.fmtMass(e * 1000);       // килограммы -> строка «20 кг», «2 т»

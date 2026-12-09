@@ -767,8 +767,8 @@ node tools/balance-v3.js 30 --md
 node tools/shear-calib.js greedy
 ```
 
-- Правьте `src/`, а не `index3d.html`: он генерируется. Состав сборки: `vendor/three.min.js`, `econ3d.js`, `config3d.js`, `game3d.js`, `story3d.js`, `comic3d.js`, `lowpoly3d.js`, `music_engine.js`, разметка и стили из `build3d.py`.
-- Playwright-тесты `tests/t_*.js` открывают `index3d.html?q=low` в Chromium со SwiftShader и пишут `OK` / `FAIL`. Запускать **по одному**. Темы: `t_quick` (сводная проверка), `t_menu`, `t_hero`, `t_comic`, `t_tut`, `t_mail`, `t_batch` (сдача партий), `t_inv`, `t_ach`, `t_pause`, `t_esc`, `t_gfx`, `t_style`, `t_ui` (размер интерфейса), `t_save` (резервная копия, отказ записи), `t_leak` (утечка геометрии овцы), `t_final` (план, дверь №7, пять концовок), `t_music`, `t_bleat`, `t_gap` (пауза между заданиями), `t_fixes` (пауза останавливает мир, остаток шерсти начисляется).
+- Правьте `src/`, а не `index3d.html`: он генерируется. Состав сборки: `vendor/three.min.js`, `econ3d.js`, `remote3d.js`, `config3d.js`, `game3d.js`, `story3d.js`, `comic3d.js`, `lowpoly3d.js`, `music_engine.js`, разметка и стили из `build3d.py`.
+- Playwright-тесты `tests/t_*.js` открывают `index3d.html?q=low` в Chromium со SwiftShader и пишут `OK` / `FAIL`. Запускать **по одному**. Темы: `t_quick` (сводная проверка), `t_menu`, `t_hero`, `t_comic`, `t_tut`, `t_mail`, `t_batch` (сдача партий), `t_inv`, `t_ach`, `t_pause`, `t_esc`, `t_gfx`, `t_style`, `t_ui` (размер интерфейса), `t_save` (резервная копия, отказ записи), `t_leak` (утечка геометрии овцы), `t_final` (план, дверь №7, пять концовок), `t_music`, `t_bleat`, `t_gap` (пауза между заданиями), `t_fixes` (пауза останавливает мир, остаток шерсти начисляется), `t_remote` (конфиг экономики из Supabase: применение, кэш, отказ, поздний снимок).
 - `tools/balance-run.js`, `balance-analysis.js`, `balance-phases.js`, `balance-sheep.js`, `balance-economy.js` и `tools/README.md` относятся к экономике v2 и к v3 неприменимы.
 
 **Где крутить баланс:**
@@ -780,6 +780,19 @@ node tools/shear-calib.js greedy
 | Общая «прочность» шерсти | `CFG.CELL_HP` (и коэффициент 0,6 в `makeVoxSheep`) |
 | Модели столов, конвейер, прыжок, пауза серии | `TABLES`, `CONV`, `JUMP_H`, `RHYTHM_WIN` |
 | Задания, письма, подсказки | `src/story3d.js` |
+
+### 25.1. Числа экономики в Supabase (только чтение)
+
+С 9 декабря 2026 числа из `src/econ3d.js` можно менять без пересборки: проект Supabase «8bit», таблицы `upgrades`, `upgrade_levels`, `econ_constants`, снимок отдаёт функция `public.game_config()`. Как править: `docs/supabase.md`.
+
+- **Источник по порядку:** встроенные числа → кэш последнего удачного снимка (`localStorage` `strigal_3d_v3_cfg`) → свежий снимок из Supabase (`src/remote3d.js`, таймаут 4 с).
+- **Когда применяется:** пока игрок в главном меню. Снимок, пришедший после старта, лишь кладётся в кэш и действует со следующего запуска, чтобы цены не менялись во время игры.
+- **Проверка:** `ECON.validateConfig` принимает снимок целиком или отклоняет его. Число уровней каждого улучшения должно совпадать с кодом, цены должны быть целыми положительными, а константы — в своих пределах. Неизвестные id и ключи игнорируются.
+- **Что в базе:** 21 улучшение, 100 строк уровней, 5 констант (`gold_mult`, `gold_max`, `sheep_price_base`, `sheep_price_growth`, `clean_bonus`). Письма, задания, тексты и сохранения в базу не вынесены.
+- **Отключение:** `?cfg=off` оставляет только встроенные числа. В автотестах (`navigator.webdriver`) загрузка выключена, пока не передан `?cfg=on`.
+- Источник действующих чисел и хэш снимка видны внизу меню разработчика.
+- После правки баланса в коде нужно перегенерировать `supabase/seed.sql` (`node tools/supabase-sql.js`) и залить его в базу. Иначе база вернёт старые числа поверх новых.
+- Тест: `t_remote`, Supabase подменён через `page.route`.
 
 ---
 

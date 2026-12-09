@@ -161,6 +161,7 @@ POST.init(renderer, scene, camera, { sun, hemi, sky: skyDome });
 let uiZ = 1;   // действующий масштаб интерфейса: выбранный в паузе, но не больше, чем позволяет размер сцены (см. fit)
 function applyUI() { fit(); }
 loadMeta();
+REMOTE.start(() => !inited);   // свежие числа экономики из Supabase: применяются, только пока игрок в меню (src/remote3d.js)
 POST.set(new URLSearchParams(location.search).get('look') || META.look || 'meadow');
 const lvl = id => S.levels[id] || 0;
 // золото открыто, когда пришло письмо «Золотая овца» (с бритвенного станка); до этого шанс 0
@@ -1876,7 +1877,8 @@ function renderDev(v, t) {
     <div class="ptog"><button class="mbtn" data-dv="t1000">+1 000 Т ВЕСА</button><button class="mbtn" data-dv="ready">ВСЕ ОВЦЫ ГОТОВЫ</button></div>
     <div class="ptog"><button class="mbtn" data-dv="reset">ВСЕ МНОЖИТЕЛИ ×1</button><button class="mbtn danger" data-dv="lock">ЗАКРЫТЬ ДОСТУП</button></div>
     <button class="mbtn" data-p="back">НАЗАД</button>
-    <div class="pause-note">Множители действуют на этом устройстве и сохраняются после перезагрузки. Прохождение, где они сработали, помечается «С ЧИТАМИ».${S.flags && S.flags.dev ? ' <b>ЭТО ПРОХОЖДЕНИЕ УЖЕ С ЧИТАМИ.</b>' : ''}</div>`;
+    <div class="pause-note">Множители действуют на этом устройстве и сохраняются после перезагрузки. Прохождение, где они сработали, помечается «С ЧИТАМИ».${S.flags && S.flags.dev ? ' <b>ЭТО ПРОХОЖДЕНИЕ УЖЕ С ЧИТАМИ.</b>' : ''}</div>
+    <div class="pause-note" id="dev-cfg">${REMOTE.describe().replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])}</div>`;
 }
 function devLogin() {
   const i = $('dev-pass'); if (!i) return;

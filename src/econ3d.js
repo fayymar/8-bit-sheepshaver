@@ -12,8 +12,14 @@
 const ECON = (() => {
   const VOL = 36;                              // объём шерсти с одной овцы, ед.
   const GOAL_G = 1e11;                         // 100 000 т = 1e8 кг = 1e11 г
-  const GOLD_MULT = 10;                        // золотая шерсть: ×10 к массе и базовым деньгам, объём тот же; применяется ровно один раз (в harvest)
-  const GOLD_MAX = 0.05;                       // потолок шанса золотой шерсти: 5% (не +5 п.п.)
+  // Настраиваемые константы: встроенные значения; удалённый конфиг (Supabase, см. applyConfig) может их заменить
+  const K = {
+    gold_mult: 10,             // золотая шерсть: ×10 к массе и базовым деньгам, объём тот же; применяется ровно один раз (в harvest)
+    gold_max: 0.05,            // потолок шанса золотой шерсти: 5% (не +5 п.п.)
+    sheep_price_base: 60,      // цена первой купленной овцы
+    sheep_price_growth: 1.25,  // рост цены за каждую купленную
+    clean_bonus: 18,           // бонус за чистую стрижку, денежных единиц
+  };
   // Каталог уровневых покупок: cost[i] — цена перехода с уровня i на i+1, value[i] — эффект на уровне i
   const UPG = {
     tool:      { cost: [96, 420, 3000, 24000, 300000], value: [48, 28, 22, 17, 6, 4] },     // value — ориентировочное время стрижки, с
@@ -47,22 +53,20 @@ const ECON = (() => {
   const catalogSum = () => IDS.reduce((a, id) => a + UPG[id].cost.reduce((x, y) => x + y, 0), 0);
 
   // Покупка обычных овец: цена растёт от числа КУПЛЕННЫХ (наградные овцы счётчик не двигают)
-  const sheepPrice = purchased => Math.ceil(60 * Math.pow(1.25, purchased));
-
-  // Одежда: 5 ячеек × 3 уровня, эффекты ячейки не суммируются между уровнями
+  const sheepPrice = purchased => Math.ceil(K.sheep_price_base * Math.pow(K.sheep_price_growth, purchased));
 
   // Золотая шерсть: одна проверка на каждое полное отрастание. До письма «Золотая овца» (открывается с бритвы) — 0.
   // Шанс — итоговый по уровню «Нюха» (2/3/4/5%), никогда не выше GOLD_MAX; уровни выше 3 (старые сохранения) не дают больше.
-  const goldChance = (open, sniffLevel) => (open ? Math.min(GOLD_MAX, valueOf('sniff', Math.max(0, Math.min(sniffLevel | 0, maxLevel('sniff'))))) : 0);
+  const goldChance = (open, sniffLevel) => (open ? Math.min(K.gold_max, valueOf('sniff', Math.max(0, Math.min(sniffLevel | 0, maxLevel('sniff'))))) : 0);
 
   // Что даёт срез доли f овцы: объём, масса (г), денежные единицы (до комбо). Золото не меняет объём.
   function harvest(f, weightLevel, golden) {
-    const g = golden ? GOLD_MULT : 1;
+    const g = golden ? K.gold_mult : 1;
     return { vol: VOL * f, grams: valueOf('weight', weightLevel) * 1000 * f * g, mu: VOL * f * g };
   }
   // Бонус за чистую стрижку (≥86% срезано вручную): только деньги, без массы и объёма. Общий для всех овец:
   // отдельного золотого бонуса нет (золото уже учтено ×10 в harvest, см. docs/golden-sheep-v3.md, «Ресурсы»)
-  const cleanBonus = () => 18;
+  const cleanBonus = () => K.clean_bonus;
 
   // Сдача партии: монеты начисляются от суммы денежных единиц, масса — от суммы граммов, всё одним действием
   function acceptBatch(batch, o) {
@@ -94,7 +98,47 @@ const ECON = (() => {
   const MASS_LETTERS = [[10, 'm_10'], [100, 'm_100'], [1000, 'm_1000'], [5000, 'm_5000'], [10000, 'm_10000'], [25000, 'm_25000'],
     [50000, 'm_50000'], [75000, 'm_75000'], [90000, 'm_90000'], [99000, 'm_99000'], [100000, 'm_100000']];
 
-  return { VOL, GOAL_G, GOLD_MULT, GOLD_MAX, UPG, IDS, maxLevel, costOf, valueOf, catalogLevels, catalogSum, sheepPrice,
-    goldChance, harvest, cleanBonus, acceptBatch, emptyBatch, addBatch, weightGateOk, helperRate, fmtMass, group, MASS_LETTERS };
+  // ---------- удалённый конфиг (Supabase) ----------
+  // Снимок { schema: 1, upg: { id: { cost: [], value: [], gate?: [] } }, const: { ключ: число } } заменяет числа каталога
+  // и константы K. Структуру (набор улучшений и число уровней) задаёт код: в базе меняются только числа.
+  // Невалидный снимок не применяется целиком — игра остаётся на встроенных значениях.
+  const CONFIG_SCHEMA = 1;
+  const DEFAULTS = JSON.parse(JSON.stringify({ UPG, K }));
+  const num = x => typeof x === 'number' && isFinite(x);
+  const LIMITS = { gold_mult: [1, 100], gold_max: [0, 1], sheep_price_base: [1, 1e9], sheep_price_growth: [1, 10], clean_bonus: [0, 1e6] };
+  function validateConfig(c) {
+    if (!c || typeof c !== 'object') return 'нет данных';
+    if (c.schema !== CONFIG_SCHEMA) return 'схема ' + c.schema + ', игра понимает ' + CONFIG_SCHEMA;
+    if (!c.upg || typeof c.upg !== 'object') return 'нет каталога улучшений';
+    for (const id of IDS) {
+      const u = c.upg[id], d = DEFAULTS.UPG[id];
+      if (!u) return 'нет улучшения ' + id;
+      if (!Array.isArray(u.cost) || u.cost.length !== d.cost.length) return id + ': уровней ' + (u.cost ? u.cost.length : 0) + ', в игре ' + d.cost.length;
+      if (!Array.isArray(u.value) || u.value.length !== d.value.length) return id + ': значений ' + (u.value ? u.value.length : 0) + ', в игре ' + d.value.length;
+      if (!u.cost.every(x => num(x) && x > 0 && Number.isInteger(x))) return id + ': цена должна быть целым числом больше нуля';
+      if (!u.value.every(num)) return id + ': значение не число';
+      if (d.gate && (!Array.isArray(u.gate) || u.gate.length !== d.gate.length || !u.gate.every(x => num(x) && x >= 0))) return id + ': пороги тонн';
+    }
+    for (const k in (c.const || {})) {
+      if (!(k in K)) continue;                                   // незнакомые константы пропускаем: их понимает более новая игра
+      const v = c.const[k], L = LIMITS[k];
+      if (!num(v) || v < L[0] || v > L[1]) return k + ' = ' + v + ' вне допустимого ' + L[0] + '…' + L[1];
+    }
+    return null;
+  }
+  // Применяет валидный снимок; возвращает null или текст ошибки (тогда ничего не меняется)
+  function applyConfig(c) {
+    const err = validateConfig(c); if (err) return err;
+    for (const id of IDS) { const u = c.upg[id]; UPG[id].cost = u.cost.slice(); UPG[id].value = u.value.slice(); if (UPG[id].gate) UPG[id].gate = u.gate.slice(); }
+    for (const k in K) if (c.const && num(c.const[k])) K[k] = c.const[k];
+    return null;
+  }
+  function resetConfig() { const d = JSON.parse(JSON.stringify(DEFAULTS)); for (const id of IDS) Object.assign(UPG[id], d.UPG[id]); Object.assign(K, d.K); }
+  // Встроенный конфиг в формате снимка (им же наполняется база)
+  const embeddedConfig = () => ({ schema: CONFIG_SCHEMA, upg: JSON.parse(JSON.stringify(DEFAULTS.UPG)), const: Object.assign({}, DEFAULTS.K) });
+
+  return { VOL, GOAL_G, get GOLD_MULT() { return K.gold_mult; }, get GOLD_MAX() { return K.gold_max; }, K, UPG, IDS, maxLevel, costOf, valueOf, catalogLevels, catalogSum, sheepPrice,
+    goldChance, harvest, cleanBonus, acceptBatch, emptyBatch, addBatch, weightGateOk, helperRate, fmtMass, group, MASS_LETTERS,
+    CONFIG_SCHEMA, validateConfig, applyConfig, resetConfig, embeddedConfig };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ECON;
