@@ -33,7 +33,9 @@ const { chromium } = require('playwright');
   for (let i=0;i<30 && await p.evaluate(()=>dog.chase); i++) await p.waitForTimeout(300);
   const pos0=await p.evaluate(()=>[dog.x,dog.z]); await p.evaluate(()=>{ __game.player.yaw+=Math.PI; }); await p.waitForTimeout(800);
   const pos1=await p.evaluate(()=>[dog.x,dog.z]); ok('032 поворот на 180° не заставляет пса перебегать за спину', Math.hypot(pos1[0]-pos0[0],pos1[1]-pos0[1])<0.6, 'сдвиг '+Math.hypot(pos1[0]-pos0[0],pos1[1]-pos0[1]).toFixed(2));
-  await p.evaluate(()=>{ dog.x=__game.player.x+0.3; dog.z=__game.player.z; }); await p.waitForTimeout(900);
+  await p.evaluate(()=>{ dog.x=__game.player.x+0.3; dog.z=__game.player.z; });
+  // игровое время под swiftshader идёт медленнее настенного: ждём отхода пса опросом (до 6 с), а не фиксированной паузой
+  await p.waitForFunction(()=>Math.hypot(__game.player.x-dog.x,__game.player.z-dog.z)>=0.95, null, { timeout: 6000 }).catch(()=>{});
   ok('032 пёс не лезет под ноги (≥1 м)', (await p.evaluate(()=>Math.hypot(__game.player.x-dog.x,__game.player.z-dog.z)))>=0.95);
   await p.evaluate(()=>{ dog.x=__game.player.x+2.8; dog.z=__game.player.z; }); await p.waitForTimeout(2500);
   const d2=await p.evaluate(()=>Math.hypot(__game.player.x-dog.x,__game.player.z-dog.z)); ok('032 игрок стоит: пёс подходит ближе для поглаживания (≤1,7 м)', d2<=1.75, 'd='+d2.toFixed(2));

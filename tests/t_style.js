@@ -35,7 +35,7 @@ const os = require('os'), path = require('path');
   // --- 2. меню паузы: переключатель ---
   await p.evaluate(() => openPause()); await p.waitForTimeout(300);
   ok('в паузе есть кнопка «СТИЛЬ: КУБИКИ» рядом с графикой', await p.evaluate(() => /СТИЛЬ: КУБИКИ/.test(document.querySelector('#pause [data-ps="style"]').textContent) && document.querySelector('#pause [data-ps="style"]').parentElement === document.querySelector('#pause [data-p="gfx"]').parentElement));
-  ok('кнопок меню по-прежнему 6 (переключатель стиля вне data-p)', await p.evaluate(() => document.querySelectorAll('#pause-view [data-p]').length === 6));
+  ok('кнопок меню по-прежнему 7 (переключатель стиля вне data-p)', await p.evaluate(() => document.querySelectorAll('#pause-view [data-p]').length === 7));
   await p.screenshot({ path: path.join(tmp, 'style_pause.png') });
   await p.click('#pause [data-ps="style"]'); await p.waitForTimeout(900);
   ok('нажатие → low poly: LPX.on, S.style, подпись кнопки', await p.evaluate(() => LPX.on && S.style === 'lowpoly' && /LOW POLY/.test(document.querySelector('#pause [data-ps="style"]').textContent)));

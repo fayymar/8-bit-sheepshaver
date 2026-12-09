@@ -16,7 +16,7 @@ const { chromium } = require('playwright');
   ok('после выхода из захвата открыто меню паузы', await p.evaluate(()=>!document.getElementById('pause').classList.contains('hidden')));
   ok('большой плашки «кликните» нет', await p.evaluate(()=>document.getElementById('lockhint').classList.contains('hidden')));
   const btns=await p.evaluate(()=>[...document.querySelectorAll('#pause-view [data-p]')].map(b=>b.textContent.trim()));
-  ok('в меню: продолжить, звук и музыка, графика, управление, справка, главное меню', btns.length===6 && /ПРОДОЛЖИТЬ/.test(btns[0]) && /ЗВУК И МУЗЫКА/.test(btns[1]) && /ГРАФИКА/.test(btns[2]) && /УПРАВЛЕНИЕ/.test(btns[3]) && /ГЛАВНОЕ МЕНЮ/.test(btns[5]), btns.join(' | '));
+  ok('в меню: продолжить, звук и музыка, графика, управление, справка, разработчик, главное меню', btns.length===7 && /ПРОДОЛЖИТЬ/.test(btns[0]) && /ЗВУК И МУЗЫКА/.test(btns[1]) && /ГРАФИКА/.test(btns[2]) && /УПРАВЛЕНИЕ/.test(btns[3]) && /РАЗРАБОТЧИК/.test(btns[5]) && /ГЛАВНОЕ МЕНЮ/.test(btns[6]), btns.join(' | '));
   ok('показано, что есть автосохранение', await p.evaluate(()=>/АВТОСОХРАНЕНИЕ ВКЛЮЧЕНО/.test(document.querySelector('.pause-note').textContent) && /5 секунд/.test(document.querySelector('.pause-note').textContent)));
   ok('время последнего сохранения показано', await p.evaluate(()=>document.getElementById('pause-save').textContent.length>0), await p.evaluate(()=>document.getElementById('pause-save').textContent));
   await p.screenshot({path:require('os').tmpdir()+'/pause.png'});
