@@ -413,7 +413,7 @@ function buildBarn() {
 }
 
 // АК45: приёмный склад (бывший рынок). Склад не прокачивается; справа от окна заметная дверь №7, закрытая до выполнения плана.
-let akSign = null, door7 = null, doorLeaf = null, doorLamp = null, doorGlow = null;
+let akSign = null, planBoard = null, door7 = null, doorLeaf = null, doorLamp = null, doorGlow = null;
 function buildMarket() {
   const g = new THREE.Group(); g.position.set(19.5, 0, 4.4); scene.add(g);       // передняя стена на z = 4,4 (локальный z = 0), выход в -z
   box(g, 7.2, 3.5, 3.4, C.lgrey, 0, 1.75, 1.7); box(g, 7.3, 0.55, 3.5, C.dgrey, 0, 0.27, 1.7);
@@ -425,8 +425,6 @@ function buildMarket() {
   box(g, 0.9, 0.12, 0.7, C.dgrey, -2.5, 1.2, -0.5); box(g, 0.6, 0.3, 0.1, C.night, -2.5, 1.45, -0.2); box(g, 0.3, 0.18, 0.02, C.lime, -2.5, 1.46, -0.26, flat(C.lime));
   box(g, 0.7, 0.4, 0.5, C.hay, -1.2, 1.35, -0.5); box(g, 0.5, 0.3, 0.4, C.white, -1.8, 1.3, -0.55);
   akSign = makeSign('АК45', 3.0, 0.8, C.night, C.yellow, g, -1.9, 3.0, -0.12, Math.PI);
-  // табло плана
-  const plan = makeSign('0%', 1.3, 0.5, C.night, C.lime, g, -0.1, 3.0, -0.12, Math.PI); akSign.userData.plan = plan;
   // дверь №7
   door7 = new THREE.Group(); door7.position.set(2.3, 0, -0.05); g.add(door7);
   box(door7, 1.7, 2.6, 0.2, C.night, 0, 1.3, 0); box(door7, 1.1, 2.2, 0.04, '#06060f', 0, 1.15, -0.1);
@@ -435,10 +433,40 @@ function buildMarket() {
   box(doorLeaf, 1.1, 2.2, 0.1, C.dgrey, 0.55, 1.15, 0); box(doorLeaf, 0.85, 0.5, 0.02, C.night, 0.55, 1.7, -0.06); box(doorLeaf, 0.12, 0.12, 0.08, C.yellow, 0.95, 1.1, -0.07);
   for (const y of [0.6, 1.6]) box(doorLeaf, 1.1, 0.08, 0.12, '#3a3f4f', 0.55, y, 0);
   makeSign('№7', 1.0, 0.45, C.plum, C.white, door7, 0, 2.95, -0.12, Math.PI);
+  // табло плана над дверью №7: на крыше склада, видно издалека
+  planBoard = makePlanBoard(); planBoard.position.set(2.3, 3.88, -0.05); g.add(planBoard);
   doorLamp = box(door7, 0.22, 0.22, 0.1, C.red, 1.15, 2.2, -0.12, flat(C.red));
   solid(15.9, 4.4, 23.1, 7.8, 3.5);
   reg('door7', door7, 3.3);
   syncDoor();
+}
+function makePlanBoard() {
+  const g = new THREE.Group();
+  for (const sx of [-1.4, 1.4]) box(g, 0.16, 0.45, 0.16, C.dgrey, sx, 0.22, 0.1);
+  box(g, 3.75, 1.95, 0.14, C.dgrey, 0, 1.4, 0.12);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
+  const m = new THREE.MeshBasicMaterial({ map: tex }); m.userData.lpNoTint = true;
+  const scr = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.8), m); scr.position.set(0, 1.4, 0.04); scr.rotation.y = Math.PI; g.add(scr);
+  g.userData.c = c; g.userData.tex = tex; g.userData.key = '';
+  return g;
+}
+// табло над дверью №7: сколько нужно, сколько принято, полоса с процентом и остаток
+function planBoardTick() {
+  if (!planBoard) return;
+  const done = !!S.flags.doorOpen, got = Math.min(S.delivered, E.GOAL_G), pct = got / E.GOAL_G * 100;
+  const key = done + ':' + E.fmtMass(S.delivered) + ':' + pct.toFixed(1);
+  const u = planBoard.userData; if (u.key === key) return; u.key = key;
+  const g = u.c.getContext('2d'), W = 512, H = 256, hi = done ? '#00e436' : '#ffec27';
+  g.fillStyle = '#0b0f1e'; g.fillRect(0, 0, W, H); g.strokeStyle = hi; g.lineWidth = 6; g.strokeRect(5, 5, W - 10, H - 10);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = '#fff1e8'; g.font = 'bold 32px monospace'; g.fillText(done ? 'ДВЕРЬ №7 ОТКРЫТА' : 'ДВЕРЬ №7: НУЖНО 100 000 т', W / 2, 40);
+  g.fillStyle = hi; g.font = 'bold 62px monospace'; g.fillText(E.fmtMass(S.delivered), W / 2, 104);
+  g.fillStyle = '#1d2b53'; g.fillRect(26, 146, W - 52, 40); g.fillStyle = done ? '#00e436' : '#29adff'; g.fillRect(26, 146, Math.max(pct > 0 ? 4 : 0, (W - 52) * pct / 100), 40);
+  g.fillStyle = '#fff1e8'; g.font = 'bold 28px monospace'; g.fillText(pct.toFixed(pct < 10 ? 2 : 1).replace('.', ',') + '%', W / 2, 167);
+  g.fillStyle = done ? '#00e436' : '#c2c3c7'; g.font = 'bold 30px monospace';
+  g.fillText(done ? 'ПЛАН ВЫПОЛНЕН · ВХОДИТЕ' : 'ОСТАЛОСЬ ' + E.fmtMass(E.GOAL_G - got), W / 2, 220);
+  u.tex.needsUpdate = true;
 }
 function syncDoor() {
   if (!doorLeaf) return;
@@ -1882,7 +1910,7 @@ function updateHUD(dt) {
   $('h-happy-wrap').style.display = ST.dog ? '' : 'none'; $('h-dogname').textContent = dogName().toUpperCase();
   $('h-happy').style.width = S.happy + '%';
   renderTracker(); tutTick(); checkAch();
-  { const pct = Math.min(100, S.delivered / E.GOAL_G * 100); $('plan-t').textContent = 'АК45: ' + planText(); $('plan-l').textContent = S.flags.doorOpen ? 'ПЛАН ВЫПОЛНЕН · ДВЕРЬ №7 ОТКРЫТА' : 'ПРОИЗВОДСТВЕННЫЙ ПЛАН'; $('plan').classList.toggle('done', !!S.flags.doorOpen); $('plan-bar').firstChild.style.width = pct + '%'; $('plan').title = 'Принято на АК45: ' + E.fmtMass(S.delivered) + ' из 100 000 т (' + pct.toFixed(pct < 10 ? 3 : 2) + '%)'; if (akSign && akSign.userData.plan) { const tx2 = pct.toFixed(pct < 10 ? 2 : 1).replace('.', ',') + '%'; if (akSign.userData.planTx !== tx2) { akSign.userData.planTx = tx2; akSign.userData.plan.userData.setText(tx2); } } }
+  { const pct = Math.min(100, S.delivered / E.GOAL_G * 100); $('plan-t').textContent = 'АК45: ' + planText(); $('plan-l').textContent = S.flags.doorOpen ? 'ПЛАН ВЫПОЛНЕН · ДВЕРЬ №7 ОТКРЫТА' : 'ПРОИЗВОДСТВЕННЫЙ ПЛАН'; $('plan').classList.toggle('done', !!S.flags.doorOpen); $('plan-bar').firstChild.style.width = pct + '%'; $('plan').title = 'Принято на АК45: ' + E.fmtMass(S.delivered) + ' из 100 000 т (' + pct.toFixed(pct < 10 ? 3 : 2) + '%)'; planBoardTick(); }
   $('h-auto').style.display = ST.auto ? '' : 'none'; $('h-auto').textContent = 'АВТОФЕРМА: ВКЛ'; $('h-auto').title = 'Подмастерья ×2 быстрее, конвейер ×2 чаще, цена шерсти +25%';
   if (shopOpen) renderPanel();
 }
