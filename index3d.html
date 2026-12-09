@@ -181,6 +181,13 @@ body.tut-on #qtrack { top:190px; }
 .vol { display:grid; grid-template-columns:1fr 54px; gap:4px 10px; align-items:center; font-size:9px; color:var(--white); } .vol label { grid-column:1/-1; color:var(--lgrey); }
 .vol input[type=range] { width:100%; accent-color:var(--lime); height:22px; cursor:pointer; } .vol output { text-align:right; color:var(--yellow); }
 .ptog { display:flex; gap:10px; } .ptog .mbtn { flex:1; }
+/* меню разработчика */
+#pause-view .devm { text-align:left; } #pause-view .devm small { display:block; margin-top:5px; font-size:7px; color:var(--lgrey); }
+#pause-view .devm.on { border-color:var(--orange); color:var(--orange); }
+#pause-view .devm:hover, #pause-view .devm.sel, #pause-view .devm:hover small { color:var(--night); }
+.dev-err { color:var(--red, #ff004d); font-size:9px; text-align:center; }
+#h-dev { color:var(--orange); animation:blink 1.4s steps(2) infinite; }
+#dev-pass { flex:1; font:inherit; font-size:11px; padding:8px; background:#12183a; color:var(--white); border:2px solid var(--lgrey); }
 .ptab { width:100%; border-collapse:collapse; font-size:9px; } .ptab td { padding:4px 6px; border-bottom:1px solid #2a3157; vertical-align:top; } .ptab td:first-child { color:var(--yellow); white-space:nowrap; width:36%; }
 #savemark { position:absolute; left:10px; bottom:10px; color:var(--lime); font-size:8px; background:rgba(29,43,83,.8); padding:4px 8px; opacity:0; pointer-events:none; transition:opacity .4s; z-index:2; } #savemark.on { opacity:1; }
 
@@ -275,6 +282,7 @@ body.tut-on #qtrack { top:190px; }
     <div class="st"><small>ИНСТР</small><b id="h-tool"></b></div>
     <div class="st" id="h-happy-wrap" style="display:none"><small id="h-dogname">ПЁС</small><div id="h-happy-bar"><div id="h-happy"></div></div></div>
     <div class="st" id="h-auto" style="display:none">АВТОФЕРМА</div>
+    <div class="st" id="h-dev" style="display:none" title="Включены множители меню разработчика">DEV</div>
     <div class="sp"></div>
     <div class="st"><small>КОМБО</small><b id="h-combo">×1.0</b></div>
     <button id="btn-letters">ПОЧТА</button>
@@ -3386,8 +3394,8 @@ function calcStats() {
   const w = t.w * wMul;
   ST = {
     w, h: t.h, rx: w + 0.03, ry: t.h + 0.03,                       // область стрижки (полуразмеры, м)
-    speed: t.s * bMul * tab.speed,
-    move: 4.2 * E.valueOf('transport', lvl('transport')),
+    speed: t.s * bMul * tab.speed * devMul('shear'),
+    move: 4.2 * E.valueOf('transport', lvl('transport')) * devMul('move'),
     cap: E.valueOf('bag', lvl('bag')),   // вместимость мешка, ед. объёма
     jump: JUMP_H,
     comboMax: E.valueOf('rhythm', lvl('rhythm')),
@@ -3401,7 +3409,7 @@ function calcStats() {
     golden: E.goldChance(goldOpen(), lvl('sniff')),       // итоговый шанс 2–5% после письма «Золотая овца»
     helpers: E.valueOf('helpers', lvl('helpers')),
     // подмастерье: ед. объёма/с (36 ед. = овца) → клеток/с в зависимости от размера сетки овцы; задаёт инструмент и половина бонусов стрижки
-    helperUnits: E.helperRate(lvl('tool'), bMul, wMul, auto),
+    helperUnits: E.helperRate(lvl('tool'), bMul, wMul, auto) * devMul('shear'),
     conv: lvl('conveyor'), convInt: E.valueOf('conveyor', lvl('conveyor')) * (auto ? 0.5 : 1),
     dogInt: E.valueOf('dogTrain', lvl('dogTrain')),
     logi: lvl('logistics'),
@@ -4125,6 +4133,8 @@ function pendingResult(fromBag = true) { const b = pendingBatch(fromBag); return
 function acceptWool(fromBag = true) {
   const b = pendingBatch(fromBag); if (b.vol <= 1e-9 && b.grams <= 0 && b.mu <= 0) return false;
   const r = E.acceptBatch(b, { priceLevel: ST.priceLevel, dog: ST.dogMul, auto: ST.autoMul });
+  const mc = devMul('coins'), mm = devMul('mass');           // множители меню разработчика (×1 у игроков)
+  if (mc !== 1 || mm !== 1) { r.coins = Math.floor(r.coins * mc); r.grams *= mm; devMark(); }
   S.coins += r.coins; S.delivered += r.grams; S.stat.deliveries = (S.stat.deliveries || 0) + 1;
   if (fromBag) S.bag = E.emptyBatch(); S.hst = E.emptyBatch();
   salesLog.push({ t: gclock, c: r.coins }); qTrack('sell', r.coins); qTrack('mass', r.grams / 1e6); if (S.tutorial) S.tutorial.sold = true;
@@ -4495,7 +4505,7 @@ function completeQuest(q, need) {
   S.q.done[q.id] = (S.q.done[q.id] || 0) + 1;
   if (q.repeat && need) { S.q.last[q.id] = need; S.q.tier[q.id] = (S.q.tier[q.id] || 0) + 1; }
   const r = q.reward || {}, parts = rewardParts(q), plain = [];
-  if (r.coins) { S.coins += questCoins(q); plain.push(fmt(questCoins(q)) + ' монет'); }
+  if (r.coins) { const mc = devMul('coins'), qc = Math.floor(questCoins(q) * mc); if (mc !== 1) devMark(); S.coins += qc; plain.push(fmt(qc) + ' монет'); }
   if (q.repeat) { S.q.cd[q.id] = q.repeat.cooldown; if (q.repeat.seasonal) S.q.season++; }
   S.q.inbox.unshift({ k: 'done', id: q.id, reward: plain.join(' и '), season: S.q.season, new: true });
   S.q.inbox.length = Math.min(S.q.inbox.length, 40);
@@ -4709,7 +4719,7 @@ function update(dt, now) {
     sh.hop += dt * 8;
     if (sh.state === 'pen') {
       if (!sh.ready) {
-        sh.regrow -= dt;
+        sh.regrow -= dt * devMul('regrow');
         if (sh.regrow <= 0) { sh.ready = true; sh.golden = Math.random() < E.goldChance(goldOpen(), lvl('sniff')); applyLook(sh); if (sh.golden) goldAppear(sh); }   // одна проверка на полное отрастание
       }
       sh.wait -= dt;
@@ -4994,7 +5004,7 @@ function renderPause() {
   const v = $('pause-view'), t = $('pause-t'), slider = (id, label) => `<div class="vol"><label for="${id}">${label}</label><input type="range" id="${id}" min="0" max="100" step="1" value="${volOf(id.slice(4))}"><output id="${id}-o">${volOf(id.slice(4))}%</output></div>`;
   if (pauseView === 'main') {
     t.textContent = 'ПАУЗА';
-    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><div class="ptog"><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-ps="style">СТИЛЬ: ${LPX.on ? 'LOW POLY' : 'КУБИКИ'}</button></div><div class="ptog"><button class="mbtn" data-ps="look">ВИЗУАЛ: ${POST.PRESETS[POST.name].n}${POST.active || POST.name === 'classic' ? '' : ' (ВЫКЛ. НА НИЗКОМ)'}</button><button class="mbtn" data-ps="ui">ИНТЕРФЕЙС: ${Math.round(uiSize() * 100)}%${uiZ < uiSize() ? ' (ЭКРАН: ' + Math.round(uiZ * 100) + '%)' : ''}</button></div><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
+    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><div class="ptog"><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-ps="style">СТИЛЬ: ${LPX.on ? 'LOW POLY' : 'КУБИКИ'}</button></div><div class="ptog"><button class="mbtn" data-ps="look">ВИЗУАЛ: ${POST.PRESETS[POST.name].n}${POST.active || POST.name === 'classic' ? '' : ' (ВЫКЛ. НА НИЗКОМ)'}</button><button class="mbtn" data-ps="ui">ИНТЕРФЕЙС: ${Math.round(uiSize() * 100)}%${uiZ < uiSize() ? ' (ЭКРАН: ' + Math.round(uiZ * 100) + '%)' : ''}</button></div><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="dev">РАЗРАБОТЧИК${devActive() ? ' · ' + devSummary() : ''}</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
       <div class="pause-note"><b>АВТОСОХРАНЕНИЕ ВКЛЮЧЕНО.</b> Прогресс записывается каждые 5 секунд, при каждой покупке и при выходе в меню. Последнее сохранение: <span id="pause-save"></span>.</div>`;
     updatePauseSave();
   } else if (pauseView === 'audio') {
@@ -5008,16 +5018,17 @@ function renderPause() {
     v.innerHTML = `<table class="ptab">${row('W A S D', 'ходить; SHIFT бежать')}${row('МЫШЬ', 'осматриваться')}${row('ЛЕВАЯ КНОПКА', 'держать: стричь')}${row('E', 'взять овцу, поставить на стол, сдать шерсть на АК45, открыть магазин')}${row('Z X / КОЛЁСИКО', 'повернуть овцу')}${row('G', 'отпустить овец')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок; закрывает окна')}${row('1 … 6', 'инструмент в руки')}${row('L', 'почта')}${row('H', 'справка')}${row('T', 'пропустить обучение')}${row('M / N', 'весь звук / только музыка')}${row('ESC', 'это меню')}</table>
       <div class="vol"><label for="sens">ЧУВСТВИТЕЛЬНОСТЬ МЫШИ</label><input type="range" id="sens" min="30" max="250" step="5" value="${Math.round((S.sens || 1) * 100)}"><output id="sens-o">${Math.round((S.sens || 1) * 100)}%</output></div>
       <button class="mbtn" data-p="back">НАЗАД</button>`;
-  }
+  } else if (pauseView === 'dev') renderDev(v, t);
 }
 $('pause').addEventListener('click', e => {
+  if (devClick(e)) return;
   const bs = e.target.closest('[data-ps="style"]');       // переключатель стиля графики (кубики / low poly) стоит в одной строке с качеством
   if (bs) { LPX.set(LPX.on ? 'blocks' : 'lowpoly'); syncWorld(); renderPause(); toast('СТИЛЬ ГРАФИКИ: ' + (LPX.on ? 'LOW POLY' : 'КУБИКИ')); return; }
   if (e.target.closest('[data-ps="look"]')) { META.look = POST.next(); POST.set(META.look); saveMeta(); renderPause(); toast('ВИЗУАЛ: ' + POST.PRESETS[POST.name].n + (POST.active || POST.name === 'classic' ? '' : ' (НА НИЗКОМ КАЧЕСТВЕ ВЫКЛЮЧЕН)')); return; }
   if (e.target.closest('[data-ps="ui"]')) { META.ui = UI_SIZES[(UI_SIZES.indexOf(uiSize()) + 1) % UI_SIZES.length]; saveMeta(); applyUI(); renderPause(); toast('РАЗМЕР ИНТЕРФЕЙСА: ' + Math.round(uiSize() * 100) + '%'); return; }
   const b = e.target.closest('[data-p]'); if (!b) return; const a = b.dataset.p;
   if (a === 'resume') closePause(false);
-  else if (a === 'audio' || a === 'controls') { pauseView = a; renderPause(); }
+  else if (a === 'audio' || a === 'controls' || a === 'dev') { pauseView = a; renderPause(); if (a === 'dev') { const i = $('dev-pass'); if (i) i.focus(); } }
   else if (a === 'back') { pauseView = 'main'; renderPause(); }
   else if (a === 'help') { closePause(false); openHelp(); }
   else if (a === 'menu') toMenu();
@@ -5025,6 +5036,84 @@ $('pause').addEventListener('click', e => {
   else if (a === 'tmute') { Sound.toggle(); S.muted = Sound.muted; renderPause(); }
   else if (a === 'tmusic') { const on = Sound.toggleMusic(); S.musicOff = !on; renderPause(); }
 });
+// ---------- меню разработчика (для тестировщиков) ----------
+// Пауза → «РАЗРАБОТЧИК». Вход по паролю; пароль в коде только как SHA-256. Страница статичная, поэтому это защита
+// от случайного входа, а не от разбора кода. Доступ и множители хранятся в мета-ключе (META.dev) на этом устройстве;
+// прохождение, в котором они сработали, получает пометку S.flags.dev («с читами»).
+const DEV_HASH = '93170cb7f9e52b4e96309e704ccd1fa9d8788090561c67d02adef43f8cf93597';
+const DEV_MULTS = [
+  { id: 'coins', n: 'МОНЕТЫ', s: 'МОН', d: 'доход на АК45 и награды заданий', steps: [1, 2, 5, 10, 25, 100] },
+  { id: 'mass', n: 'ВЕС', s: 'ВЕС', d: 'масса шерсти при сдаче на АК45', steps: [1, 2, 5, 10, 25, 100] },
+  { id: 'shear', n: 'СТРИЖКА', s: 'СТР', d: 'скорость стрижки: вы и подмастерья', steps: [1, 2, 5, 10] },
+  { id: 'regrow', n: 'ОТРАСТАНИЕ', s: 'ОТР', d: 'шерсть отрастает быстрее', steps: [1, 2, 5, 10] },
+  { id: 'move', n: 'ХОДЬБА', s: 'ХОД', d: 'скорость ходьбы', steps: [1, 1.5, 2, 3] },
+];
+const devOn = () => !!(META.dev && META.dev.on);
+const devMul = id => { const m = devOn() && META.dev.m ? +META.dev.m[id] : 1; return m > 0 ? m : 1; };
+const devActive = () => DEV_MULTS.some(x => devMul(x.id) !== 1);
+const devSummary = () => DEV_MULTS.filter(x => devMul(x.id) !== 1).map(x => x.s + '×' + devMul(x.id)).join(' ');
+function devMark() { if (S.flags && !S.flags.dev) S.flags.dev = true; }
+// SHA-256 без crypto.subtle (тот есть не везде на file:// и работает асинхронно); константы — из корней простых чисел
+function sha256hex(str) {
+  const P = []; for (let n = 2; P.length < 64; n++) { let pr = true; for (let q = 2; q * q <= n; q++) if (n % q === 0) { pr = false; break; } if (pr) P.push(n); }
+  const K = P.map(p => (Math.cbrt(p) % 1) * 4294967296 | 0); let H = P.slice(0, 8).map(p => (Math.sqrt(p) % 1) * 4294967296 | 0);
+  const b = new TextEncoder().encode(str), l = b.length, n = (l + 72) >> 6 << 6, m = new Uint8Array(n); m.set(b); m[l] = 0x80;
+  const dv = new DataView(m.buffer); dv.setUint32(n - 4, l * 8 >>> 0); dv.setUint32(n - 8, Math.floor(l / 536870912));
+  const w = new Int32Array(64), r = (x, k) => x >>> k | x << (32 - k);
+  for (let o = 0; o < n; o += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+    for (let i = 16; i < 64; i++) w[i] = w[i - 16] + (r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ w[i - 15] >>> 3) + w[i - 7] + (r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ w[i - 2] >>> 10) | 0;
+    let [a, bb, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + (e & f ^ ~e & g) + K[i] + w[i] | 0, t2 = (r(a, 2) ^ r(a, 13) ^ r(a, 22)) + (a & bb ^ a & c ^ bb & c) | 0;
+      h = g; g = f; f = e; e = d + t1 | 0; d = c; c = bb; bb = a; a = t1 + t2 | 0;
+    }
+    H = [a, bb, c, d, e, f, g, h].map((x, i) => x + H[i] | 0);
+  }
+  return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+}
+let devErr = '';
+function renderDev(v, t) {
+  t.textContent = 'РАЗРАБОТЧИК';
+  if (!devOn()) {
+    v.innerHTML = `<div class="pause-note">Меню для тестировщиков: множители валюты, веса и скорости. Введите пароль.</div>
+      <div class="vol"><label for="dev-pass">ПАРОЛЬ</label><input type="password" id="dev-pass" autocomplete="off" spellcheck="false"></div>
+      ${devErr ? `<div class="dev-err">${devErr}</div>` : ''}<button class="mbtn" data-dv="login">ВОЙТИ [ENTER]</button><button class="mbtn" data-p="back">НАЗАД</button>`;
+    return;
+  }
+  const row = x => { const m = devMul(x.id); return `<button class="mbtn devm${m !== 1 ? ' on' : ''}" data-dm="${x.id}">${x.n}: ×${m}<small>${x.d}</small></button>`; };
+  v.innerHTML = `${DEV_MULTS.map(row).join('')}
+    <div class="ptog"><button class="mbtn" data-dv="c100k">+100K МОНЕТ</button><button class="mbtn" data-dv="c1m">+1M МОНЕТ</button></div>
+    <div class="ptog"><button class="mbtn" data-dv="t1000">+1 000 Т ВЕСА</button><button class="mbtn" data-dv="ready">ВСЕ ОВЦЫ ГОТОВЫ</button></div>
+    <div class="ptog"><button class="mbtn" data-dv="reset">ВСЕ МНОЖИТЕЛИ ×1</button><button class="mbtn danger" data-dv="lock">ЗАКРЫТЬ ДОСТУП</button></div>
+    <button class="mbtn" data-p="back">НАЗАД</button>
+    <div class="pause-note">Множители действуют на этом устройстве и сохраняются после перезагрузки. Прохождение, где они сработали, помечается «С ЧИТАМИ».${S.flags && S.flags.dev ? ' <b>ЭТО ПРОХОЖДЕНИЕ УЖЕ С ЧИТАМИ.</b>' : ''}</div>`;
+}
+function devLogin() {
+  const i = $('dev-pass'); if (!i) return;
+  if (sha256hex(i.value.trim()) === DEV_HASH) { META.dev = { on: true, m: {} }; saveMeta(); devErr = ''; Sound.coin(); toast('МЕНЮ РАЗРАБОТЧИКА ОТКРЫТО'); }
+  else { devErr = 'НЕВЕРНЫЙ ПАРОЛЬ'; Sound.error(); }
+  renderPause(); const j = $('dev-pass'); if (j) j.focus();
+}
+function devClick(e) {
+  const m = e.target.closest('[data-dm]');
+  if (m && devOn()) {
+    const x = DEV_MULTS.find(q => q.id === m.dataset.dm), k = x.steps.indexOf(devMul(x.id));
+    META.dev.m = META.dev.m || {}; META.dev.m[x.id] = x.steps[(k + 1) % x.steps.length]; saveMeta(); calcStats(); renderPause();
+    toast(x.n + ': ×' + devMul(x.id)); return true;
+  }
+  const b = e.target.closest('[data-dv]'); if (!b) return false;
+  const a = b.dataset.dv;
+  if (a === 'login') { devLogin(); return true; }
+  if (!devOn()) return true;
+  if (a === 'c100k' || a === 'c1m') { S.coins += a === 'c1m' ? 1e6 : 1e5; devMark(); toast('+' + (a === 'c1m' ? '1M' : '100K') + ' МОНЕТ'); }
+  else if (a === 't1000') { S.delivered += 1e9; devMark(); checkLetters(); checkPlan(); checkAch(); toast('+1 000 Т НА АК45'); }
+  else if (a === 'ready') { let n = 0; for (const sh of sheep) if (!sh.ready && sh.state === 'pen') { sh.regrow = 0.01; n++; } devMark(); toast('ОВЦЫ ОТРАСТАЮТ: ' + n); }
+  else if (a === 'reset') { META.dev.m = {}; saveMeta(); calcStats(); toast('МНОЖИТЕЛИ СБРОШЕНЫ: ×1'); }
+  else if (a === 'lock') { META.dev = { on: false, m: {} }; saveMeta(); calcStats(); toast('ДОСТУП ЗАКРЫТ, МНОЖИТЕЛИ ×1'); }
+  save(); renderPause(); return true;
+}
+$('pause').addEventListener('keydown', e => { if (e.target.id === 'dev-pass' && e.code === 'Enter') { e.preventDefault(); devLogin(); } });
 let sfxPing = 0;
 $('pause').addEventListener('input', e => {
   const id = e.target.id; if (!id) return; const val = +e.target.value;
@@ -5199,6 +5288,7 @@ function updateHUD(dt) {
   renderHotbar();
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
   stackTop();
+  { const d = $('h-dev'), on = devActive(); d.style.display = on ? '' : 'none'; if (on) d.textContent = 'DEV ' + devSummary(); }
   $('h-coins').textContent = fmt(S.coins); $('h-coins').title = 'Точно: ' + exact(S.coins);
   $('h-bag').textContent = `${Math.floor(S.bag.vol + 1e-9)} / ${ST.cap} ед.` + (S.hst.vol >= 1 ? ` +${Math.floor(S.hst.vol)} склад` : '');
   $('h-bag').parentElement.classList.toggle('full', S.bag.vol >= ST.cap);
@@ -5402,7 +5492,7 @@ function menuEnabled(id) { return id !== 'm-load' || !!peekSave(); }
 function menuRender() {
   const sv = peekSave();
   $('m-load').disabled = !sv;
-  $('m-save').textContent = sv ? 'СТРИГ. ' + fmt(sv.sheared || 0) + ' · АК45 ' + E.fmtMass(sv.delivered || 0) : newerSave() ? 'СОХРАНЕНИЕ ИЗ НОВОЙ ВЕРСИИ ИГРЫ: ОБНОВИТЕ СТРАНИЦУ (CTRL+F5)' : hasOldSave() ? 'СТАРОЕ СОХРАНЕНИЕ ЦЕЛО, НО V3 НАЧИНАЕТСЯ С НОВОЙ ИГРЫ' : 'НЕТ СОХРАНЕНИЯ';
+  $('m-save').textContent = sv ? 'СТРИГ. ' + fmt(sv.sheared || 0) + ' · АК45 ' + E.fmtMass(sv.delivered || 0) + (sv.flags && sv.flags.dev ? ' · С ЧИТАМИ' : '') : newerSave() ? 'СОХРАНЕНИЕ ИЗ НОВОЙ ВЕРСИИ ИГРЫ: ОБНОВИТЕ СТРАНИЦУ (CTRL+F5)' : hasOldSave() ? 'СТАРОЕ СОХРАНЕНИЕ ЦЕЛО, НО V3 НАЧИНАЕТСЯ С НОВОЙ ИГРЫ' : 'НЕТ СОХРАНЕНИЯ';
   menu.items.forEach((id, i) => $(id).classList.toggle('sel', i === menu.sel && !menu.confirm));
   $('m-confirm-note').textContent = !sv && newerSave() ? 'СОХРАНЕНИЕ НОВОЙ ВЕРСИИ НЕ СОТРЁТСЯ: ОНО БУДЕТ ОТЛОЖЕНО' : 'ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО';
   $('m-confirm').classList.toggle('hidden', !menu.confirm);

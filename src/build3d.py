@@ -46,6 +46,7 @@ body='''
     <div class="st"><small>ИНСТР</small><b id="h-tool"></b></div>
     <div class="st" id="h-happy-wrap" style="display:none"><small id="h-dogname">ПЁС</small><div id="h-happy-bar"><div id="h-happy"></div></div></div>
     <div class="st" id="h-auto" style="display:none">АВТОФЕРМА</div>
+    <div class="st" id="h-dev" style="display:none" title="Включены множители меню разработчика">DEV</div>
     <div class="sp"></div>
     <div class="st"><small>КОМБО</small><b id="h-combo">×1.0</b></div>
     <button id="btn-letters">ПОЧТА</button>
@@ -234,6 +235,13 @@ body.tut-on #qtrack { top:190px; }
 .vol { display:grid; grid-template-columns:1fr 54px; gap:4px 10px; align-items:center; font-size:9px; color:var(--white); } .vol label { grid-column:1/-1; color:var(--lgrey); }
 .vol input[type=range] { width:100%; accent-color:var(--lime); height:22px; cursor:pointer; } .vol output { text-align:right; color:var(--yellow); }
 .ptog { display:flex; gap:10px; } .ptog .mbtn { flex:1; }
+/* меню разработчика */
+#pause-view .devm { text-align:left; } #pause-view .devm small { display:block; margin-top:5px; font-size:7px; color:var(--lgrey); }
+#pause-view .devm.on { border-color:var(--orange); color:var(--orange); }
+#pause-view .devm:hover, #pause-view .devm.sel, #pause-view .devm:hover small { color:var(--night); }
+.dev-err { color:var(--red, #ff004d); font-size:9px; text-align:center; }
+#h-dev { color:var(--orange); animation:blink 1.4s steps(2) infinite; }
+#dev-pass { flex:1; font:inherit; font-size:11px; padding:8px; background:#12183a; color:var(--white); border:2px solid var(--lgrey); }
 .ptab { width:100%; border-collapse:collapse; font-size:9px; } .ptab td { padding:4px 6px; border-bottom:1px solid #2a3157; vertical-align:top; } .ptab td:first-child { color:var(--yellow); white-space:nowrap; width:36%; }
 #savemark { position:absolute; left:10px; bottom:10px; color:var(--lime); font-size:8px; background:rgba(29,43,83,.8); padding:4px 8px; opacity:0; pointer-events:none; transition:opacity .4s; z-index:2; } #savemark.on { opacity:1; }
 
