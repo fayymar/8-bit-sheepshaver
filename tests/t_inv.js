@@ -39,7 +39,7 @@ const path = require('path');
   ok('в управлении: 1–N выбор инструмента, клавиши I нет', await p.evaluate(() => { openPause(); document.querySelector('#pause [data-p="controls"]').click(); const t = document.getElementById('pause-view').textContent; closePause(false); return /1.{0,3}6/.test(t) && !/\bI\b/.test(t); }));
 
   // старое сохранение с одеждой: монеты за вещи возвращаются
-  const sv = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.coins = 10; sv.wearOwned = { hat1: true, boots2: true }; sv.wear = { hat: 'hat1' }; sv.ach = { fashion: 1 }; return sv; });
+  const sv = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.coins = 10; sv.wearOwned = { hat1: true, boots2: true }; sv.wear = { hat: 'hat1' }; sv.ach = { fashion: 1 }; delete sv.rev; return sv; });
   await p.reload(); await p.waitForTimeout(400);
   await p.evaluate(sv => { localStorage.setItem('strigal_3d_v3_run', JSON.stringify(sv)); localStorage.removeItem('strigal_3d_v3_run.bak'); menuRender(); }, sv);
   await p.click('#m-load'); await p.waitForTimeout(700);

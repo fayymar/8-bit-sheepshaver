@@ -122,7 +122,7 @@ const path = require('path');
   ok('курьер сдал мешок с золотой шерстью на АК45: масса пришла целиком', del1.bag < 1e-6 && Math.abs(del1.d - del0.d - del0.bag) < 1e-3, JSON.stringify([del0, del1]));
 
   // 7. Миграция старого сохранения: Нюх 5 → 3, лишние уровни возвращены монетами, овцы не теряются
-  const old = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.levels.sniff = 5; sv.coins = 100; sv.owned = 12; delete sv.flock; delete sv.tableVox; return sv; });
+  const old = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.levels.sniff = 5; sv.coins = 100; sv.owned = 12; delete sv.flock; delete sv.tableVox; delete sv.rev; return sv; });
   await reloadLoad(old);
   const mg = await p.evaluate(() => ({ sniff: S.levels.sniff, coins: S.coins, owned: S.owned, sheep: sheep.length, ch: E.goldChance(goldOpen(), lvl('sniff')) }));
   ok('старое сохранение: Нюх 5 → 3, вернулось 28 624 монеты, шанс 5%, овцы на месте', mg.sniff === 3 && mg.coins === 100 + 8945 + 19679 && mg.ch === 0.05 && mg.sheep === 12, JSON.stringify(mg));

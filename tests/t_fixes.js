@@ -54,7 +54,7 @@ const path = require('path');
   ok('прыжок есть со старта (0,7 м) и работает', j.st === 0.7 && j.up > 0.1, `высота ${j.st}, подъём ${j.up.toFixed(2)}`);
   ok('«Прыжка» нет ни в каталоге, ни в магазине', j.cat && !j.shop);
   // старое сохранение с купленным прыжком: монеты возвращаются
-  const sv = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.levels = Object.assign({}, sv.levels, { jump: 2 }); sv.coins = 100; sv.phase = 'farming'; return sv; });
+  const sv = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.levels = Object.assign({}, sv.levels, { jump: 2 }); sv.coins = 100; sv.phase = 'farming'; /* старые сохранения — без поля rev (ревизия 1) */ delete sv.rev; return sv; });
   await p.reload(); await p.waitForTimeout(400);
   await p.evaluate(sv => { localStorage.setItem('strigal_3d_v3_run', JSON.stringify(sv)); localStorage.removeItem('strigal_3d_v3_run.bak'); menuRender(); }, sv);
   await p.click('#m-load'); await p.waitForTimeout(700);
