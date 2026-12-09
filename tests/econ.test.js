@@ -22,12 +22,12 @@ ok('долевые срезы суммируются точно', () => { const 
 ok('комбо множит только деньги: масса и объём не растут', () => { const h = E.harvest(1, 1, false); const b = { vol: h.vol, grams: h.grams, mu: h.mu * 3 };
   assert.strictEqual(E.acceptBatch(b, { priceLevel: 1 }).coins, 360); assert.strictEqual(b.grams, 20000); });
 ok('бонус чистоты: 18 ед. денег, золото ×10', () => { assert.strictEqual(E.cleanBonus(false), 18); assert.strictEqual(E.cleanBonus(true), 180); });
-ok('множители собаки/одежды/автофермы перемножаются, монеты округляются вниз', () => {
-  const r = E.acceptBatch({ vol: 36, grams: 0, mu: 36 }, { priceLevel: 0, dog: 1.1, outfit: 1.05, auto: 1.25 }); assert.strictEqual(r.coins, Math.floor(36 * 1.1 * 1.05 * 1.25)); });
+ok('множители собаки и автофермы перемножаются, монеты округляются вниз', () => {
+  const r = E.acceptBatch({ vol: 36, grams: 0, mu: 36 }, { priceLevel: 0, dog: 1.1, auto: 1.25 }); assert.strictEqual(r.coins, Math.floor(36 * 1.1 * 1.25)); });
 ok('цена овцы растёт от купленных: 60, 75, 94', () => { assert.deepStrictEqual([0, 1, 2].map(E.sheepPrice), [60, 75, 94]); });
 ok('пороги веса: ур.1 при 0,1 т, ур.2 при 2 т, ур.5 при 15 000 т', () => { assert.ok(E.weightGateOk(1, 0.1e6)); assert.ok(!E.weightGateOk(1, 0.09e6)); assert.ok(!E.weightGateOk(2, 1.9e6)); assert.ok(E.weightGateOk(2, 2e6)); assert.ok(E.weightGateOk(5, 15000e6)); assert.ok(!E.weightGateOk(5, 14999e6)); });
-ok('шанс золота: 0 до бритвы, 2% с бритвой, максимум 9,5%, с талисманом 9,8%', () => { assert.strictEqual(E.goldChance(1, 5, 0), 0); assert.ok(Math.abs(E.goldChance(2, 0, 0) - 0.02) < 1e-12);
-  assert.ok(Math.abs(E.goldChance(5, 5, 0) - 0.095) < 1e-12); assert.ok(Math.abs(E.goldChance(5, 5, 0.003) - 0.098) < 1e-12); });
+ok('шанс золота: 0 до бритвы, 2% с бритвой, максимум 9,5%', () => { assert.strictEqual(E.goldChance(1, 5, 0), 0); assert.ok(Math.abs(E.goldChance(2, 0, 0) - 0.02) < 1e-12);
+  assert.ok(Math.abs(E.goldChance(5, 5, 0) - 0.095) < 1e-12); });
 ok('скорость помощника как в спецификации', () => { assert.ok(Math.abs(E.helperRate(2, 1, 1, false) - 0.95) < 1e-12); assert.ok(Math.abs(E.helperRate(5, 2.2, 3.8, true) - (0.45 + 1.25) * 1.6 * 2.4 * 2) < 1e-9); });
 ok('формат массы', () => { assert.strictEqual(E.fmtMass(500), '500 г'); assert.strictEqual(E.fmtMass(2000), '2 кг'); assert.strictEqual(E.fmtMass(2350e3), '2,35 т'); assert.strictEqual(E.fmtMass(2000e6), '2 000 т');
   assert.strictEqual(E.fmtMass(99999.999e6), '99 999 т'); assert.strictEqual(E.fmtMass(E.GOAL_G), '100 000 т'); });

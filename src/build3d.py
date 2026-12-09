@@ -58,6 +58,7 @@ body='''
     <div id="plan"><small id="plan-l">ПРОИЗВОДСТВЕННЫЙ ПЛАН</small><b id="plan-t"></b><div id="plan-bar"><div></div></div></div>
     <div id="tut" class="hidden"></div>
     <div id="toast"></div>
+    <div id="hotbar"></div>
     <div id="mailpop" class="hidden"><b>ПРОВЕРЬТЕ ПОЧТУ</b> [L]<span id="mailpop-t"></span></div>
     <div id="reward"></div>
     <div id="qtrack" style="display:none"></div>
@@ -130,14 +131,24 @@ body='''
 extra='''
 :root { --red:#c4483f; }
 /* «Размер интерфейса» (пауза): масштаб текста и окон поверх сцены; сама 3D-сцена не меняется. --ui ставит applyUI() */
-#hud, #plan, #tut, #toast, #mailpop, #reward, #qtrack, #prompt, #combo, #savemark, #softhint, .overlay { zoom:var(--ui, 1); }
+#hud, #plan, #tut, #toast, #mailpop, #reward, #qtrack, #prompt, #combo, #savemark, #hotbar, #softhint, .overlay { zoom:var(--ui, 1); }
+/* панель инструментов 1..N внизу экрана (вместо инвентаря) */
+body.post #stage canvas#c { filter:none; }   /* цвет делает пресет (post3d.js), CSS-фильтр не нужен */
+#hotbar { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); display:flex; gap:4px; z-index:2; }
+body:not(.playing) #hotbar { visibility:hidden; }
+.hslot { position:relative; min-width:44px; height:44px; padding:4px 6px 3px; background:rgba(29,43,83,.82); border:2px solid #3b4573; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; cursor:pointer; color:var(--lgrey); font:inherit; }
+.hslot img { width:22px; height:22px; image-rendering:pixelated; }
+.hslot i { position:absolute; top:2px; left:4px; font-size:7px; font-style:normal; color:var(--lgrey); }
+.hslot span { display:none; font-size:6px; white-space:nowrap; color:var(--yellow); }
+.hslot.on { border-color:var(--yellow); background:rgba(29,43,83,.96); box-shadow:0 0 0 2px #000; }
+.hslot.on i { color:var(--yellow); } .hslot.on span { display:block; }
 #hud, #stage { flex-shrink:0; }
 #stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
 #ring { position:absolute; left:50%; top:50%; width:0; height:0; pointer-events:none; }
 #ring::after { content:""; position:absolute; left:50%; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; background:var(--yellow); box-shadow:0 0 0 1px #000; }
 #ring.on::after { background:var(--lime); } #ring.down::after { background:var(--red); }
-#prompt { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.9); padding:7px 12px; white-space:nowrap; pointer-events:none; display:none; font-size:10px; }
+#prompt { position:absolute; bottom:60px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.9); padding:7px 12px; white-space:nowrap; pointer-events:none; display:none; font-size:10px; }
 #combo { position:absolute; left:50%; top:60%; transform:translateX(-50%); color:var(--orange); font-size:20px; text-shadow:3px 3px 0 var(--night); display:none; text-align:center; pointer-events:none; }
 #combo-wrap { width:70px; height:5px; background:#000; margin:4px auto 0; } #combo-bar { height:100%; background:var(--orange); }
 #fl { position:absolute; inset:0; overflow:hidden; pointer-events:none; }
@@ -160,7 +171,7 @@ extra='''
 body:not(.playing) #hud { visibility:hidden; }
 #bye { z-index:6; } #bye > div { background:var(--night); border:4px solid var(--yellow); padding:22px 28px; text-align:center; display:flex; flex-direction:column; gap:14px; align-items:center; }
 #bye h3 { margin:0; color:var(--yellow); font-size:16px; } #bye p { margin:0; line-height:2; font-size:10px; color:var(--lgrey); }
-#softhint { position:absolute; bottom:46px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.85); color:var(--lime); padding:5px 10px; font-size:9px; pointer-events:none; z-index:3; animation:blink 1.2s steps(2) infinite; }
+#softhint { position:absolute; bottom:96px; left:50%; transform:translateX(-50%); background:rgba(29,43,83,.85); color:var(--lime); padding:5px 10px; font-size:9px; pointer-events:none; z-index:3; animation:blink 1.2s steps(2) infinite; }
 .bigclose { font:inherit; font-size:12px; background:var(--red); color:#fff; border:0; border-bottom:4px solid #7e2553; padding:12px 28px; cursor:pointer; letter-spacing:1px; } .bigclose:hover { background:#ff4668; }
 #shop-foot { justify-content:space-between; align-items:center; gap:14px; }
 #mailpop { position:absolute; top:46px; left:50%; transform:translateX(-50%); background:var(--pink); color:var(--night); border:3px solid #fff1e8; box-shadow:0 0 0 2px #000; padding:8px 14px; font-size:10px; text-align:center; pointer-events:none; z-index:3; animation:mailpop .35s ease-out, blink 1s steps(2) infinite; }
@@ -306,6 +317,9 @@ game=open(os.path.join(HERE,'game3d.js')).read()
 story=open(os.path.join(HERE,'story3d.js')).read()
 comic=open(os.path.join(HERE,'comic3d.js')).read()
 lowpoly=open(os.path.join(HERE,'lowpoly3d.js')).read()
+post=open(os.path.join(HERE,'post3d.js')).read()
+# проходы пост-обработки three.js (MIT, r147 examples/js; порядок важен: CopyShader и EffectComposer первыми)
+examples='\n'.join(open(os.path.join(HERE,'vendor','three-examples',f+'.js')).read() for f in ['CopyShader','EffectComposer','MaskPass','RenderPass','ShaderPass','LuminosityHighPassShader','UnrealBloomPass','FXAAShader'])
 html=f'''<!doctype html>
 <html lang="ru">
 <head>
@@ -325,6 +339,10 @@ html=f'''<!doctype html>
 {audio}</script>
 <script>
 {three}</script>
+<script>
+/* three.js examples r147 — MIT License, Copyright © 2010-2023 three.js authors (src/vendor/three-examples/LICENSE) */
+{examples}
+{post}</script>
 <script>
 {story}</script>
 <script>

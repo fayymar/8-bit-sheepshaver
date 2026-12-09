@@ -22,7 +22,7 @@ const os = require('os'), path = require('path');
   ok('HUD шириной со сцену', Math.abs(hud0.w - st0.w) < 2, `${hud0.w} / ${st0.w}`);
   await p.evaluate(() => openPause()); await p.waitForTimeout(300);
   const btn = '#pause [data-ps="ui"]';
-  ok('в паузе есть «РАЗМЕР ИНТЕРФЕЙСА: 100%»', await p.evaluate(s => /РАЗМЕР ИНТЕРФЕЙСА: 100%/.test(document.querySelector(s).textContent), btn));
+  ok('в паузе есть «ИНТЕРФЕЙС: 100%»', await p.evaluate(s => /ИНТЕРФЕЙС: 100%/.test(document.querySelector(s).textContent), btn));
   const seq = [];
   for (const want of [1.25, 1.5, 2]) {
     await p.click(btn); await p.waitForTimeout(250);

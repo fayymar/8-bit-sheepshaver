@@ -49,11 +49,9 @@ const ECON = (() => {
   const sheepPrice = purchased => Math.ceil(60 * Math.pow(1.25, purchased));
 
   // Одежда: 5 ячеек × 3 уровня, эффекты ячейки не суммируются между уровнями
-  const WEAR_COST = { hat: [400, 6000, 80000], coat: [600, 8000, 100000], boots: [800, 12000, 140000], gloves: [1200, 18000, 180000], charm: [1600, 24000, 220000] };
-  const WEAR_BUFF = { hat: [0.03, 0.05, 0.08], coat: [0.05, 0.10, 0.15], boots: [0.04, 0.08, 0.12], gloves: [0.03, 0.06, 0.09], charm: [0.06, 0.12, 0.18] };
 
   // Золотая овца: шанс на каждый цикл отрастания; до открытия золота (бритва) — 0
-  const goldChance = (toolLevel, sniffLevel, wearGold) => (toolLevel >= 2 ? 0.02 + valueOf('sniff', sniffLevel) + (wearGold || 0) : 0);
+  const goldChance = (toolLevel, sniffLevel) => (toolLevel >= 2 ? 0.02 + valueOf('sniff', sniffLevel) : 0);
 
   // Что даёт срез доли f овцы: объём, масса (г), денежные единицы (до комбо). Золото не меняет объём.
   function harvest(f, weightLevel, golden) {
@@ -65,7 +63,7 @@ const ECON = (() => {
 
   // Сдача партии: монеты начисляются от суммы денежных единиц, масса — от суммы граммов, всё одним действием
   function acceptBatch(batch, o) {
-    const mul = (o.dog || 1) * (o.outfit || 1) * (o.auto || 1);
+    const mul = (o.dog || 1) * (o.auto || 1);
     const coins = Math.floor(batch.mu / VOL * valueOf('price', o.priceLevel) * mul + 1e-9);
     return { coins, grams: batch.grams };
   }
@@ -93,7 +91,7 @@ const ECON = (() => {
   const MASS_LETTERS = [[10, 'm_10'], [100, 'm_100'], [1000, 'm_1000'], [5000, 'm_5000'], [10000, 'm_10000'], [25000, 'm_25000'],
     [50000, 'm_50000'], [75000, 'm_75000'], [90000, 'm_90000'], [99000, 'm_99000'], [100000, 'm_100000']];
 
-  return { VOL, GOAL_G, GOLD_MULT, UPG, IDS, maxLevel, costOf, valueOf, catalogLevels, catalogSum, sheepPrice, WEAR_COST, WEAR_BUFF,
+  return { VOL, GOAL_G, GOLD_MULT, UPG, IDS, maxLevel, costOf, valueOf, catalogLevels, catalogSum, sheepPrice,
     goldChance, harvest, cleanBonus, acceptBatch, emptyBatch, addBatch, weightGateOk, helperRate, fmtMass, group, MASS_LETTERS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ECON;

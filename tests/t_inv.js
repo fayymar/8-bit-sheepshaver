@@ -1,65 +1,50 @@
+// Панель инструментов 1..N внизу экрана (вместо инвентаря), одежды больше нет, возврат монет за старую одежду
 const { chromium } = require('playwright');
+const path = require('path');
 (async () => {
-  const b = await chromium.launch({ args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--use-gl=angle'] });
+  const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-gl=angle'] });
   const p = await (await b.newContext({ viewport: { width: 1190, height: 760 } })).newPage();
-  const errs=[]; p.on('pageerror',e=>errs.push(e.message));
-  const ok=(n,c,x='')=>console.log((c?'OK   ':'FAIL ')+n+(x?'  '+x:''));
-  const url='file://' + require('path').resolve(__dirname, '..', 'index3d.html') + '?q=low';
-  await p.goto(url); await p.evaluate(()=>localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
-  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.fill('#hero-name','Тест'); await p.click('#hero-models .hm[data-m="2"]'); await p.click('#hero-ok'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(600);
-  await p.evaluate(()=>{ document.getElementById('modal-ok').click(); __game.setFree(true); S.coins=1e7; }); await p.waitForTimeout(400);
-  // --- инвентарь
-  await p.keyboard.press('KeyI'); await p.waitForTimeout(400);
-  ok('клавиша I открывает инвентарь', await p.evaluate(()=>__game.shopOpen && /ИНВЕНТАРЬ/.test(document.getElementById('shop-title').textContent)));
-  ok('показан внешний вид выбранной модели и имя', await p.evaluate(()=>!!document.querySelector('.inv-pic') && /Тест/.test(document.querySelector('.inv-name').textContent) && /Старожил|Бородач|Фермер|Юноша|Пастух/.test(document.querySelector('.inv-model').textContent)), await p.evaluate(()=>document.querySelector('.inv-model').textContent));
-  ok('показаны все 6 инструментов', await p.evaluate(()=>document.querySelectorAll('.inv-tools .icard').length)===6);
-  ok('сейчас в руках первый (ножницы), остальные закрыты', await p.evaluate(()=>document.querySelector('.icard.eq b').textContent==='Ножницы' && document.querySelectorAll('.icard.lock').length===5));
-  await p.screenshot({path:require('os').tmpdir()+'/inv.png'});
-  await p.keyboard.press('KeyI'); await p.waitForTimeout(200);
-  ok('I закрывает инвентарь', await p.evaluate(()=>!__game.shopOpen));
-  // смена инструмента
-  await p.evaluate(()=>{ S.q.done.s3=1; S.levels.tool=0; __game.buy('tool'); __game.buy('tool'); __game.buy('tool'); }); await p.waitForTimeout(200);
-  const zone=()=>p.evaluate(()=>({w:__game.ST.w, tool:document.getElementById('h-tool').textContent, eq:S.equip}));
-  await p.waitForTimeout(300); let z=await zone(); ok('купленный инструмент сразу в руках (бритва, ур. 3)', z.eq===null && /ЭЛЕКТРОМАШИНКА/.test(z.tool), JSON.stringify(z));
-  await p.evaluate(()=>__game.openPanel('inv')); await p.waitForTimeout(300);
-  ok('четыре инструмента доступны', await p.evaluate(()=>document.querySelectorAll('.icard:not(.lock)').length)===4);
-  await p.evaluate(()=>document.querySelector('.icard[data-eq="1"]').click()); await p.waitForTimeout(200);
-  let z1=await zone(); ok('можно взять другой инструмент (нож): зона меньше, HUD обновился', z1.w < z.w && /НОЖ/.test(z1.tool), JSON.stringify(z1));
-  await p.evaluate(()=>document.querySelector('.icard[data-eq="3"]').click()); await p.waitForTimeout(200);
-  let z3=await zone(); ok('и обратно на лучший', Math.abs(z3.w-z.w)<1e-9 && z3.eq===null, JSON.stringify(z3));
-  await p.evaluate(()=>__game.closePanel(true));
-  // --- гардероб
-  ok('гардероб и стенд достижений стоят в сарае', await p.evaluate(()=>['wear','ach'].every(k=>{ const r=__game.OBJ[k].root; const v=new (r.position.constructor)(); r.getWorldPosition(v); return v.x>13&&v.x<25&&v.z>-18&&v.z<-6; })));
-  await p.evaluate(()=>__game.openPanel('wear')); await p.waitForTimeout(300);
-  await p.evaluate(()=>{ __game.closePanel(true); __game.openPanel('shop'); document.querySelector('[data-stab="wear"]').click(); }); await p.waitForTimeout(300);
-  ok('в гардеробе видны 15 вещей в 5 ячейках', await p.evaluate(()=>document.querySelectorAll('.wcard').length===15 && document.querySelectorAll('.wslot').length===5));
-  const base = await p.evaluate(()=>({price:__game.ST.outfitMul, cap:__game.ST.cap, move:__game.ST.move, speed:__game.ST.speed, cw:__game.ST.comboWin, coins:S.coins}));
-  await p.evaluate(()=>document.querySelector('[data-wb="hat1"]').click()); await p.waitForTimeout(200);
-  let a = await p.evaluate(()=>({price:__game.ST.outfitMul, coins:S.coins, worn:S.wear.hat, own:!!S.wearOwned.hat1}));
-  ok('шляпа куплена, надета и поднимает цену шерсти на 3%', a.own && a.worn==='hat1' && Math.abs(a.price/base.price-1.03)<1e-6 && a.coins===base.coins-400, JSON.stringify(a));
-  for (const id of ['coat2','boots2','gloves2','charm2']) await p.evaluate(id=>document.querySelector(`[data-wb="${id}"]`).click(), id);
-  await p.waitForTimeout(200);
-  const all = await p.evaluate(()=>({price:__game.ST.outfitMul, cap:__game.ST.cap, move:__game.ST.move, speed:__game.ST.speed, cw:__game.ST.comboWin}));
-  ok('баффы складываются: мешок +10%, ходьба +8%, стрижка +6%, серия +12%', Math.abs(all.cap/base.cap-1.10)<0.005 && Math.abs(all.move/base.move-1.08)<1e-6 && Math.abs(all.speed/base.speed-1.06)<1e-6 && Math.abs(all.cw/base.cw-1.12)<1e-6, JSON.stringify([all.cap/base.cap, all.move/base.move, all.speed/base.speed, all.cw/base.cw]));
-  await p.evaluate(()=>document.querySelector('[data-wt="hat1"]').click()); await p.waitForTimeout(200);
-  ok('«Снять» убирает баф', await p.evaluate((pr)=>Math.abs(__game.ST.outfitMul-pr)<1e-9 && S.wear.hat===null, base.price));
-  ok('не хватает монет: покупка не проходит', await p.evaluate(()=>{ S.coins=100; const c=S.coins; buyWear('hat3'); return S.coins===c && !S.wearOwned.hat3; }));
-  await p.evaluate(()=>{ S.coins=1e7; document.querySelector('[data-wb="charm3"]') ; buyWear('charm3'); }); await p.waitForTimeout(100);
-  ok('«Золотое руно»: шанс золотой овцы +0,3%', await p.evaluate(()=>{ const base=0.02+E.valueOf('sniff', lvl('sniff')); return Math.abs(__game.ST.golden-(base+0.003))<1e-9; }));
-  await p.evaluate(()=>__game.closePanel(true));
-  // инвентарь показывает носимое
-  await p.evaluate(()=>__game.openPanel('inv')); await p.waitForTimeout(300);
-  ok('в инвентаре видны вещи по ячейкам и бафы', await p.evaluate(()=>document.querySelectorAll('.islot').length===5 && /БАФЫ ОТ ВЕЩЕЙ/.test(document.querySelector('.inv-buffs').textContent)));
-  await p.evaluate(()=>document.querySelector('.wbtn[data-wt="coat2"]').click()); await p.waitForTimeout(200);
-  ok('вещь можно снять прямо в инвентаре', await p.evaluate(()=>S.wear.coat===null));
-  await p.evaluate(()=>__game.closePanel(true));
-  // --- достижения
-  await p.evaluate(()=>__game.openPanel('ach')); await p.waitForTimeout(300);
-  ok('стенд достижений: 16 ячеек', await p.evaluate(()=>document.querySelectorAll('.ach').length===16));
-  await p.screenshot({path:require('os').tmpdir()+'/ach.png'});
-  await p.evaluate(()=>__game.closePanel(true));
-  // сохранение вещей
-  await p.evaluate(()=>{ save(); }); await p.reload(); await p.waitForTimeout(400);
-  ok('вещи и выбор инструмента сохраняются', await p.evaluate(()=>{ const j=JSON.parse(localStorage.getItem('strigal_3d_v3_run')); return j.wearOwned.hat1===true && j.wear.boots==='boots2' && 'equip' in j; }));
-  console.log('errors',errs); await b.close();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const ok = (n, c, x = '') => console.log((c ? 'OK   ' : 'FAIL ') + n + (x ? '  ' + x : ''));
+  await p.goto('file://' + path.resolve(__dirname, '..', 'index3d.html') + '?q=low'); await p.evaluate(() => localStorage.clear()); await p.reload(); await p.waitForTimeout(500);
+  await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(700);
+  await p.evaluate(() => { document.getElementById('modal-ok').click(); __game.setFree(true); S.coins = 1e7; }); await p.waitForTimeout(400);
+  const hb = () => p.evaluate(() => ({ n: document.querySelectorAll('#hotbar .hslot').length, on: [...document.querySelectorAll('#hotbar .hslot')].findIndex(e => e.classList.contains('on')), eq: eqTool(), name: (document.querySelector('#hotbar .hslot.on span') || {}).textContent }));
+
+  let h = await hb();
+  ok('на старте в панели одна ячейка (ножницы), она выбрана', h.n === 1 && h.on === 0 && h.name === 'Ножницы', JSON.stringify(h));
+  const r = await p.evaluate(() => { const box = document.getElementById('hotbar').getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect(); return { bottom: st.bottom - box.bottom, cx: Math.abs((box.left + box.right) / 2 - (st.left + st.right) / 2) }; });
+  ok('панель внизу по центру сцены', r.bottom >= 0 && r.bottom < 20 && r.cx < 3, JSON.stringify(r));
+  for (let i = 0; i < 3; i++) await p.evaluate(() => buy('tool'));
+  await p.waitForTimeout(300); h = await hb();
+  ok('после покупки трёх инструментов — 4 ячейки, в руках новейший', h.n === 4 && h.on === 3 && h.eq === 3, JSON.stringify(h));
+  await p.keyboard.press('Digit1'); await p.waitForTimeout(250); h = await hb();
+  ok('клавиша 1 — ножницы в руках', h.eq === 0 && h.on === 0 && h.name === 'Ножницы', JSON.stringify(h));
+  ok('скорость стрижки — у ножниц', await p.evaluate(() => Math.abs(ST.speed - TOOLS[0].s) < 1e-9));
+  await p.keyboard.press('Digit3'); await p.waitForTimeout(250); h = await hb();
+  ok('клавиша 3 — бритвенный станок', h.eq === 2 && h.on === 2, JSON.stringify(h));
+  await p.keyboard.press('Digit6'); await p.waitForTimeout(250); h = await hb();
+  ok('клавиша 6 без купленного триммера ничего не меняет', h.eq === 2, JSON.stringify(h));
+  await p.evaluate(() => document.querySelector('#hotbar [data-hot="1"]').click()); await p.waitForTimeout(250); h = await hb();
+  ok('клик по ячейке выбирает инструмент', h.eq === 1 && h.on === 1);
+  await p.keyboard.press('Digit4'); await p.waitForTimeout(250);
+  ok('выбор лучшего инструмента сбрасывает S.equip', await p.evaluate(() => S.equip === null && eqTool() === 3));
+  await p.screenshot({ path: require('os').tmpdir() + '/hotbar.png' });
+
+  // инвентаря и одежды больше нет
+  await p.keyboard.press('KeyI'); await p.waitForTimeout(300);
+  ok('клавиша I ничего не открывает', await p.evaluate(() => document.getElementById('shop').classList.contains('hidden')));
+  ok('в магазине нет вкладки «ОДЕЖДА»', await p.evaluate(() => !SHOP_TABS.some(t => /ОДЕЖД/.test(t.n)) && typeof WEAR === 'undefined'));
+  ok('в сарае нет гардероба', await p.evaluate(() => !OBJ.wear));
+  ok('в управлении: 1–N выбор инструмента, клавиши I нет', await p.evaluate(() => { openPause(); document.querySelector('#pause [data-p="controls"]').click(); const t = document.getElementById('pause-view').textContent; closePause(false); return /1.{0,3}6/.test(t) && !/\bI\b/.test(t); }));
+
+  // старое сохранение с одеждой: монеты за вещи возвращаются
+  const sv = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.coins = 10; sv.wearOwned = { hat1: true, boots2: true }; sv.wear = { hat: 'hat1' }; sv.ach = { fashion: 1 }; return sv; });
+  await p.reload(); await p.waitForTimeout(400);
+  await p.evaluate(sv => { localStorage.setItem('strigal_3d_v3_run', JSON.stringify(sv)); localStorage.removeItem('strigal_3d_v3_run.bak'); menuRender(); }, sv);
+  await p.click('#m-load'); await p.waitForTimeout(700);
+  const m = await p.evaluate(() => ({ coins: S.coins, w: S.wearOwned, ach: S.ach.fashion }));
+  ok('старая одежда: вернулось 400 + 12 000 монет, вещи и «Модник» убраны', m.coins === 12410 && m.w === undefined && m.ach === undefined, JSON.stringify(m));
+  ok('без ошибок JS', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await b.close();
 })();

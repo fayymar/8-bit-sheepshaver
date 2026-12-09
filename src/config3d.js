@@ -51,33 +51,6 @@ TOOLS.forEach((t, i) => { if (i) t.cost = E.UPG.tool.cost[i - 1]; });
 const RHYTHM_WIN = [1.5, 1.9, 2.3, 2.75];   // сколько секунд можно отдыхать, не теряя серию
 const rus = n => String(n).replace('.', ',');
 const kg = e => E.fmtMass(e * 1000);       // килограммы -> строка «20 кг», «2 т»
-// Вещи для персонажа (гардероб в сарае): по 3 вещи в каждой ячейке, надевается одна на ячейку; покупаются во вкладке «Одежда» магазина.
-// buff: price — цена шерсти (монеты), cap — вместимость мешка, move — скорость ходьбы, speed — скорость стрижки, combo — пауза серии, gold — шанс золотой овцы (доли).
-const WEAR_SLOTS = [
-  { id: 'hat',    n: 'ГОЛОВА',    icon: 'w_hat' },
-  { id: 'coat',   n: 'ОДЕЖДА',    icon: 'w_coat' },
-  { id: 'boots',  n: 'ОБУВЬ',     icon: 'w_boots' },
-  { id: 'gloves', n: 'ПЕРЧАТКИ',  icon: 'w_gloves' },
-  { id: 'charm',  n: 'ТАЛИСМАН',  icon: 'w_charm' },
-];
-const WEAR = [
-  { id: 'hat1',    slot: 'hat',    n: 'Соломенная шляпа',   cost: E.WEAR_COST.hat[0],    buff: { price: 0.03 },             d: 'Монет за шерсть +3%' },
-  { id: 'hat2',    slot: 'hat',    n: 'Кепка стригаля',     cost: E.WEAR_COST.hat[1],    buff: { price: 0.05 },             d: 'Монет за шерсть +5%' },
-  { id: 'hat3',    slot: 'hat',    n: 'Праздничный цилиндр', cost: E.WEAR_COST.hat[2],   buff: { price: 0.08 },             d: 'Монет за шерсть +8%' },
-  { id: 'coat1',   slot: 'coat',   n: 'Рабочий жилет',      cost: E.WEAR_COST.coat[0],   buff: { cap: 0.05 },               d: 'Мешок +5%' },
-  { id: 'coat2',   slot: 'coat',   n: 'Куртка с карманами', cost: E.WEAR_COST.coat[1],   buff: { cap: 0.10 },               d: 'Мешок +10%' },
-  { id: 'coat3',   slot: 'coat',   n: 'Плащ-сумка',         cost: E.WEAR_COST.coat[2],   buff: { cap: 0.15 },               d: 'Мешок +15%' },
-  { id: 'boots1',  slot: 'boots',  n: 'Резиновые сапоги',   cost: E.WEAR_COST.boots[0],  buff: { move: 0.04 },              d: 'Ходьба и бег +4%' },
-  { id: 'boots2',  slot: 'boots',  n: 'Кожаные ботинки',    cost: E.WEAR_COST.boots[1],  buff: { move: 0.08 },              d: 'Ходьба и бег +8%' },
-  { id: 'boots3',  slot: 'boots',  n: 'Скороходы',          cost: E.WEAR_COST.boots[2],  buff: { move: 0.12 },              d: 'Ходьба и бег +12%' },
-  { id: 'gloves1', slot: 'gloves', n: 'Тёплые варежки',     cost: E.WEAR_COST.gloves[0], buff: { speed: 0.03 },             d: 'Скорость стрижки +3%' },
-  { id: 'gloves2', slot: 'gloves', n: 'Кожаные перчатки',   cost: E.WEAR_COST.gloves[1], buff: { speed: 0.06 },             d: 'Скорость стрижки +6%' },
-  { id: 'gloves3', slot: 'gloves', n: 'Перчатки мастера',   cost: E.WEAR_COST.gloves[2], buff: { speed: 0.09 },             d: 'Скорость стрижки +9%' },
-  { id: 'charm1',  slot: 'charm',  n: 'Овечий колокольчик', cost: E.WEAR_COST.charm[0],  buff: { combo: 0.06 },             d: 'Пауза серии +6%' },
-  { id: 'charm2',  slot: 'charm',  n: 'Счастливая подкова', cost: E.WEAR_COST.charm[1],  buff: { combo: 0.12 },             d: 'Пауза серии +12%' },
-  { id: 'charm3',  slot: 'charm',  n: 'Золотое руно',       cost: E.WEAR_COST.charm[2],  buff: { combo: 0.18, gold: 0.003 }, d: 'Пауза серии +18%, шанс золотой овцы +0,3%' },
-];
-const WEAR_MAP = Object.fromEntries(WEAR.map(w => [w.id, w]));
 // Достижения. Условия проверяются в game3d.js (ACH_TESTS) по id; счётчики событий лежат в S.stat.
 const ACHIEVEMENTS = [
   { id: 'first',    name: 'Первая стрижка',   desc: 'Остричь первую овцу',                        icon: 'tool0' },
@@ -86,7 +59,6 @@ const ACHIEVEMENTS = [
   { id: 'clean',    name: 'Чистюля',           desc: '5 чистых стрижек подряд, без пропусков',    icon: 'sharp' },
   { id: 'rhythm',   name: 'В ритме',           desc: 'Разогнать серию стрижки до ×2',              icon: 'rhythm' },
   { id: 'friend',   name: 'Лучший друг',       desc: 'Погладить пса 25 раз',                       icon: 'dog' },
-  { id: 'fashion',  name: 'Модник',            desc: 'Надеть вещи во всех пяти ячейках',           icon: 'w_hat' },
   { id: 'hundred',  name: 'Сотня',             desc: 'Остричь 100 овец',                           icon: 'sheep' },
   { id: 'million',  name: 'Миллионер',         desc: 'Накопить 1 000 000 монет разом',             icon: 'coin' },
   { id: 'autofarm', name: 'Автоферма',         desc: 'Запустить АВТОФЕРМУ',                        icon: 'auto' },
@@ -110,14 +82,11 @@ const SHOP_TABS = [
   { id: 'equip', n: 'ОБОРУДОВАНИЕ',  items: ['tables', 'tableModel', 'conveyor'] },
   { id: 'pet',   n: 'ПИТОМЕЦ',       items: ['dog', 'dogTrain', 'sniff', 'treats'] },
   { id: 'auto',  n: 'АВТОМАТИЗАЦИЯ', items: ['helpers', 'logistics', 'auto'] },
-  { id: 'wear',  n: 'ОДЕЖДА',        items: [], wear: true },
 ];
 const SHOP_ENTRY = { bench: 'tools', pen: 'sheep', tables: 'equip', kennel: 'pet' };   // объект фермы -> вкладка единого магазина
 const PANELS = {
   shop:    { title: 'МАГАЗИН УЛУЧШЕНИЙ', sub: 'Сарай: всё для фермы в одном месте', icon: 'tool0', items: [] },
   kennel:  { title: 'БУДКА',        sub: 'Питомец',                      icon: 'dog',      items: [] },
-  inv:     { title: 'ИНВЕНТАРЬ',     sub: 'Внешний вид, инструменты, вещи', icon: 'bag',     items: [] },
-  wear:    { title: 'ГАРДЕРОБ',     sub: 'Вещи с небольшими бафами',     icon: 'w_coat',   items: [] },
   ach:     { title: 'ДОСТИЖЕНИЯ',   sub: 'Стенд сарая',                  icon: 'w_charm',  items: [] },
 };
 
@@ -130,7 +99,7 @@ const ITEMS = [
   mk('tool', 'Инструмент', l => 'tool' + Math.min(l + 1, 5),
     l => `${TOOLS[l].n}: захват ${cm(TOOLS[l].w)}×${cm(TOOLS[l].h)} см, скорость ${String(TOOLS[l].s).replace('.', ',')}`,
     l => `${TOOLS[l + 1].n}: захват ${cm(TOOLS[l + 1].w)}×${cm(TOOLS[l + 1].h)} см, скорость ${String(TOOLS[l + 1].s).replace('.', ',')}`,
-    { info: 'Новый инструмент срезает шерсть быстрее и шире. Ножницы остаются в инвентаре: их можно взять в руки в любой момент.' }),
+    { info: 'Новый инструмент срезает шерсть быстрее и шире. Старые инструменты остаются на панели внизу экрана: клавиши 1, 2, 3…' }),
   mk('width', 'Ширина захвата', 'wide', l => `Зона стрижки ×${rus(E.valueOf('width', l))}`, l => `Зона стрижки ×${rus(E.valueOf('width', l + 1))}`),
   mk('blades', 'Острые лезвия', 'sharp', l => `Скорость стрижки ×${rus(E.valueOf('blades', l))}`, l => `Скорость стрижки ×${rus(E.valueOf('blades', l + 1))}`),
   mk('rhythm', 'Ритм', 'rhythm', l => `Серия до ×${rus(E.valueOf('rhythm', l))}, пауза до ${rus(RHYTHM_WIN[l])} с`, l => `Серия до ×${rus(E.valueOf('rhythm', l + 1))}, пауза до ${rus(RHYTHM_WIN[l + 1])} с`,
