@@ -12,7 +12,8 @@
 const ECON = (() => {
   const VOL = 36;                              // объём шерсти с одной овцы, ед.
   const GOAL_G = 1e11;                         // 100 000 т = 1e8 кг = 1e11 г
-  const GOLD_MULT = 10;                        // золотая овца: ×10 к массе и деньгам, объём тот же
+  const GOLD_MULT = 10;                        // золотая шерсть: ×10 к массе и базовым деньгам, объём тот же; применяется ровно один раз (в harvest)
+  const GOLD_MAX = 0.05;                       // потолок шанса золотой шерсти: 5% (не +5 п.п.)
   // Каталог уровневых покупок: cost[i] — цена перехода с уровня i на i+1, value[i] — эффект на уровне i
   const UPG = {
     tool:      { cost: [96, 420, 3000, 24000, 300000], value: [48, 28, 22, 17, 6, 4] },     // value — ориентировочное время стрижки, с
@@ -32,7 +33,7 @@ const ECON = (() => {
     tableModel:{ cost: [720, 7200, 72000, 720000],     value: [0, 1, 2, 3, 4] },
     dog:       { cost: [600],                          value: [0, 1] },
     dogTrain:  { cost: [1080, 9600, 84000],            value: [0, 14, 8, 4] },                                      // сек между подачами псом
-    sniff:     { cost: [840, 1848, 4066, 8945, 19679], value: [0, 0.015, 0.03, 0.045, 0.06, 0.075] },
+    sniff:     { cost: [1000, 8000, 40000],            value: [0.02, 0.03, 0.04, 0.05] },                         // ИТОГОВЫЙ шанс золотой (docs/golden-sheep-v3.md)
     treats:    { cost: [960, 8400, 72000],             value: [0.10, 0.20, 0.30, 0.40] },                           // надбавка к монетам при счастье
     helpers:   { cost: [4800, 30000, 180000, 1200000, 7200000], value: [0, 1, 2, 3, 4, 5] },
     logistics: { cost: [6000, 96000],                  value: [0, 1, 2] },
@@ -50,16 +51,18 @@ const ECON = (() => {
 
   // Одежда: 5 ячеек × 3 уровня, эффекты ячейки не суммируются между уровнями
 
-  // Золотая овца: шанс на каждый цикл отрастания; до открытия золота (бритва) — 0
-  const goldChance = (toolLevel, sniffLevel) => (toolLevel >= 2 ? 0.02 + valueOf('sniff', sniffLevel) : 0);
+  // Золотая шерсть: одна проверка на каждое полное отрастание. До письма «Золотая овца» (открывается с бритвы) — 0.
+  // Шанс — итоговый по уровню «Нюха» (2/3/4/5%), никогда не выше GOLD_MAX; уровни выше 3 (старые сохранения) не дают больше.
+  const goldChance = (open, sniffLevel) => (open ? Math.min(GOLD_MAX, valueOf('sniff', Math.max(0, Math.min(sniffLevel | 0, maxLevel('sniff'))))) : 0);
 
   // Что даёт срез доли f овцы: объём, масса (г), денежные единицы (до комбо). Золото не меняет объём.
   function harvest(f, weightLevel, golden) {
     const g = golden ? GOLD_MULT : 1;
     return { vol: VOL * f, grams: valueOf('weight', weightLevel) * 1000 * f * g, mu: VOL * f * g };
   }
-  // Бонус за чистую стрижку (≥86% срезано вручную): только деньги, без массы и объёма
-  const cleanBonus = golden => 18 * (golden ? GOLD_MULT : 1);
+  // Бонус за чистую стрижку (≥86% срезано вручную): только деньги, без массы и объёма. Общий для всех овец:
+  // отдельного золотого бонуса нет (золото уже учтено ×10 в harvest, см. docs/golden-sheep-v3.md, «Ресурсы»)
+  const cleanBonus = () => 18;
 
   // Сдача партии: монеты начисляются от суммы денежных единиц, масса — от суммы граммов, всё одним действием
   function acceptBatch(batch, o) {
@@ -91,7 +94,7 @@ const ECON = (() => {
   const MASS_LETTERS = [[10, 'm_10'], [100, 'm_100'], [1000, 'm_1000'], [5000, 'm_5000'], [10000, 'm_10000'], [25000, 'm_25000'],
     [50000, 'm_50000'], [75000, 'm_75000'], [90000, 'm_90000'], [99000, 'm_99000'], [100000, 'm_100000']];
 
-  return { VOL, GOAL_G, GOLD_MULT, UPG, IDS, maxLevel, costOf, valueOf, catalogLevels, catalogSum, sheepPrice,
+  return { VOL, GOAL_G, GOLD_MULT, GOLD_MAX, UPG, IDS, maxLevel, costOf, valueOf, catalogLevels, catalogSum, sheepPrice,
     goldChance, harvest, cleanBonus, acceptBatch, emptyBatch, addBatch, weightGateOk, helperRate, fmtMass, group, MASS_LETTERS };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = ECON;

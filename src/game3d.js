@@ -79,6 +79,8 @@ function load() {
     for (const id in S.wearOwned) { const m = /^([a-z]+)([1-3])$/.exec(id); if (S.wearOwned[id] && m && W[m[1]]) S.coins = (S.coins || 0) + W[m[1]][m[2] - 1]; }
     delete S.wearOwned; delete S.wear; if (S.ach) delete S.ach.fashion; }
   if (S.levels && S.levels.jump) { const L = S.levels.jump; S.coins = (S.coins || 0) + [180, 3000, 48000].slice(0, L).reduce((a, b) => a + b, 0); delete S.levels.jump; }
+  // «Нюх на золото» v3: 3 уровня, шанс до 5%. Старым сохранениям уровень ограничиваем тремя, лишние уровни возвращаем монетами по старым ценам
+  if (S.levels && S.levels.sniff > 3) { S.coins = (S.coins || 0) + [8945, 19679].slice(0, S.levels.sniff - 3).reduce((a, b) => a + b, 0); S.levels.sniff = 3; }
   if (!Array.isArray(S.letters)) S.letters = [];
   S.bag = Object.assign(ECON.emptyBatch(), S.bag || {}); S.hst = Object.assign(ECON.emptyBatch(), S.hst || {}); S.delivered = S.delivered || 0;
   const hadQ = !!S.q;
@@ -96,10 +98,34 @@ function save(flash) {
   try {
     const prev = localStorage.getItem(SAVE_KEY);
     if (prev && performance.now() - lastBak > 60000) { localStorage.setItem(BAK_KEY, prev); lastBak = performance.now(); }
-    localStorage.setItem(SAVE_KEY, JSON.stringify(S)); lastSave = performance.now();
+    snapFlock(); localStorage.setItem(SAVE_KEY, JSON.stringify(S)); lastSave = performance.now();
     if (flash === true) { const m = document.getElementById('savemark'); if (m) { m.classList.add('on'); clearTimeout(save._t); save._t = setTimeout(() => m.classList.remove('on'), 1300); } }
   } catch (e) {
     if (performance.now() - saveFailT > 30000) { saveFailT = performance.now(); toast('НЕ УДАЛОСЬ СОХРАНИТЬ: ПАМЯТЬ БРАУЗЕРА ЗАПОЛНЕНА ИЛИ ЗАПРЕЩЕНА'); }
+  }
+}
+// Состояние каждой овцы (тип шерсти, отрастание) и овец на столах (прогресс стрижки) — в сохранение.
+// Овцы на поводке и в пути при загрузке оказываются в загоне с тем же состоянием шерсти.
+function snapFlock() {
+  if (!sheep.length) return;
+  S.flock = sheep.map(sh => ({ g: sh.golden ? 1 : 0, r: sh.ready ? 1 : 0, t: Math.max(0, Math.round((sh.regrow || 0) * 10) / 10), st: sh.state === 'station' && sh.st && sh.st.vox ? sh.st.i : -1 }));
+  S.tableVox = stations.filter(st => st.vox && st.sheep).map(st => {
+    const v = st.vox; let hp = '';
+    for (let i = 0; i < v.N; i++) hp += v.hp[i] <= 0 ? (v.by[i] === 2 ? 'h' : 'm') : String.fromCharCode(48 + Math.min(40, Math.round(v.hp[i] / v.hp0 * 40)));
+    return { i: st.i, g: v.golden ? 1 : 0, n: v.N, hp, manual: v.manual, rot: Math.round(v.g.rotation.y * 1000) / 1000 };
+  });
+}
+function restoreFlock() {
+  const F = Array.isArray(S.flock) ? S.flock : [], T = Array.isArray(S.tableVox) ? S.tableVox : [];
+  sheep.forEach((sh, k) => { const f = F[k]; if (!f) return; sh.golden = !!f.g && !!f.r; sh.ready = !!f.r; sh.regrow = sh.ready ? 0 : Math.max(0.5, +f.t || 0); applyLook(sh); });
+  for (const t of T) {
+    const st = stations[t.i]; if (!st || t.i >= ST.stations || st.sheep) continue;
+    const k = F.findIndex((f, j) => f && f.st === t.i && sheep[j] && sheep[j].state === 'pen'); const sh = k >= 0 ? sheep[k] : null; if (!sh) continue;
+    const v = makeVoxSheep(!!t.g, sh.kind); if (v.N !== t.n || typeof t.hp !== 'string' || t.hp.length !== v.N) continue;
+    v.alive = 0;
+    for (let i = 0; i < v.N; i++) { const c = t.hp[i]; if (c === 'm' || c === 'h') { v.hp[i] = 0; v.by[i] = c === 'm' ? 1 : 2; } else { v.hp[i] = Math.max(0.0001, (c.charCodeAt(0) - 48) / 40 * v.hp0); v.alive++; } setCube(v, i); }
+    v.manual = t.manual | 0; v.g.rotation.y = +t.rot || 0; v.g.position.set(st.x, TABLE_TOP, st.z);
+    sh.golden = !!t.g; sh.ready = true; sh.state = 'station'; sh.st = st; sh.tab = st; sh.mesh.visible = false; st.sheep = sh; st.vox = v; scene.add(v.g);
   }
 }
 // краткая сводка сохранения для меню (без побочных эффектов); null, если сохранения нет или оно повреждено
@@ -121,6 +147,8 @@ function applyUI() { document.documentElement.style.setProperty('--ui', uiSize()
 loadMeta();
 POST.set(new URLSearchParams(location.search).get('look') || META.look || 'meadow');
 const lvl = id => S.levels[id] || 0;
+// золото открыто, когда пришло письмо «Золотая овца» (с бритвенного станка); до этого шанс 0
+const goldOpen = () => Array.isArray(S.letters) && S.letters.includes('gold');
 // персонаж и подстановки в тексты: {имя}, {муж|жен}
 const heroName = () => (S.hero && S.hero.name) || 'Стригаль';
 const isFemale = () => !!(S.hero && S.hero.gender === 'f');
@@ -151,7 +179,7 @@ function calcStats() {
     priceLevel: lvl('price'), dogMul: 1 + happyBonus, autoMul: auto ? 1.25 : 1,
     regrow: E.valueOf('pasture', lvl('pasture')),
     penCap: E.valueOf('pen', lvl('pen')),
-    golden: E.goldChance(lvl('tool'), lvl('sniff')),     // золото открывается с бритвы (инструмент 2)
+    golden: E.goldChance(goldOpen(), lvl('sniff')),       // итоговый шанс 2–5% после письма «Золотая овца»
     helpers: E.valueOf('helpers', lvl('helpers')),
     // подмастерье: ед. объёма/с (36 ед. = овца) → клеток/с в зависимости от размера сетки овцы; задаёт инструмент и половина бонусов стрижки
     helperUnits: E.helperRate(lvl('tool'), bMul, wMul, auto),
@@ -918,11 +946,26 @@ function blockedStationNear(x, z) {                           // ближайш�
   for (let i = 0; i < ST.stations; i++) { const st = stations[i], d = dist2(x, z, st.x, st.z); if (stationState(st) !== 'free' && d < bd) { bd = d; best = st; } }
   return best;
 }
+// Автоматическая подача (пёс, конвейер). Золотую овцу — только если столов ≥ 2 и ни один стол ещё не занят/зарезервирован золотой:
+// под золото максимум один стол, обычное производство не блокируется. Вручную игрок может поставить золотую на любой свободный стол.
+const goldOnTables = () => stations.some(st => (st.sheep && st.sheep.golden) || (st.incoming && st.incoming.golden));
+const autoGoldOk = () => ST.stations >= 2 && !goldOnTables();
 function fetchToStation(preferGold) {
   const st = freeStation(); if (!st) return false;
-  let ready = sheep.filter(s => s.state === 'pen' && s.ready); if (!ready.length) return false;
+  let ready = sheep.filter(s => s.state === 'pen' && s.ready); if (!autoGoldOk()) ready = ready.filter(s => !s.golden); if (!ready.length) return false;
   if (preferGold) { const g = ready.filter(s => s.golden); if (g.length) ready = g; }
   sendToStation(ready[(Math.random() * ready.length) | 0], st); return true;
+}
+// Появление золотой шерсти: звук, свечение, частицы; пёс лает. Сообщение не чаще раза в 20 с.
+let goldToastT = -1e9;
+function goldAppear(sh) {
+  applyLook(sh); emit(sh.x, 1, sh.z, 16, [C.yellow, C.white, C.orange], 1.6, 0.07, 1.1);
+  if (gclock - goldToastT > 20) { goldToastT = gclock; Sound.gold(); toast('ЗОЛОТАЯ ОВЦА В ЗАГОНЕ! ТОЛЬКО РУЧНАЯ СТРИЖКА'); if (ST.dog && dog.mesh) { floater(dog.x, 1.4, dog.z, 'ГАВ!', C.yellow); Sound.bark(); } }
+}
+// Первая золотая — гарантированно, один раз на прохождение, после письма «Золотая овца» (флаг в сохранении)
+function guaranteeGold() {
+  const c = sheep.filter(s => s.state === 'pen' && s.ready && !s.golden); if (!c.length) return;
+  const sh = c[(Math.random() * c.length) | 0]; sh.golden = true; S.flags.goldFirst = true; goldToastT = -1e9; goldAppear(sh); save();
 }
 function releaseLeash() {
   if (!leash.length) return;
@@ -987,13 +1030,14 @@ function context() {
     const pr = pendingResult();
     return { label: pr.batch.vol > 0 ? `СДАТЬ ШЕРСТЬ НА АК45 (+${fmt(pr.coins)} МОН. · ${E.fmtMass(pr.grams)})` : 'НЕЧЕГО СДАВАТЬ', act: () => { if (!acceptWool()) { Sound.error(); toast('МЕШОК ПУСТ'); } } };
   }
-  if (placeable) return { label: 'ПОСТАВИТЬ ОВЦУ НА СТОЛ', act: () => { if (sendToStation(leash[0], placeable)) { leash.shift(); Sound.place(); } else { Sound.error(); toast('СТОЛ УЖЕ ЗАНЯТ'); } } };
+  if (placeable) return { label: leash[0].golden ? 'ПОСТАВИТЬ ЗОЛОТУЮ ОВЦУ НА СТОЛ · ТОЛЬКО РУЧНАЯ СТРИЖКА' : 'ПОСТАВИТЬ ОВЦУ НА СТОЛ', act: () => { if (sendToStation(leash[0], placeable)) { leash.shift(); Sound.place(); } else { Sound.error(); toast('СТОЛ УЖЕ ЗАНЯТ'); } } };
   const blocked = leash.length ? blockedStationNear(x, z) : null;
   if (blocked) { const rs = stationState(blocked) === 'reserved'; return { label: rs ? `СТОЛ №${blocked.i + 1} ЗАРЕЗЕРВИРОВАН: К НЕМУ УЖЕ ИДЁТ ОВЦА` : `СТОЛ №${blocked.i + 1} ЗАНЯТ: НА НЁМ ОВЦА`, noKey: true, act: () => { Sound.error(); toast(rs ? 'К СТОЛУ УЖЕ ИДЁТ ОВЦА, ВОЗЬМИТЕ ДРУГОЙ' : 'НА СТОЛЕ УЖЕ ЕСТЬ ОВЦА'); } }; }
   if (leash.length < ST.leash) {
     const sh = nearestReady();
-    if (sh) return { label: `ВЗЯТЬ ОВЦУ (${leash.length + 1}/${ST.leash})`, sh, act: () => { sh.state = 'leash'; leash.push(sh); Sound.grab(); floater(sh.x, 1.5, sh.z, 'БЭ!', C.white); } };
+    if (sh) return { label: (sh.golden ? 'ВЗЯТЬ ЗОЛОТУЮ ОВЦУ' : 'ВЗЯТЬ ОВЦУ') + ` (${leash.length + 1}/${ST.leash})` + (sh.golden ? ' · ТОЛЬКО РУЧНАЯ СТРИЖКА' : ''), sh, act: () => { sh.state = 'leash'; leash.push(sh); Sound.grab(); floater(sh.x, 1.5, sh.z, 'БЭ!', C.white); } };
   }
+  if (aimStation && aimStation.vox && aimStation.vox.golden) return { label: 'ЗОЛОТАЯ ОВЦА: ТОЛЬКО РУЧНАЯ СТРИЖКА (ДЕРЖИТЕ ЛКМ)', noKey: true, act: () => {} };
   return null;
 }
 function interact() { const c = context(); if (c) c.act(); }
@@ -1071,7 +1115,7 @@ function manualShear(dt) {
 function autoShear(dt) {
   let budget = ST.helpers * ST.helperUnits * CFG.CELL_HP * 0.6 * dt;       // ед. объёма/с → «здоровье» клеток (овца = CELL_HP·36·0,6)
   for (let k = 0; k < ST.stations && budget > 0; k++) {
-    const st = stations[k], v = st.vox; if (!v) continue;
+    const st = stations[k], v = st.vox; if (!v || v.golden) continue;          // золотую стрижёт только игрок вручную
     while (v.ptr < v.order.length && budget > 0) {
       const i = v.order[v.ptr];
       if (v.hp[i] <= 0) { v.ptr++; continue; }
@@ -1099,7 +1143,7 @@ function finishSheep(st) {
   if (wasGold) statInc('gold'); S.stat.cleanRun = cleanShear ? (S.stat.cleanRun || 0) + 1 : 0; statMax('cleanBest', S.stat.cleanRun); checkAch();
   emit(st.x, 1.6, st.z, 14, [C.white, C.pink], 2, 0.08, 1);
   if (cleanShear) {
-    const bonus = E.cleanBonus(wasGold);
+    const bonus = E.cleanBonus();
     S.hst.mu += bonus; shake = 1; Sound.done();         // бонус за чистую стрижку: только монеты, без массы и объёма
     floater(st.x, 2.3, st.z + 0.5, 'ЧИСТО! +' + fmt(bonus / E.VOL * E.valueOf('price', ST.priceLevel) * ST.dogMul * ST.autoMul), C.lime);
     emit(st.x, 1.8, st.z, 22, [C.lime, C.yellow, C.white], 3, 0.09, 1.2);
@@ -1447,7 +1491,7 @@ function update(dt, now) {
     if (sh.state === 'pen') {
       if (!sh.ready) {
         sh.regrow -= dt;
-        if (sh.regrow <= 0) { sh.ready = true; sh.golden = Math.random() < ST.golden; applyLook(sh); if (sh.golden) emit(sh.x, 1, sh.z, 12, [C.yellow, C.white], 1.4, 0.07, 1); }
+        if (sh.regrow <= 0) { sh.ready = true; sh.golden = Math.random() < E.goldChance(goldOpen(), lvl('sniff')); applyLook(sh); if (sh.golden) goldAppear(sh); }   // одна проверка на полное отрастание
       }
       sh.wait -= dt;
       if (sh.wait <= 0) { const p = randPen(); sh.tx = p.x; sh.tz = p.z; sh.wait = rnd(2, 6); }
@@ -1469,6 +1513,7 @@ function update(dt, now) {
       }
     }
   }
+  if (goldOpen() && !S.flags.goldFirst) guaranteeGold();
   // овцы в загоне не слипаются: мягко расталкиваем ближе 1,2 м
   const pn = sheep.filter(s => s.state === 'pen'), SEP = 1.2, kk = Math.min(1, dt * 5);
   for (let i = 0; i < pn.length; i++) for (let j = i + 1; j < pn.length; j++) {
@@ -1502,7 +1547,7 @@ function update(dt, now) {
   if (ST.dogInt) { timers.dog += dt; if (timers.dog >= ST.dogInt) { timers.dog = 0; if (fetchToStation()) { floater(dog.x, 1.4, dog.z, 'ГАВ!', C.pink); Sound.bark(); } } }
   if (ST.logi >= 1) { timers.seller += dt; if (timers.seller >= 4) { timers.seller = 0; if (S.hst.vol > 0 || S.hst.mu > 0) acceptWool(false); } }      // грузчик: склад помощников
   if (ST.logi >= 2) { timers.courier += dt; if (timers.courier >= 6) { timers.courier = 0; if (S.bag.vol > 0) acceptWool(true); } }        // курьер: ваш мешок
-  for (const st of stations) if (st.vox && st.vox.alive <= st.vox.N * ST.finishThr) finishSheep(st);
+  for (const st of stations) if (st.vox && st.vox.alive <= st.vox.N * (st.vox.golden ? TABLES[0].thr : ST.finishThr)) finishSheep(st);   // роботизированный стол не дорезает золотую: только общий порог 4%
   for (const st of stations) if (st.work > 0) st.work -= dt;
   updateTables(dt, now);
   if (beltTex && ST.conv >= 3) beltTex.offset.y -= dt * 2.4;
@@ -1793,6 +1838,9 @@ const ACH_TESTS = {
   first:   () => S.sheared >= 1,
   delivery: () => (S.stat.deliveries || 0) >= 1,
   golden:  () => (S.stat.gold || 0) >= 1,
+  gold10:  () => (S.stat.gold || 0) >= 10,
+  gold50:  () => (S.stat.gold || 0) >= 50,
+  gold100: () => (S.stat.gold || 0) >= 100,
   clean:   () => (S.stat.cleanBest || 0) >= 5,
   rhythm:  () => (S.stat.comboMax || 0) >= 2,
   friend:  () => (S.stat.pets || 0) >= 25,
@@ -2082,7 +2130,7 @@ function start() {
 }
 function initWorld() {
   if (inited) return;
-  load(); LPX.init(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); syncStaff(); syncConv(); LPX.apply();
+  load(); LPX.init(); buildWorld(); buildStations(); calcStats(); syncPen(); syncStations(); restoreFlock(); syncStaff(); syncConv(); LPX.apply();
   inited = true;
 }
 // ---------- главное меню ----------
