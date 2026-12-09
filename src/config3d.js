@@ -42,7 +42,7 @@ const TABLES = [
   { n: 'Авто-поворот',         rot: 2.4, speed: 1,    thr: 0.04, d: 'Стол сам поворачивает овцу непостриженной стороной к вам' },
   { n: 'Роботизированный стол', rot: 3.5, speed: 1.25, thr: 0.12, d: 'Стрижка на 25% быстрее, остаток до 12% срезается сам' },
 ];
-const JUMPS = [0, 0.7, 1.2, 1.8];       // высота прыжка по уровням (м)
+const JUMP_H = 0.7;                     // высота прыжка (м), доступен со старта: хватает на стол (0,85 м), но не на забор загона (1,25 м)
 const DOG_INT = [14, 8, 4];             // сек между подачей овцы псом (Пастушья выучка 1..3)
 
 const cm = m => Math.round(m * 200);    // полуразмер (м) -> поперечник (см)
@@ -105,7 +105,7 @@ const SHOP_TABS = [
   { id: 'tools', n: 'ИНСТРУМЕНТЫ',   items: ['tool'] },
   { id: 'cut',   n: 'СТРИЖКА',       items: ['width', 'blades', 'rhythm'] },
   { id: 'wool',  n: 'ШЕРСТЬ',        items: ['weight', 'price'] },
-  { id: 'char',  n: 'ПЕРСОНАЖ',      items: ['bag', 'transport', 'leash', 'jump'] },
+  { id: 'char',  n: 'ПЕРСОНАЖ',      items: ['bag', 'transport', 'leash'] },
   { id: 'sheep', n: 'ОВЦЫ',          items: ['pasture', 'pen'], sheepCard: true },
   { id: 'equip', n: 'ОБОРУДОВАНИЕ',  items: ['tables', 'tableModel', 'conveyor'] },
   { id: 'pet',   n: 'ПИТОМЕЦ',       items: ['dog', 'dogTrain', 'sniff', 'treats'] },
@@ -145,7 +145,6 @@ const ITEMS = [
     { info: 'Мешок вмещает условные единицы объёма: одна овца — 36 ед. Вес улучшать не нужно, мешок от этого не мельчает.' }),
   mk('transport', 'Транспорт', 'cart', l => `Ходьба и бег ×${rus(E.valueOf('transport', l))}`, l => `Ходьба и бег ×${rus(E.valueOf('transport', l + 1))}`),
   mk('leash', 'Поводок', 'herd', l => `Овец за раз: ${E.valueOf('leash', l)}`, l => `Овец за раз: ${E.valueOf('leash', l + 1)}`),
-  mk('jump', 'Прыжок', 'jump', l => l ? `Пробел: прыжок на ${rus(E.valueOf('jump', l))} м` : 'Прыгать пока не умеете', l => `Пробел: прыжок на ${rus(E.valueOf('jump', l + 1))} м` + (l ? '' : ', можно запрыгнуть на стол')),
   mk('pasture', 'Пастбище', 'pasture', l => `Шерсть отрастает за ${rus(E.valueOf('pasture', l))} с`, l => `Шерсть отрастает за ${rus(E.valueOf('pasture', l + 1))} с`),
   mk('pen', 'Расширение загона', 'pen', l => `Загон вмещает ${E.valueOf('pen', l)} овец`, l => `Загон вмещает ${E.valueOf('pen', l + 1)} овец`,
     { info: 'Загон побольше: в нём помещается больше овец, и он заметно разрастается. Сами овцы покупаются в этом же окне, во вкладке «Овцы».' }),
@@ -242,7 +241,6 @@ const ICONS = {
   str:   ['..........', '.kk....kk.', 'kddk..kddk', 'kddkkkkddk', 'kddggggddk', 'kddkkkkddk', 'kddk..kddk', '.kk....kk.'],
   cart:  ['..........', '..tttttt..', '.tttttttt.', '.tnnnnnnt.', '..nnnnnn..', 'nn.nnnnn..', 'nn...kk...', '.....kdk..', '.....kk...'],
   herd:  ['..wwww....', '.wwwwwwdd.', 'wwwwwwwddr', 'wwwwwwwdrr', '.wwwwww.r.', '..k.k.k.r.', '..k.k.k.rr', '.......r..'],
-  jump:  ['....yy....', '...yyyy...', '..yyyyyy..', '....yy....', '....yy....', '.nnnnn....', '.nnnnnn...', '.nnnnnnnn.', '.kkkkkkkk.'],
   dog:   ['nn......nn', 'nnn....nnn', '.nnnnnnnn.', '.nwknnkwn.', '.nnnnnnnn.', '..nnaaan..', '..naakaan.', '...naaan..', '....nnn...'],
   shepherd: ['..........', '.ggggggg..', 'gwwwwwwgg.', 'gwkkkkwgo.', 'gwwwwwwgo.', '.ggggggg.o', '.........o'],
   nose:  ['.aa..aa...', '.aa..aa...', '..........', 'aa.aaaa.aa', 'aa.aaaa.aa', '..aaaaaa.y', '..aaaaaayy', '...aaaa..y'],

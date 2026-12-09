@@ -72,6 +72,8 @@ function readSave() {
 function load() {
   try { const j = readSave(); if (j) Object.assign(S, j); } catch (e) {}
   if (!S.readL) S.readL = {}; if (!S.bought) S.bought = 0;
+  // «Прыжок» больше не продаётся (есть со старта): старым сохранениям возвращаем потраченные на него монеты
+  if (S.levels && S.levels.jump) { const L = S.levels.jump; S.coins = (S.coins || 0) + [180, 3000, 48000].slice(0, L).reduce((a, b) => a + b, 0); delete S.levels.jump; }
   if (!Array.isArray(S.letters)) S.letters = [];
   S.bag = Object.assign(ECON.emptyBatch(), S.bag || {}); S.hst = Object.assign(ECON.emptyBatch(), S.hst || {}); S.delivered = S.delivered || 0;
   const hadQ = !!S.q;
@@ -132,7 +134,7 @@ function calcStats() {
     speed: t.s * bMul * tab.speed * (1 + wb.speed),
     move: 4.2 * E.valueOf('transport', lvl('transport')) * (1 + wb.move),
     cap: Math.round(E.valueOf('bag', lvl('bag')) * (1 + wb.cap)),   // вместимость мешка, ед. объёма
-    jump: JUMPS[lvl('jump')],
+    jump: JUMP_H,
     comboMax: E.valueOf('rhythm', lvl('rhythm')),
     comboWin: RHYTHM_WIN[lvl('rhythm')] * (1 + wb.combo),
     leash: E.valueOf('leash', lvl('leash')),
@@ -819,7 +821,6 @@ $('lockhint').addEventListener('mousedown', e => { e.stopPropagation(); relock()
 // ---------- прыжок ----------
 function jump() {
   if (!active()) return;
-  if (!ST.jump) { toast('ПРЫЖОК: КУПИТЕ В МАГАЗИНЕ В САРАЕ, ВКЛАДКА «ПЕРСОНАЖ»'); Sound.error(); return; }
   if (player.onGround) { player.vy = Math.sqrt(2 * GRAV * ST.jump); player.onGround = false; Sound.jump(); }
 }
 function floorAt(x, z, y) {
@@ -1618,7 +1619,7 @@ function openHelp() {
     <h4>УПРАВЛЕНИЕ</h4><table>
     ${row('W A S D', 'ходить; SHIFT — бежать')}${row('МЫШЬ', 'осматриваться (первый клик по игре захватывает курсор)')}
     ${row('ЛЕВАЯ КНОПКА', 'держать: стричь; не отпускайте, растёт комбо')}${row('E', 'взять овцу · поставить на стол · сдать шерсть на АК45 · открыть магазин')}
-    ${row('Z X / КОЛЁСИКО', 'повернуть овцу на столе')}${row('G', 'отпустить овец с поводка')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок (после покупки); закрывает окна')}
+    ${row('Z X / КОЛЁСИКО', 'повернуть овцу на столе')}${row('G', 'отпустить овец с поводка')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок; закрывает окна')}
     ${row('I', 'инвентарь, смена инструмента, вещи')}${row('L', 'почта')}${row('M', 'весь звук (музыка и эффекты)')}${row('N', 'только музыка')}${row('H', 'эта справка')}${row('T', 'пропустить обучение')}${row('ESC', 'отпустить мышь (из игры) или закрыть окно')}</table>
     <h4>КАК ЗАРАБАТЫВАТЬ</h4>
     <p>Стригите овец: шерсть падает в мешок. Мешок вмещает ограниченный объём (одна овца это 36 единиц). Донесите его до АК45 (юго-восток, серый склад) и нажмите E у окна: партия принимается, вы получаете монеты, а вес шерсти засчитывается в производственный план.</p>
@@ -1662,7 +1663,7 @@ function renderPause() {
   } else if (pauseView === 'controls') {
     t.textContent = 'УПРАВЛЕНИЕ';
     const row = (k, d) => `<tr><td>${k}</td><td>${d}</td></tr>`;
-    v.innerHTML = `<table class="ptab">${row('W A S D', 'ходить; SHIFT бежать')}${row('МЫШЬ', 'осматриваться')}${row('ЛЕВАЯ КНОПКА', 'держать: стричь')}${row('E', 'взять овцу, поставить на стол, сдать шерсть на АК45, открыть магазин')}${row('Z X / КОЛЁСИКО', 'повернуть овцу')}${row('G', 'отпустить овец')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок (после покупки); закрывает окна')}${row('I', 'инвентарь и инструменты')}${row('L', 'почта')}${row('H', 'справка')}${row('T', 'пропустить обучение')}${row('M / N', 'весь звук / только музыка')}${row('ESC', 'это меню')}</table>
+    v.innerHTML = `<table class="ptab">${row('W A S D', 'ходить; SHIFT бежать')}${row('МЫШЬ', 'осматриваться')}${row('ЛЕВАЯ КНОПКА', 'держать: стричь')}${row('E', 'взять овцу, поставить на стол, сдать шерсть на АК45, открыть магазин')}${row('Z X / КОЛЁСИКО', 'повернуть овцу')}${row('G', 'отпустить овец')}${row('F', 'погладить пса')}${row('ПРОБЕЛ', 'прыжок; закрывает окна')}${row('I', 'инвентарь и инструменты')}${row('L', 'почта')}${row('H', 'справка')}${row('T', 'пропустить обучение')}${row('M / N', 'весь звук / только музыка')}${row('ESC', 'это меню')}</table>
       <div class="vol"><label for="sens">ЧУВСТВИТЕЛЬНОСТЬ МЫШИ</label><input type="range" id="sens" min="30" max="250" step="5" value="${Math.round((S.sens || 1) * 100)}"><output id="sens-o">${Math.round((S.sens || 1) * 100)}%</output></div>
       <button class="mbtn" data-p="back">НАЗАД</button>`;
   }
@@ -1730,7 +1731,6 @@ function buy(id) {
   S.coins -= cost; S.levels[id] = l + 1; if (id === 'tool') S.equip = null; Sound.buy();       // новый инструмент берётся в руки
   calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
   if (id === 'dog') { dog.x = player.x + 1; dog.z = player.z + 1; S.happy = 50; toast('ЩЕНОК СО ВАМИ! ГЛАДЬТЕ ЕГО [F]'); closePanel(true); openNameBox('КАК НАЗОВЁТЕ ЩЕНКА?', 'Бобик', 12); }
-  if (id === 'jump') toast('НАЖИМАЙТЕ ПРОБЕЛ — ПРЫЖОК!');
   if (id === 'conveyor') toast(CONV[l + 1].n.toUpperCase() + ' ПОСТРОЕН!');
   if (id === 'tool' && l + 1 === 2) toast('ТЕПЕРЬ СРЕДИ ОВЕЦ ВСТРЕЧАЮТСЯ ЗОЛОТЫЕ!');
   if (id === 'auto') {

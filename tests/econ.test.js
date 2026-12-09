@@ -1,12 +1,12 @@
 // Тесты чистой экономики v3 (Node, без браузера): node tests/econ.test.js
 const assert = require('assert'); const E = require('../src/econ3d.js');
 let n = 0; const ok = (name, fn) => { try { fn(); n++; console.log('OK   ' + name); } catch (e) { console.log('FAIL ' + name + '  ' + e.message); process.exitCode = 1; } };
-ok('в каталоге 84 уровневые покупки', () => assert.strictEqual(E.catalogLevels(), 84));
-ok('сумма цен каталога 31 046 737', () => assert.strictEqual(E.catalogSum(), 31046737));
+ok('в каталоге 81 уровневая покупка', () => assert.strictEqual(E.catalogLevels(), 81));
+ok('сумма цен каталога 30 995 557', () => assert.strictEqual(E.catalogSum(), 30995557));
 ok('вес: 5 покупок на 8 499 000, стоимость: 4 на 2 664 600', () => { const s = id => E.UPG[id].cost.reduce((a, b) => a + b, 0); assert.strictEqual(s('weight'), 8499000); assert.strictEqual(s('price'), 2664600); });
 ok('разделы: инструменты 327 516, автоматизация 15 216 800', () => { const s = ids => ids.reduce((t, id) => t + E.UPG[id].cost.reduce((a, b) => a + b, 0), 0);
   assert.strictEqual(s(['tool']), 327516); assert.strictEqual(s(['helpers', 'logistics', 'auto']), 15216800);
-  assert.strictEqual(s(['width', 'blades', 'rhythm']), 132126); assert.strictEqual(s(['bag', 'transport', 'leash', 'jump']), 1014002);
+  assert.strictEqual(s(['width', 'blades', 'rhythm']), 132126); assert.strictEqual(s(['bag', 'transport', 'leash']), 962822);
   assert.strictEqual(s(['pasture', 'pen']), 143455); assert.strictEqual(s(['tables', 'tableModel', 'conveyor']), 2837220);
   assert.strictEqual(s(['dog', 'dogTrain', 'sniff', 'treats']), 212018); assert.strictEqual(s(['weight', 'price']), 11163600); });
 ok('обычная стрижка ур.0: 36 ед., 2000 г, 36 монет', () => { const h = E.harvest(1, 0, false); assert.strictEqual(h.vol, 36); assert.strictEqual(h.grams, 2000);

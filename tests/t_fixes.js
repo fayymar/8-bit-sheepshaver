@@ -44,6 +44,22 @@ const path = require('path');
     ok(`стол ${tm}: после ухода в мешке вся овца`, Math.abs(x.after - x.fullG) < x.fullG * 0.005, `${x.after.toFixed(1)} из ${x.fullG.toFixed(1)} г`);
     ok(`стол ${tm}: овца ушла со стола`, !x.vox);
   }
+  // --- 3. прыжок со старта, в магазине его нет ---
+  const j = await p.evaluate(async () => {
+    const y0 = player.y; player.onGround = true; jump(); await new Promise(r => setTimeout(r, 250));
+    shopTab = 'char'; openPanel('shop');
+    const txt = document.getElementById('shop').textContent; closePanel(true);
+    return { st: ST.jump, up: player.y - y0, shop: /Прыжок/.test(txt), cat: E.UPG.jump === undefined };
+  });
+  ok('прыжок есть со старта (0,7 м) и работает', j.st === 0.7 && j.up > 0.1, `высота ${j.st}, подъём ${j.up.toFixed(2)}`);
+  ok('«Прыжка» нет ни в каталоге, ни в магазине', j.cat && !j.shop);
+  // старое сохранение с купленным прыжком: монеты возвращаются
+  const sv = await p.evaluate(() => { const sv = JSON.parse(JSON.stringify(S)); sv.levels = Object.assign({}, sv.levels, { jump: 2 }); sv.coins = 100; sv.phase = 'farming'; return sv; });
+  await p.reload(); await p.waitForTimeout(400);
+  await p.evaluate(sv => { localStorage.setItem('strigal_3d_v3_run', JSON.stringify(sv)); localStorage.removeItem('strigal_3d_v3_run.bak'); menuRender(); }, sv);
+  await p.click('#m-load'); await p.waitForTimeout(700);
+  const m = await p.evaluate(() => ({ coins: S.coins, jump: S.levels.jump }));
+  ok('старое сохранение: за 2 уровня прыжка вернулось 3 180 монет', m.coins === 3280 && m.jump === undefined, JSON.stringify(m));
   ok('без ошибок JS', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close();
 })();
