@@ -102,9 +102,13 @@ function peekSave() {
 // старое сохранение (v1–2.5) не конвертируется: экономика другая. Оно остаётся нетронутым в своём ключе.
 function hasOldSave() { try { const j = JSON.parse(localStorage.getItem(OLD_KEY)); return !!(j && (j.sheared > 0 || j.coins > 0)); } catch (e) { return false; } }
 // мета: концовки (галерея) и общие настройки
-const META = { endings: {}, gfx: null };
+const META = { endings: {}, ui: 1 };
 function loadMeta() { try { const j = JSON.parse(localStorage.getItem(META_KEY)); if (j && typeof j === 'object') Object.assign(META, j); } catch (e) {} if (!META.endings) META.endings = {}; }
 function saveMeta() { try { localStorage.setItem(META_KEY, JSON.stringify(META)); } catch (e) {} }
+// Размер интерфейса — общая настройка для всех забегов (хранится в META, как и графика); 100% = исходный мелкий интерфейс
+const UI_SIZES = [1, 1.25, 1.5, 2];
+const uiSize = () => UI_SIZES.includes(META.ui) ? META.ui : 1;
+function applyUI() { document.documentElement.style.setProperty('--ui', uiSize()); fit(); }
 loadMeta();
 const lvl = id => S.levels[id] || 0;
 // персонаж и подстановки в тексты: {имя}, {муж|жен}
@@ -1034,6 +1038,12 @@ function autoShear(dt) {
 }
 function finishSheep(st) {
   const sh = st.sheep, v = st.vox;
+  // остаток (≤ 4%, у роботизированного стола ≤ 12%) не пропадает: «срезается сам» и идёт туда же, куда шла стрижка этой овцы
+  const manualMost = v.manual * 2 >= v.N - v.alive;
+  if (v.hp) for (let i = 0; i < v.N; i++) if (v.hp[i] > 0) {
+    const h = E.harvest(1 / v.N, lvl('weight'), v.golden), b = manualMost ? S.bag : S.hst;
+    b.vol += h.vol; b.grams += h.grams; b.mu += h.mu; v.hp[i] = 0;
+  }
   scene.remove(v.g); if (v.inst.dispose) v.inst.dispose();
   v.g.traverse(o => { if (o.geometry && o.geometry.userData && o.geometry.userData.own) o.geometry.dispose(); });   // без этого геометрия копилась на каждой стрижке
   st.sheep = null; st.vox = null;
@@ -1073,7 +1083,7 @@ function updateTables(dt, now) {
       v.centT -= dt;
       if (v.centT <= 0 || !v.cent) {
         v.centT = 0.3; let cx = 0, cz = 0, n = 0;
-        for (let i = 0; i < v.N; i++) if (v.hp[i] > 0) { cx += v.pts[i].x; cz += v.pts[i].z; n++; }
+        if (v.hp) for (let i = 0; i < v.N; i++) if (v.hp[i] > 0) { cx += v.pts[i].x; cz += v.pts[i].z; n++; }
         v.cent = n ? { x: cx / n, z: cz / n } : null;
       }
       if (v.cent && Math.hypot(v.cent.x, v.cent.z) > 0.06) {
@@ -1334,8 +1344,9 @@ function sheepY(s) {
   const d = dist2(s.x, s.z, s.tab.x, s.tab.z);
   return TABLE_TOP * clamp(1 - (d - 0.5) / 1.5, 0, 1);
 }
+function syncWorld() { calcStats(); syncPen(); syncStations(); syncStaff(); syncConv(); }   // перестройка мира под покупки и стиль
 function update(dt, now) {
-  calcStats(); syncPen(); syncStations(); syncStaff(); syncConv();
+  syncWorld();
   const act = active();
 
   // игрок: ходьба и прыжок
@@ -1616,7 +1627,7 @@ function openHelp() {
     <h4>ЦЕЛЬ</h4>
     <p>Выполнить производственный план: принять на АК45 100 000 тонн шерсти. Тогда откроется дверь №7. Прогресс виден справа вверху. Заходить в дверь или нет, решать вам.</p>
     <h4>ПОЧТА</h4>
-    <p>Вкладки: «Задания и итоги», «Письма», «Подсказки». Письма-подсказки открывают новые механики. Задания необязательны и без таймеров.</p>
+    <p>Вкладки: «Задания и итоги», «Письма», «Подсказки». Письма-подсказки рассказывают о покупках в магазине и ничего не блокируют. Задания необязательны.</p>
     <div style="text-align:center;margin-top:12px"><button id="help-tut" class="mbtn" style="font-size:10px;padding:9px 14px">ПОВТОРИТЬ ОБУЧЕНИЕ</button></div></div>`);
   $('modal-body').className = 'helpwrap';
 }
@@ -1640,7 +1651,7 @@ function renderPause() {
   const v = $('pause-view'), t = $('pause-t'), slider = (id, label) => `<div class="vol"><label for="${id}">${label}</label><input type="range" id="${id}" min="0" max="100" step="1" value="${volOf(id.slice(4))}"><output id="${id}-o">${volOf(id.slice(4))}%</output></div>`;
   if (pauseView === 'main') {
     t.textContent = 'ПАУЗА';
-    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><div class="ptog"><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-ps="style">СТИЛЬ: ${LPX.on ? 'LOW POLY' : 'КУБИКИ'}</button></div><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
+    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><div class="ptog"><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-ps="style">СТИЛЬ: ${LPX.on ? 'LOW POLY' : 'КУБИКИ'}</button></div><button class="mbtn" data-ps="ui">РАЗМЕР ИНТЕРФЕЙСА: ${Math.round(uiSize() * 100)}%</button><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
       <div class="pause-note"><b>АВТОСОХРАНЕНИЕ ВКЛЮЧЕНО.</b> Прогресс записывается каждые 5 секунд, при каждой покупке и при выходе в меню. Последнее сохранение: <span id="pause-save"></span>.</div>`;
     updatePauseSave();
   } else if (pauseView === 'audio') {
@@ -1658,7 +1669,8 @@ function renderPause() {
 }
 $('pause').addEventListener('click', e => {
   const bs = e.target.closest('[data-ps="style"]');       // переключатель стиля графики (кубики / low poly) стоит в одной строке с качеством
-  if (bs) { LPX.set(LPX.on ? 'blocks' : 'lowpoly'); renderPause(); toast('СТИЛЬ ГРАФИКИ: ' + (LPX.on ? 'LOW POLY' : 'КУБИКИ')); return; }
+  if (bs) { LPX.set(LPX.on ? 'blocks' : 'lowpoly'); syncWorld(); renderPause(); toast('СТИЛЬ ГРАФИКИ: ' + (LPX.on ? 'LOW POLY' : 'КУБИКИ')); return; }
+  if (e.target.closest('[data-ps="ui"]')) { META.ui = UI_SIZES[(UI_SIZES.indexOf(uiSize()) + 1) % UI_SIZES.length]; saveMeta(); applyUI(); renderPause(); toast('РАЗМЕР ИНТЕРФЕЙСА: ' + Math.round(uiSize() * 100) + '%'); return; }
   const b = e.target.closest('[data-p]'); if (!b) return; const a = b.dataset.p;
   if (a === 'resume') closePause(false);
   else if (a === 'audio' || a === 'controls') { pauseView = a; renderPause(); }
@@ -1784,10 +1796,10 @@ const buffText = b => Object.entries(b).filter(([k, v]) => v).map(([k, v]) => ({
 function renderInv() {
   const hr = S.hero || { name: 'Стригаль', gender: 'm', model: 0 }, sp = HEROES[hr.gender === 'f' ? 'f' : 'm'][hr.model | 0] || HEROES.m[0], wb = wearBuffs(), cur = eqTool();
   const row = (k, v) => `<tr><td>${k}</td><td>${v}</td></tr>`;
-  const stats = row('ИНСТРУМЕНТ', TOOLS[cur].n) + row('ЗОНА СТРИЖКИ', Math.round(ST.w * 200) + '×' + Math.round(ST.h * 200) + ' см') + row('СКОРОСТЬ СТРИЖКИ', ST.speed.toFixed(1)) + row('МЕШОК', fmt(ST.cap) + ' шерсти') + row('ХОДЬБА', ST.move.toFixed(1) + ' м/с') + row('С ОВЦЫ', fmt(Math.floor(E.valueOf('price', lvl('price')) * ST.dogMul * ST.outfitMul * ST.autoMul)) + ' мон. · ' + E.fmtMass(E.valueOf('weight', lvl('weight')) * 1000)) + row('ПАУЗА СЕРИИ', ST.comboWin.toFixed(2) + ' с') + row('ШАНС ЗОЛОТОЙ', (ST.golden * 100).toFixed(1).replace('.', ',') + '%');
+  const stats = row('ИНСТРУМЕНТ', TOOLS[cur].n) + row('ЗОНА СТРИЖКИ', Math.round(ST.w * 200) + '×' + Math.round(ST.h * 200) + ' см') + row('СКОРОСТЬ СТРИЖКИ', ST.speed.toFixed(1).replace('.', ',')) + row('МЕШОК', fmt(ST.cap) + ' шерсти') + row('ХОДЬБА', ST.move.toFixed(1) + ' м/с') + row('С ОВЦЫ', fmt(Math.floor(E.valueOf('price', lvl('price')) * ST.dogMul * ST.outfitMul * ST.autoMul)) + ' мон. · ' + E.fmtMass(E.valueOf('weight', lvl('weight')) * 1000)) + row('ПАУЗА СЕРИИ', ST.comboWin.toFixed(2) + ' с') + row('ШАНС ЗОЛОТОЙ', (ST.golden * 100).toFixed(1).replace('.', ',') + '%');
   const tools = TOOLS.map((t, i) => {
     const own = i <= lvl('tool'), eq = i === cur, cost = i ? ITEMS.find(x => x.id === 'tool').cost(i - 1) : 0;
-    return `<button class="icard${eq ? ' eq' : ''}${own ? '' : ' lock'}" ${own ? `data-eq="${i}"` : 'disabled'}><img class="ic" src="${iconURL('tool' + i)}" alt=""><b>${t.n}</b><small>захват ${Math.round(t.w * 200)}×${Math.round(t.h * 200)} см · скорость ${t.s}</small><span>${eq ? 'В РУКАХ' : own ? 'ВЗЯТЬ' : 'НЕ КУПЛЕН · ' + fmt(cost, true)}</span></button>`;
+    return `<button class="icard${eq ? ' eq' : ''}${own ? '' : ' lock'}" ${own ? `data-eq="${i}"` : 'disabled'}><img class="ic" src="${iconURL('tool' + i)}" alt=""><b>${t.n}</b><small>захват ${Math.round(t.w * 200)}×${Math.round(t.h * 200)} см · скорость ${String(t.s).replace('.', ',')}</small><span>${eq ? 'В РУКАХ' : own ? 'ВЗЯТЬ' : 'НЕ КУПЛЕН · ' + fmt(cost, true)}</span></button>`;
   }).join('');
   const slots = WEAR_SLOTS.map(sl => {
     const mine = WEAR.filter(w => w.slot === sl.id && S.wearOwned[w.id]);
@@ -2041,18 +2053,19 @@ $('m-gal').addEventListener('click', openGallery);
 
 // ---------- запуск ----------
 function fit() {
-  const hud = $('hud').offsetHeight;
+  const hud = $('hud').getBoundingClientRect().height;          // видимая высота (с учётом «Размера интерфейса»)
   const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - hud - 4) / VH) * 8) / 8);
   const stage = $('stage'); stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
-  $('hud').style.width = VW * s + 'px';
+  $('hud').style.width = VW * s / uiSize() + 'px';              // zoom умножает ширину HUD — делим, чтобы он совпадал со сценой
 }
 addEventListener('resize', fit);
+applyUI();
 let last = performance.now();
 let hudH = 0;
 function frame(now) {
-  const hh = $('hud').offsetHeight; if (hh !== hudH) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
+  const hh = $('hud').getBoundingClientRect().height; if (Math.abs(hh - hudH) > 0.5) { hudH = hh; fit(); }   // HUD может перенестись на 2 строки: пересчитать размер сцены
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (started) { if (S.phase !== 'ended') update(dt, now); frameUI(); updateVisuals(dt, now); updateHUD(dt); }
+  if (started) { if (S.phase !== 'ended' && !pauseOpen) update(dt, now); /* пауза (Esc) останавливает мир: помощников, конвейер, таймеры заданий */ frameUI(); updateVisuals(dt, now); updateHUD(dt); }
   else { camera.position.set(2, 1.62, -2.2); camera.rotation.set(0.05, 0, 0); }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

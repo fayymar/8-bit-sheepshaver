@@ -129,6 +129,8 @@ body='''
 '''
 extra='''
 :root { --red:#c4483f; }
+/* «Размер интерфейса» (пауза): масштаб текста и окон поверх сцены; сама 3D-сцена не меняется. --ui ставит applyUI() */
+#hud, #plan, #tut, #toast, #mailpop, #reward, #qtrack, #prompt, #combo, #savemark, #softhint, .overlay { zoom:var(--ui, 1); }
 #hud, #stage { flex-shrink:0; }
 #stage canvas#c { cursor:none; image-rendering:auto; filter:saturate(1.14) contrast(1.06) brightness(1.03); }
 #stage::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:1; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 60%, rgba(18,10,40,.32) 100%); }
