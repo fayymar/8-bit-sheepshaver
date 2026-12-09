@@ -21,6 +21,13 @@ const path = require('path');
   const key2 = await p.evaluate(() => planBoard.userData.key);
   ok('план выполнен: табло в режиме «ДВЕРЬ ОТКРЫТА»', key2.startsWith('true:') && key2.endsWith(':100.0'), key2);
   ok('старой маленькой таблички с процентом больше нет', await p.evaluate(() => !akSign.userData.plan));
+  // карточка «РЕЗЕРВ» на следующем столе: доступность покупки видна текстом, а не только цветом
+  const cardTxt = coins => p.evaluate(c => { __game.S.coins = c; const t = [], f = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (s) { t.push(String(s)); return f.apply(this, arguments); };
+    stations.forEach(st => { if (st.card) st.card.userData.key = ''; }); tablePriceTick(); CanvasRenderingContext2D.prototype.fillText = f; return t.join(' | '); }, coins);
+  const poor = await cardTxt(0), rich = await cardTxt(1e9);
+  ok('карточка резерва без денег: «НЕ ХВАТАЕТ»', /НЕ ХВАТАЕТ/.test(poor) && !/КУПИТЬ/.test(poor), poor);
+  ok('карточка резерва с деньгами: «[E] КУПИТЬ»', /\[E\] КУПИТЬ/.test(rich), rich);
   ok('нет ошибок страницы', errs.length === 0, errs.slice(0, 3).join(' | '));
   console.log(fails ? `FAILED ${fails}` : 'ALL OK');
   await b.close(); process.exit(fails ? 1 : 0);

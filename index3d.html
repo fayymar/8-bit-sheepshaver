@@ -78,6 +78,11 @@ html, body { margin:0; height:100%; background:#0b0d17; color:var(--white); over
 
 :root { --red:#c4483f; }
 /* «Размер интерфейса» (пауза): масштаб текста и окон поверх сцены; сама 3D-сцена не меняется. --ui ставит applyUI() */
+/* тост переносится по словам и не выходит за сцену при любом размере интерфейса */
+#toast { white-space:normal; text-align:center; width:max-content; max-width:calc(100% - 16px); box-sizing:border-box; }
+/* угловые панели не шире половины сцены: при крупном интерфейсе обучение и план стоят рядом, а не друг на друге */
+#tut, #qtrack, #plan { box-sizing:border-box; max-width:calc(50% - 12px); }
+#mailpop.yield { visibility:hidden; }
 #hud, #plan, #tut, #toast, #mailpop, #reward, #qtrack, #prompt, #combo, #savemark, #hotbar, #softhint, .overlay { zoom:var(--ui, 1); }
 /* панель инструментов 1..N внизу экрана (вместо инвентаря) */
 body.post #stage canvas#c { filter:none; }   /* цвет делает пресет (post3d.js), CSS-фильтр не нужен */
@@ -315,7 +320,7 @@ body.tut-on #qtrack { top:190px; }
         <button class="mbtn" id="m-exit">ВЫХОД</button>
       </div>
       <div id="m-confirm" class="hidden">
-        <p>НАЧАТЬ ЗАНОВО?<br><small>ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО</small></p>
+        <p>НАЧАТЬ ЗАНОВО?<br><small id="m-confirm-note">ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО</small></p>
         <button class="mbtn danger" id="m-yes">ДА, СТЕРЕТЬ И НАЧАТЬ [Y]</button>
         <button class="mbtn" id="m-no">ОТМЕНА [ENTER]</button>
       </div>
@@ -3260,25 +3265,40 @@ const SAVE_KEY = 'strigal_3d_v3_run';          // активное прохож�
 const BAK_KEY = SAVE_KEY + '.bak';             // резервная копия: предыдущее сохранение не чаще раза в минуту (на случай порчи основного)
 const META_KEY = 'strigal_3d_v3_meta';        // метаданные: концовки, настройки (переживают завершение прохождения)
 const OLD_KEY = 'strigal8bit.v1';             // сохранение версий 1–2.5: только читаем, чтобы показать пояснение
-const S = { stat: {}, gfx: 'high', style: 'blocks', equip: null, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, bag: ECON.emptyBatch(), hst: ECON.emptyBatch(), delivered: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: [], readL: {}, owned: null, bought: 0, q: null, schemaVersion: 3, phase: 'farming', ending: null };
-// читаем основное сохранение, при порче или отсутствии пригодного — резервное; null, если нет ни того ни другого
+const S = { stat: {}, gfx: 'high', style: 'blocks', equip: null, ach: {}, vol: null, sens: 1, musicOff: false, tutorial: null, hero: null, dogName: null, paid: 0, coins: 0, bag: ECON.emptyBatch(), hst: ECON.emptyBatch(), delivered: 0, sheared: 0, levels: {}, happy: 0, flags: {}, muted: false, letters: [], readL: {}, owned: null, bought: 0, q: null, schemaVersion: 3, rev: 2, phase: 'farming', ending: null };
+// Ревизия формата внутри schemaVersion 3. Сохранение без поля rev — ревизия 1.
+// Миграции идут строго по порядку rev → rev+1 и не удаляются никогда: иначе сохранения этой ревизии не загрузятся.
+const SAVE_REV = 2;
+const MIGRATIONS = {
+  1: s => {   // 1 → 2: одежда с бафами убрана, «Прыжок» есть со старта, «Нюх на золото» урезан до 3 уровней — потраченное возвращаем монетами
+    s.coins = s.coins || 0;
+    if (s.wearOwned) { const W = { hat: [400, 6000, 80000], coat: [600, 8000, 100000], boots: [800, 12000, 140000], gloves: [1200, 18000, 180000], charm: [1600, 24000, 220000] };
+      for (const id in s.wearOwned) { const m = /^([a-z]+)([1-3])$/.exec(id); if (s.wearOwned[id] && m && W[m[1]]) s.coins += W[m[1]][m[2] - 1]; }
+      delete s.wearOwned; delete s.wear; if (s.ach) delete s.ach.fashion; }
+    if (s.levels && s.levels.jump) { s.coins += [180, 3000, 48000].slice(0, s.levels.jump).reduce((a, b) => a + b, 0); delete s.levels.jump; }
+    if (s.levels && s.levels.sniff > 3) { s.coins += [8945, 19679].slice(0, s.levels.sniff - 3).reduce((a, b) => a + b, 0); s.levels.sniff = 3; }
+  },
+};
+// сохранение из более новой версии игры: не загружаем и не затираем
+const saveTooNew = j => !!j && typeof j === 'object' && (j.schemaVersion > 3 || (j.schemaVersion === 3 && (j.rev | 0) > SAVE_REV));
+function newerSave() { try { return saveTooNew(JSON.parse(localStorage.getItem(SAVE_KEY))); } catch (e) { return false; } }
+// читаем основное сохранение, при порче или отсутствии пригодного — резервное; null, если нет ни того ни другого.
+// Основное сохранение новее игры — null (резервное старое не подставляем: следующая запись затёрла бы новое).
 function readSave() {
   for (const k of [SAVE_KEY, BAK_KEY]) {
-    try { const j = JSON.parse(localStorage.getItem(k)); if (j && typeof j === 'object' && j.schemaVersion === 3) return j; } catch (e) {}
+    try { const j = JSON.parse(localStorage.getItem(k)); if (saveTooNew(j)) return null; if (j && typeof j === 'object' && j.schemaVersion === 3) return j; } catch (e) {}
   }
   return null;
 }
 function load() {
-  try { const j = readSave(); if (j) Object.assign(S, j); } catch (e) {}
+  let rev = SAVE_REV;
+  try { const j = readSave(); if (j) { Object.assign(S, j); rev = Math.max(1, j.rev | 0); } } catch (e) {}
+  for (let v = rev; v < SAVE_REV; v++) MIGRATIONS[v](S);
+  S.rev = SAVE_REV;
+  // ниже — проверка и значения по умолчанию (не миграции): безопасно для любой ревизии
   if (!S.readL) S.readL = {}; if (!S.bought) S.bought = 0;
-  // «Прыжок» больше не продаётся (есть со старта): старым сохранениям возвращаем потраченные на него монеты
-  // одежда с бафами убрана: старым сохранениям возвращаем потраченные на вещи монеты
-  if (S.wearOwned) { const W = { hat: [400, 6000, 80000], coat: [600, 8000, 100000], boots: [800, 12000, 140000], gloves: [1200, 18000, 180000], charm: [1600, 24000, 220000] };
-    for (const id in S.wearOwned) { const m = /^([a-z]+)([1-3])$/.exec(id); if (S.wearOwned[id] && m && W[m[1]]) S.coins = (S.coins || 0) + W[m[1]][m[2] - 1]; }
-    delete S.wearOwned; delete S.wear; if (S.ach) delete S.ach.fashion; }
-  if (S.levels && S.levels.jump) { const L = S.levels.jump; S.coins = (S.coins || 0) + [180, 3000, 48000].slice(0, L).reduce((a, b) => a + b, 0); delete S.levels.jump; }
-  // «Нюх на золото» v3: 3 уровня, шанс до 5%. Старым сохранениям уровень ограничиваем тремя, лишние уровни возвращаем монетами по старым ценам
-  if (S.levels && S.levels.sniff > 3) { S.coins = (S.coins || 0) + [8945, 19679].slice(0, S.levels.sniff - 3).reduce((a, b) => a + b, 0); S.levels.sniff = 3; }
+  if (!S.levels || typeof S.levels !== 'object') S.levels = {};
+  if (!(S.coins >= 0)) S.coins = 0;
   if (!Array.isArray(S.letters)) S.letters = [];
   S.bag = Object.assign(ECON.emptyBatch(), S.bag || {}); S.hst = Object.assign(ECON.emptyBatch(), S.hst || {}); S.delivered = S.delivered || 0;
   const hadQ = !!S.q;
@@ -3341,7 +3361,8 @@ const UI_SIZES = [1, 1.25, 1.5, 2];
 const uiSize = () => UI_SIZES.includes(META.ui) ? META.ui : 1;
 // визуальный пресет (пост-обработка, src/post3d.js) — общая настройка, как размер интерфейса; ?look=classic|meadow|golden|story|crisp
 POST.init(renderer, scene, camera, { sun, hemi, sky: skyDome });
-function applyUI() { document.documentElement.style.setProperty('--ui', uiSize()); fit(); }
+let uiZ = 1;   // действующий масштаб интерфейса: выбранный в паузе, но не больше, чем позволяет размер сцены (см. fit)
+function applyUI() { fit(); }
 loadMeta();
 POST.set(new URLSearchParams(location.search).get('look') || META.look || 'meadow');
 const lvl = id => S.levels[id] || 0;
@@ -3902,7 +3923,7 @@ function buildStations() {
     stations.push({ x, z, i, table: t, card, topMat, discMat, sheep: null, incoming: null, vox: null, work: 0, col: true });
   }
 }
-// табличка «РЕЗЕРВ» на некупленном столе: домик из двух половинок, на каждой — цена (или «сначала стол №N»)
+// табличка «РЕЗЕРВ» на некупленном столе: домик из двух половинок, на каждой — цена и «[E] КУПИТЬ» / «НЕ ХВАТАЕТ» (или «сначала стол №N»)
 function makeReserveCard() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 160;
   const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
@@ -3923,7 +3944,7 @@ function tablePriceTick() {
     g.strokeStyle = '#c2c3c7'; g.lineWidth = 3; g.strokeRect(18, 18, 220, 124);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#c2c3c7'; g.font = 'bold 30px monospace'; g.fillText('РЕЗЕРВ', 128, 50);
-    if (next) { g.fillStyle = col; g.font = 'bold 34px monospace'; g.fillText(fmt(cost), 128, 92); g.font = 'bold 18px monospace'; g.fillStyle = '#c2c3c7'; g.fillText('МОНЕТ · [E] КУПИТЬ', 128, 124); }
+    if (next) { g.fillStyle = col; g.font = 'bold 34px monospace'; g.fillText(fmt(cost), 128, 92); g.font = 'bold 18px monospace'; g.fillStyle = can ? '#00e436' : '#c2c3c7'; g.fillText(can ? 'МОНЕТ · [E] КУПИТЬ' : 'МОНЕТ · НЕ ХВАТАЕТ', 128, 124); }   // доступность не только цветом: подпись меняется
     else { g.fillStyle = '#83769c'; g.font = 'bold 20px monospace'; g.fillText('СНАЧАЛА', 128, 88); g.fillText('СТОЛ №' + (ST.stations + 1), 128, 114); }
     cd.tex.needsUpdate = true;
   }
@@ -4461,7 +4482,7 @@ function rewardParts(q) {
 let mailPopT = null;
 // всплывающее напоминание «проверьте почту» (кнопка «ПОЧТА» в панели при захваченной мыши недоступна для клика, поэтому клавиша L)
 function mailNotice(text) {
-  const el = $('mailpop'); $('mailpop-t').textContent = text; el.classList.remove('hidden');
+  const el = $('mailpop'); $('mailpop-t').textContent = text; el.classList.remove('hidden'); stackTop();
   clearTimeout(mailPopT); mailPopT = setTimeout(() => el.classList.add('hidden'), 9000);
 }
 function showReward(q, parts) {
@@ -4872,7 +4893,41 @@ function frameUI() {
 }
 
 // ---------- интерфейс (DOM) ----------
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); }
+let toastUntil = 0;   // тост виден до этого момента (анимация 2,2 с)
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); toastUntil = performance.now() + 2200; stackTop(); }
+// Верхние панели (обучение/задания слева, план справа, письмо, тост и награды по центру) стоят в фиксированных местах.
+// При крупном «Размере интерфейса» на небольшом экране они наезжают друг на друга: раскладываем их по порядку —
+// панель, пересекающая уже размещённую, опускается под неё. Без пересечений всё остаётся на своих местах.
+const TOP_STACK = ['tut', 'qtrack', 'plan', 'mailpop', 'reward', 'toast'];
+function stackTop() {
+  const stage = $('stage'); if (!stage) return;
+  const sr = stage.getBoundingClientRect(), top0 = sr.top + stage.clientTop, z = uiZ, mp = $('mailpop');
+  const shown = el => { const r = el.getBoundingClientRect(); return r.width && r.height && getComputedStyle(el).display !== 'none' ? r : null; };
+  // нижняя граница: хотбар, подсказка действия и мягкая подсказка
+  let lim = sr.bottom;
+  for (const id of ['hotbar', 'prompt', 'softhint']) { const e = $(id), r = e && e.textContent.trim() ? shown(e) : null; if (r) lim = Math.min(lim, r.top); }
+  const run = () => {
+    const placed = []; let low = 0;
+    for (const id of TOP_STACK) {
+      const el = $(id); if (!el) continue;
+      el.style.top = '';
+      if (el.classList.contains('yield')) continue;
+      let r = shown(el); if (!r) continue;
+      if (id === 'toast' && performance.now() > toastUntil) continue;          // погасший тост места не занимает
+      for (let k = 0; k < placed.length; k++) {
+        const q = placed[k];
+        if (r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top) {
+          el.style.top = (q.bottom + 4 - top0) / z + 'px'; r = el.getBoundingClientRect(); k = -1;   // сдвинули — проверяем заново со всеми
+        }
+      }
+      placed.push(r); low = Math.max(low, r.bottom);
+    }
+    return low;
+  };
+  mp.classList.remove('yield');
+  // не хватает высоты: на время тоста уступает постоянное напоминание «Проверьте почту» (оно вернётся, когда тост погаснет)
+  if (run() > lim && performance.now() < toastUntil && shown(mp)) { mp.classList.add('yield'); run(); }
+}
 function showModal(title, html) {
   modalOpen = true; try { document.exitPointerLock(); } catch (e) {}
   $('modal-title').textContent = title; $('modal-body').innerHTML = html; $('modal').classList.remove('hidden'); syncLockHint();
@@ -4939,7 +4994,7 @@ function renderPause() {
   const v = $('pause-view'), t = $('pause-t'), slider = (id, label) => `<div class="vol"><label for="${id}">${label}</label><input type="range" id="${id}" min="0" max="100" step="1" value="${volOf(id.slice(4))}"><output id="${id}-o">${volOf(id.slice(4))}%</output></div>`;
   if (pauseView === 'main') {
     t.textContent = 'ПАУЗА';
-    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><div class="ptog"><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-ps="style">СТИЛЬ: ${LPX.on ? 'LOW POLY' : 'КУБИКИ'}</button></div><div class="ptog"><button class="mbtn" data-ps="look">ВИЗУАЛ: ${POST.PRESETS[POST.name].n}${POST.active || POST.name === 'classic' ? '' : ' (ВЫКЛ. НА НИЗКОМ)'}</button><button class="mbtn" data-ps="ui">ИНТЕРФЕЙС: ${Math.round(uiSize() * 100)}%</button></div><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
+    v.innerHTML = `<button class="mbtn" data-p="resume">ПРОДОЛЖИТЬ [ESC]</button><button class="mbtn" data-p="audio">ЗВУК И МУЗЫКА</button><div class="ptog"><button class="mbtn" data-p="gfx">ГРАФИКА: ${({ high: 'ВЫСОКАЯ', mid: 'СРЕДНЯЯ', low: 'НИЗКАЯ' })[S.gfx || 'high']}</button><button class="mbtn" data-ps="style">СТИЛЬ: ${LPX.on ? 'LOW POLY' : 'КУБИКИ'}</button></div><div class="ptog"><button class="mbtn" data-ps="look">ВИЗУАЛ: ${POST.PRESETS[POST.name].n}${POST.active || POST.name === 'classic' ? '' : ' (ВЫКЛ. НА НИЗКОМ)'}</button><button class="mbtn" data-ps="ui">ИНТЕРФЕЙС: ${Math.round(uiSize() * 100)}%${uiZ < uiSize() ? ' (ЭКРАН: ' + Math.round(uiZ * 100) + '%)' : ''}</button></div><button class="mbtn" data-p="controls">УПРАВЛЕНИЕ</button><button class="mbtn" data-p="help">СПРАВКА [H]</button><button class="mbtn" data-p="menu">В ГЛАВНОЕ МЕНЮ</button>
       <div class="pause-note"><b>АВТОСОХРАНЕНИЕ ВКЛЮЧЕНО.</b> Прогресс записывается каждые 5 секунд, при каждой покупке и при выходе в меню. Последнее сохранение: <span id="pause-save"></span>.</div>`;
     updatePauseSave();
   } else if (pauseView === 'audio') {
@@ -5143,6 +5198,7 @@ let hudT = 0;
 function updateHUD(dt) {
   renderHotbar();
   hudT -= dt; if (hudT > 0) return; hudT = 0.1;
+  stackTop();
   $('h-coins').textContent = fmt(S.coins); $('h-coins').title = 'Точно: ' + exact(S.coins);
   $('h-bag').textContent = `${Math.floor(S.bag.vol + 1e-9)} / ${ST.cap} ед.` + (S.hst.vol >= 1 ? ` +${Math.floor(S.hst.vol)} склад` : '');
   $('h-bag').parentElement.classList.toggle('full', S.bag.vol >= ST.cap);
@@ -5299,10 +5355,19 @@ $('m-gal').addEventListener('click', openGallery);
 
 // ---------- запуск ----------
 function fit() {
-  const hud = $('hud').getBoundingClientRect().height;          // видимая высота (с учётом «Размера интерфейса»)
-  const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - hud - 4) / VH) * 8) / 8);
-  const stage = $('stage'); stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
-  $('hud').style.width = VW * s / uiSize() + 'px';              // zoom умножает ширину HUD — делим, чтобы он совпадал со сценой
+  const stage = $('stage');
+  const place = z => {
+    uiZ = z; document.documentElement.style.setProperty('--ui', z);
+    const hud = $('hud').getBoundingClientRect().height;          // видимая высота (с учётом «Размера интерфейса»)
+    const s = Math.max(0.5, Math.floor(Math.min(innerWidth / VW, (innerHeight - hud - 4) / VH) * 8) / 8);
+    stage.style.width = VW * s + 'px'; stage.style.height = VH * s + 'px';
+    $('hud').style.width = VW * s / z + 'px';                     // zoom умножает ширину HUD — делим, чтобы он совпадал со сценой
+    return s;
+  };
+  // панели рассчитаны на сцену 960×540; крупнее двукратного размера относительно масштаба сцены они в неё не помещаются
+  // (на маленьком экране сцена сжимается, а текст — нет). Тогда действующий масштаб снижается до предела, выбор игрока хранится.
+  const want = uiSize(), s = place(want), cap = Math.max(1, Math.floor(2 * s * 4) / 4);
+  if (cap < want) place(cap);
 }
 addEventListener('resize', fit);
 applyUI();
@@ -5337,8 +5402,9 @@ function menuEnabled(id) { return id !== 'm-load' || !!peekSave(); }
 function menuRender() {
   const sv = peekSave();
   $('m-load').disabled = !sv;
-  $('m-save').textContent = sv ? 'СТРИГ. ' + fmt(sv.sheared || 0) + ' · АК45 ' + E.fmtMass(sv.delivered || 0) : hasOldSave() ? 'СТАРОЕ СОХРАНЕНИЕ ЦЕЛО, НО V3 НАЧИНАЕТСЯ С НОВОЙ ИГРЫ' : 'НЕТ СОХРАНЕНИЯ';
+  $('m-save').textContent = sv ? 'СТРИГ. ' + fmt(sv.sheared || 0) + ' · АК45 ' + E.fmtMass(sv.delivered || 0) : newerSave() ? 'СОХРАНЕНИЕ ИЗ НОВОЙ ВЕРСИИ ИГРЫ: ОБНОВИТЕ СТРАНИЦУ (CTRL+F5)' : hasOldSave() ? 'СТАРОЕ СОХРАНЕНИЕ ЦЕЛО, НО V3 НАЧИНАЕТСЯ С НОВОЙ ИГРЫ' : 'НЕТ СОХРАНЕНИЯ';
   menu.items.forEach((id, i) => $(id).classList.toggle('sel', i === menu.sel && !menu.confirm));
+  $('m-confirm-note').textContent = !sv && newerSave() ? 'СОХРАНЕНИЕ НОВОЙ ВЕРСИИ НЕ СОТРЁТСЯ: ОНО БУДЕТ ОТЛОЖЕНО' : 'ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО';
   $('m-confirm').classList.toggle('hidden', !menu.confirm);
   $('menu').classList.toggle('hidden', menu.confirm);
 }
@@ -5349,7 +5415,10 @@ function menuMove(d) {
 function begin(mode, hero) {
   if (started) return;
   if (mode === 'load' && !peekSave()) return;
-  if (mode === 'new') { try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BAK_KEY); } catch (e) {} }
+  if (mode === 'new') { try {
+    // сохранение новее игры не стираем: откладываем в отдельный ключ, его подхватит обновлённая версия вручную
+    if (newerSave()) localStorage.setItem(SAVE_KEY + '.newer', localStorage.getItem(SAVE_KEY));
+    localStorage.removeItem(SAVE_KEY); localStorage.removeItem(BAK_KEY); } catch (e) {} }
   menu.confirm = false; initWorld();
   if (mode === 'new') S.tutorial = { step: 0, done: false, sold: false, shop: false, mail: false };
   if (mode === 'new') S.hero = hero && hero.name ? { name: cleanName(hero.name, 14, 'Стригаль'), gender: hero.gender === 'f' ? 'f' : 'm', model: Math.max(0, Math.min(4, hero.model | 0)) } : { name: 'Стригаль', gender: 'm', model: 0 };
@@ -5376,7 +5445,7 @@ $('comic-next').addEventListener('click', () => Comic.next()); $('comic-skip').a
 document.querySelectorAll('#hero-gender .mbtn').forEach(b => b.addEventListener('click', () => heroPick(b.dataset.g)));
 $('hero-ok').addEventListener('click', heroOk); $('hero-back').addEventListener('click', heroBack);
 $('hero-name').addEventListener('keydown', e => { if (e.code === 'Enter') { e.preventDefault(); heroOk(); } else if (e.code === 'Escape') { e.preventDefault(); heroBack(); } });
-function menuNew() { if (peekSave()) { menu.confirm = true; menuRender(); } else showHero(); }
+function menuNew() { if (peekSave() || newerSave()) { menu.confirm = true; menuRender(); } else showHero(); }
 function menuExit() {
   try { window.close(); } catch (e) {}
   // вкладку, открытую пользователем, браузер закрыть скриптом не даёт: показываем экран прощания

@@ -91,7 +91,7 @@ body='''
         <button class="mbtn" id="m-exit">ВЫХОД</button>
       </div>
       <div id="m-confirm" class="hidden">
-        <p>НАЧАТЬ ЗАНОВО?<br><small>ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО</small></p>
+        <p>НАЧАТЬ ЗАНОВО?<br><small id="m-confirm-note">ТЕКУЩЕЕ СОХРАНЕНИЕ БУДЕТ СТЁРТО</small></p>
         <button class="mbtn danger" id="m-yes">ДА, СТЕРЕТЬ И НАЧАТЬ [Y]</button>
         <button class="mbtn" id="m-no">ОТМЕНА [ENTER]</button>
       </div>
@@ -131,6 +131,11 @@ body='''
 extra='''
 :root { --red:#c4483f; }
 /* «Размер интерфейса» (пауза): масштаб текста и окон поверх сцены; сама 3D-сцена не меняется. --ui ставит applyUI() */
+/* тост переносится по словам и не выходит за сцену при любом размере интерфейса */
+#toast { white-space:normal; text-align:center; width:max-content; max-width:calc(100% - 16px); box-sizing:border-box; }
+/* угловые панели не шире половины сцены: при крупном интерфейсе обучение и план стоят рядом, а не друг на друге */
+#tut, #qtrack, #plan { box-sizing:border-box; max-width:calc(50% - 12px); }
+#mailpop.yield { visibility:hidden; }
 #hud, #plan, #tut, #toast, #mailpop, #reward, #qtrack, #prompt, #combo, #savemark, #hotbar, #softhint, .overlay { zoom:var(--ui, 1); }
 /* панель инструментов 1..N внизу экрана (вместо инвентаря) */
 body.post #stage canvas#c { filter:none; }   /* цвет делает пресет (post3d.js), CSS-фильтр не нужен */
