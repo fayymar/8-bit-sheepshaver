@@ -326,6 +326,14 @@ body.tut-on #qtrack { top:190px; }
 three=open(os.path.join(HERE,'vendor','three.min.js')).read()
 econ=open(os.path.join(HERE,'econ3d.js')).read()
 remote=open(os.path.join(HERE,'remote3d.js')).read()
+# текстуры из Figma (assets/textures, см. tools/textures-prep.py): вшиваются как data-URL, игра остаётся одним файлом
+import base64, json as _json
+_tdir=os.path.join(HERE,'..','assets','textures'); _tman=os.path.join(_tdir,'manifest.json')
+_tex={}
+if os.path.exists(_tman):
+  for _k,_v in _json.load(open(_tman,encoding='utf-8')).items():
+    _tex[_k]='data:image/png;base64,'+base64.b64encode(open(os.path.join(_tdir,_v['file']),'rb').read()).decode()
+texdata='const TEXDATA = '+_json.dumps(_tex)+';   // имя → PNG (assets/textures/manifest.json); пусто — игра рисует текстуры кодом'
 cfg=open(os.path.join(HERE,'config3d.js')).read()
 game=open(os.path.join(HERE,'game3d.js')).read()
 story=open(os.path.join(HERE,'story3d.js')).read()
@@ -347,6 +355,7 @@ html=f'''<!doctype html>
 {css}{extra}</style>
 </head>
 <body>{body}<script>
+{texdata}
 {econ}
 {remote}
 {cfg}</script>

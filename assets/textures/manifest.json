@@ -1,0 +1,242 @@
+{
+ "grass": {
+  "file": "grass.png",
+  "w": 64,
+  "h": 64,
+  "source": "source/grass.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "32:946",
+   "imageHash8": "26adffca"
+  },
+  "note": "трава, вся земля"
+ },
+ "path": {
+  "file": "path.png",
+  "w": 16,
+  "h": 16,
+  "source": "source/path.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "32:958",
+   "imageHash8": "87191540"
+  },
+  "note": "дорожки"
+ },
+ "sign_bg": {
+  "file": "sign_bg.png",
+  "w": 128,
+  "h": 32,
+  "source": "source/sign_bg.png",
+  "source_size": [
+   128,
+   32
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "32:999",
+   "imageHash8": "43a9c329"
+  },
+  "note": "фон всех табличек и ценника стола"
+ },
+ "skin_sheep_wool_normal": {
+  "file": "skin_sheep_wool_normal.png",
+  "w": 32,
+  "h": 32,
+  "source": "source/skin_sheep_wool_normal.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1113",
+   "imageHash8": "e545ca8b"
+  },
+  "note": "шерсть обычной овцы"
+ },
+ "skin_sheep_wool_bred": {
+  "file": "skin_sheep_wool_bred.png",
+  "w": 32,
+  "h": 32,
+  "source": "source/skin_sheep_wool_bred.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1121",
+   "imageHash8": "cca57ec9"
+  },
+  "note": "шерсть породистой овцы"
+ },
+ "skin_sheep_wool_champ": {
+  "file": "skin_sheep_wool_champ.png",
+  "w": 32,
+  "h": 32,
+  "source": "source/skin_sheep_wool_champ.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1129",
+   "imageHash8": "9a98372f"
+  },
+  "note": "шерсть чемпионской овцы"
+ },
+ "skin_sheep_wool_golden": {
+  "file": "skin_sheep_wool_golden.png",
+  "w": 32,
+  "h": 32,
+  "source": "source/skin_sheep_wool_golden.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1137",
+   "imageHash8": "89ac12b7"
+  },
+  "note": "шерсть золотой овцы"
+ },
+ "skin_sheep_shorn": {
+  "file": "skin_sheep_shorn.png",
+  "w": 32,
+  "h": 32,
+  "source": "source/skin_sheep_shorn.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1145",
+   "imageHash8": "a5e19bf5"
+  },
+  "note": "остриженное тело (кожа)"
+ },
+ "skin_sheep_head_front": {
+  "file": "skin_sheep_head_front.png",
+  "w": 16,
+  "h": 16,
+  "source": "source/skin_sheep_head_front.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1153",
+   "imageHash8": "317fe052"
+  },
+  "note": "морда спереди"
+ },
+ "skin_sheep_head_side": {
+  "file": "skin_sheep_head_side.png",
+  "w": 16,
+  "h": 16,
+  "source": "source/skin_sheep_head_side.png",
+  "source_size": [
+   512,
+   512
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1161",
+   "imageHash8": "73ab6de7"
+  },
+  "note": "голова сбоку и сверху"
+ },
+ "skin_sheep_leg": {
+  "file": "skin_sheep_leg.png",
+  "w": 8,
+  "h": 24,
+  "source": "source/skin_sheep_leg.png",
+  "source_size": [
+   128,
+   384
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1169",
+   "imageHash8": "ac706825"
+  },
+  "note": "ноги"
+ },
+ "skin_tool_tool0": {
+  "file": "skin_tool_tool0.png",
+  "w": 64,
+  "h": 16,
+  "source": "source/skin_tool_tool0.png",
+  "source_size": [
+   64,
+   16
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1221",
+   "imageHash8": "c0c4d73c"
+  },
+  "note": "ножницы"
+ },
+ "skin_tool_tool1": {
+  "file": "skin_tool_tool1.png",
+  "w": 64,
+  "h": 16,
+  "source": "source/skin_tool_tool1.png",
+  "source_size": [
+   64,
+   16
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1229",
+   "imageHash8": "6e83ff36"
+  },
+  "note": "нож цирюльника"
+ },
+ "skin_tool_tool2": {
+  "file": "skin_tool_tool2.png",
+  "w": 64,
+  "h": 16,
+  "source": "source/skin_tool_tool2.png",
+  "source_size": [
+   64,
+   16
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1237",
+   "imageHash8": "129305da"
+  },
+  "note": "бритвенный станок"
+ },
+ "skin_tool_tool3": {
+  "file": "skin_tool_tool3.png",
+  "w": 64,
+  "h": 16,
+  "source": "source/skin_tool_tool3.png",
+  "source_size": [
+   64,
+   16
+  ],
+  "figma": {
+   "file": "VccFaEJlUXRvWM0BDJggvq",
+   "node": "35:1245",
+   "imageHash8": "0d6eff4b"
+  },
+  "note": "электромашинка"
+ }
+}

@@ -238,6 +238,44 @@ const wmat = hex => _m['w' + hex] || (_m['w' + hex] = LPX.tint(new THREE.MeshLam
 const flat = hex => _m['f' + hex] || (_m['f' + hex] = LPX.tint(new THREE.MeshBasicMaterial({ color: new THREE.Color(hex) })));
 const decal = (hex, n = 1) => _m['d' + hex + n] || (_m['d' + hex + n] =
   LPX.tint(new THREE.MeshLambertMaterial({ color: new THREE.Color(hex), polygonOffset: true, polygonOffsetFactor: -n, polygonOffsetUnits: -n })));
+// ---------- текстуры из Figma (assets/textures, вшиты сборкой в TEXDATA) ----------
+// Нет картинки в манифесте или ?tex=off — всё рисуется кодом, как раньше. Пиксели не сглаживаются (NearestFilter).
+const TEX = (() => {
+  const off = new URLSearchParams(location.search).get('tex') === 'off';
+  const src = !off && typeof TEXDATA === 'object' ? TEXDATA : {};
+  const img = {}, px = {};
+  for (const k in src) { const im = new Image(); im.src = src[k]; img[k] = im; }
+  const has = k => !!img[k];
+  const ok = k => !!img[k] && img[k].complete && img[k].naturalWidth > 0;
+  const whenReady = (k, fn) => { if (!img[k]) return; if (ok(k)) fn(); else img[k].addEventListener('load', fn, { once: true }); };
+  // tiled: повторяющаяся земля — вблизи чёткие пиксели, вдали мипмапы (иначе мерцание на 65×65 повторах)
+  function tex(k, rx = 1, ry = rx, tiled = false) {
+    const t = new THREE.Texture(img[k]); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
+    t.magFilter = THREE.NearestFilter;
+    if (tiled) { t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; } else { t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
+    whenReady(k, () => { t.needsUpdate = true; }); return t;
+  }
+  // пиксели картинки (для цвета кубиков шерсти); null, пока картинка не загружена
+  function pixels(k) {
+    if (!ok(k)) return null;
+    if (!px[k]) { const c = document.createElement('canvas'); c.width = img[k].naturalWidth; c.height = img[k].naturalHeight; const g = c.getContext('2d'); g.drawImage(img[k], 0, 0); px[k] = g.getImageData(0, 0, c.width, c.height); }
+    return px[k];
+  }
+  return { off, has, ok, whenReady, tex, pixels, img, names: () => Object.keys(img) };
+})();
+// материал с текстурой из Figma (кэш по имени) или null — тогда остаётся сплошной цвет
+const tmat = (k, extra) => TEX.has(k) ? (_m['t' + k] || (_m['t' + k] = new THREE.MeshLambertMaterial(Object.assign({ map: TEX.tex(k) }, extra)))) : null;
+// шерсть по виду овцы: emissive берёт ту же картинку, как у wmat (свечение ×0,25)
+function woolTex(kind, golden) {
+  const k = golden ? 'skin_sheep_wool_golden' : 'skin_sheep_wool_' + (kind || 'normal');
+  const m = tmat(k, { emissive: new THREE.Color(0x404040) }); if (m && !m.emissiveMap) { m.emissiveMap = m.map; m.userData.coat = golden ? C.yellow : (SHEEP_KINDS[kind] || SHEEP_KINDS.normal).coat; }
+  return m;
+}
+// голова овцы: морда на грани +X (вперёд), бока и верх — head_side
+function headMats() {
+  const f = tmat('skin_sheep_head_front'), s = tmat('skin_sheep_head_side');
+  return f && s ? (_m.theadArr || (_m.theadArr = [f, s, s, s, s, s])) : null;
+}
 const UNIT = new THREE.BoxGeometry(1, 1, 1);
 function box(parent, w, h, d, color, x, y, z, m) {
   const o = new THREE.Mesh(UNIT, m || mat(color)); o.scale.set(w, h, d); o.position.set(x, y, z);
@@ -254,12 +292,14 @@ function makeSign(text0, w, h, bg, fg, parent, x, y, z, rotY = 0, cw = 128) {
   const c = document.createElement('canvas'); c.width = cw; c.height = Math.round(cw * h / w);
   const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
   const draw = () => {
-    const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height);
+    const g = c.getContext('2d');
+    if (TEX.ok('sign_bg')) { g.imageSmoothingEnabled = false; g.drawImage(TEX.img.sign_bg, 0, 0, c.width, c.height); }   // фон из Figma; рамку и надпись рисует код
+    else { g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); }
     g.strokeStyle = fg; g.lineWidth = 3; g.strokeRect(2, 2, c.width - 4, c.height - 4);
     g.fillStyle = fg; g.font = FONT.replace('8px', (text.length > 10 ? 8 : text.length > 6 ? 11 : 14) * cw / 128 + 'px'); g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(text, c.width / 2, c.height / 2 + 1); tex.needsUpdate = true;
   };
-  draw(); signs.push(draw);
+  draw(); signs.push(draw); if (!TEX.ok('sign_bg')) TEX.whenReady('sign_bg', draw);
   const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
   o.position.set(x, y, z); o.rotation.y = rotY; o.userData.setText = t => { text = t; draw(); }; parent.add(o); return o;
 }
@@ -369,6 +409,7 @@ function buildDetails(free) {
 function buildWorld() {
   const _lg = LPX.begin(scene);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), new THREE.MeshLambertMaterial({ map: pixTex(64, '#3fb566', ['#37a95c', '#49c271', '#2f9a52', '#58cc7c', '#6ad48a', '#2a8f4c'], 620, 65) }));
+  if (TEX.has('grass')) ground.material.map = TEX.tex('grass', 65, 65, true);   // текстура из Figma, повтор тот же
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   LPX.end(scene, _lg, g => g.add(LPX.ground()));       // low poly: холмистая сетка, игровая плоскость остаётся плоской
   const free = (x, z) => Math.hypot(x + 25, z + 21.5) > 8.5 && !(x > -33 && x < -7 && z > -14 && z < 14) && !(x > 12 && x < 26 && z > -19 && z < -5) && !(Math.abs(z) < 2 && x > -10 && x < 26) && !(z < -1.5 && z > -5.5 && x > -3 && x < 13);   // не под загоном, сараем и тропинками
@@ -376,6 +417,7 @@ function buildWorld() {
   const _pr = [[34, 3.2, 8, 0], [15, 3.2, 5, -3.6], [3.4, 7, 19, -2.5]], _lpp = LPX.begin(scene);
   for (const [w, d, x, z] of _pr) {      // тропинки с текстурой гальки
     const p = flatPlane(w, d, C.dirt, x, z, 2); p.material = new THREE.MeshLambertMaterial({ map: pixTex(16, '#dcbb82', ['#cfa96c', '#e8cd98', '#c49c60', '#b88f55'], 60, Math.round(w / 1.5), Math.round(d / 1.5)), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); p.receiveShadow = true;
+    if (TEX.has('path')) p.material.map = TEX.tex('path', Math.round(w / 1.5), Math.round(d / 1.5), true);
   }
   LPX.end(scene, _lpp, g => LPX.paths(g, _pr));
   buildPen(lvl('pen'));
@@ -607,23 +649,25 @@ function makeDog() {
 }
 function makeSheepMesh() {
   const g = new THREE.Group();
-  const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0, wmat(C.white));
+  const wt = woolTex('normal'), legM = tmat('skin_sheep_leg'), hd = headMats(), hs = tmat('skin_sheep_head_side');   // текстуры из Figma или null
+  const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0, wt || wmat(C.white));
   const tuft = [[0.4, 1.02, 0.1], [-0.2, 1.04, -0.15], [0.05, 1.0, 0.2], [-0.4, 0.95, 0.12], [0.45, 0.45, -0.3], [-0.35, 0.42, 0.3], [0.1, 0.38, -0.34]];       // пушистые клочки по краям
-  tuft.forEach(([x, y, z], i) => box(g, 0.2 + (i % 3) * 0.04, 0.18, 0.2, C.white, x, y, z, wmat(C.white)));
-  box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, 0.2); box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, -0.2); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, 0.2); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, -0.2);   // копытца
-  box(g, 0.3, 0.3, 0.32, C.dgrey, 0.6, 0.82, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, -0.1);
-  box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, 0.2); box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, -0.2);
+  tuft.forEach(([x, y, z], i) => box(g, 0.2 + (i % 3) * 0.04, 0.18, 0.2, C.white, x, y, z, wt || wmat(C.white)));
+  box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, 0.2, legM); box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, -0.2, legM); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, 0.2, legM); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, -0.2, legM);   // копытца
+  box(g, 0.3, 0.3, 0.32, C.dgrey, 0.6, 0.82, 0, hd); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, -0.1);
+  box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, 0.2, hs); box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, -0.2, hs);
   box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, 0.1); box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, -0.1);                 // зрачки
   box(g, 0.1, 0.08, 0.2, C.pink, 0.76, 0.76, 0);                                                                     // нос
-  box(g, 0.18, 0.18, 0.18, C.white, -0.5, 0.78, 0, wmat(C.white));                                                    // хвостик
-  for (const [x, z] of [[0.3, 0.2], [0.3, -0.2], [-0.3, 0.2], [-0.3, -0.2]]) box(g, 0.13, 0.4, 0.13, C.night, x, 0.2, z);
+  box(g, 0.18, 0.18, 0.18, C.white, -0.5, 0.78, 0, wt || wmat(C.white));                                                    // хвостик
+  for (const [x, z] of [[0.3, 0.2], [0.3, -0.2], [-0.3, 0.2], [-0.3, -0.2]]) box(g, 0.13, 0.4, 0.13, C.night, x, 0.2, z, legM);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
   g.userData.wool = wool; scene.add(g); return LPX.skin(g, 'sheep');
 }
 function applyLook(s) {
   const w = s.mesh.userData.wool, shorn = !s.ready;
-  w.material = shorn ? mat(C.skin) : wmat(s.golden ? C.yellow : SHEEP_KINDS[s.kind || 'normal'].coat);
+  const tx = !LPX.on;   // текстуры из Figma — только в стиле «КУБИКИ»; low poly берёт цвет вида
+  w.material = shorn ? ((tx && tmat('skin_sheep_shorn')) || mat(C.skin)) : ((tx && woolTex(s.kind, s.golden)) || wmat(s.golden ? C.yellow : SHEEP_KINDS[s.kind || 'normal'].coat));
   w.scale.set(shorn ? 0.82 : 0.95, shorn ? 0.46 : 0.62, shorn ? 0.5 : 0.66);
   w.position.y = shorn ? 0.58 : 0.68;
   LPX.look(s, shorn);
@@ -634,13 +678,14 @@ function makeVoxSheep(golden, kind = 'normal') {
   const g = new THREE.Group();
   const a = { x: 0.62, y: 0.35, z: 0.33 }, cy = 0.78, step = 0.088, cube = 0.112;
   const skinGeo = new THREE.SphereGeometry(1, 9, 7); skinGeo.userData.own = true;          // собственная геометрия овцы на столе: освобождается в finishSheep
-  const skin = new THREE.Mesh(skinGeo, mat(C.skin));
+  const skin = new THREE.Mesh(skinGeo, tmat('skin_sheep_shorn') || mat(C.skin));
+  const legM = tmat('skin_sheep_leg'), hs = tmat('skin_sheep_head_side');
   skin.scale.set(a.x * 0.74, a.y * 0.74, a.z * 0.74); skin.position.y = cy; g.add(skin);
-  box(g, 0.34, 0.32, 0.34, C.dgrey, 0.78, cy + 0.12, 0); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, -0.1);
+  box(g, 0.34, 0.32, 0.34, C.dgrey, 0.78, cy + 0.12, 0, headMats()); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.96, cy + 0.18, -0.1);
   box(g, 0.05, 0.05, 0.02, C.night, 0.99, cy + 0.17, 0.1); box(g, 0.05, 0.05, 0.02, C.night, 0.99, cy + 0.17, -0.1);
-  box(g, 0.1, 0.08, 0.1, C.dgrey, 0.72, cy + 0.34, 0.22); box(g, 0.1, 0.08, 0.1, C.dgrey, 0.72, cy + 0.34, -0.22);
+  box(g, 0.1, 0.08, 0.1, C.dgrey, 0.72, cy + 0.34, 0.22, hs); box(g, 0.1, 0.08, 0.1, C.dgrey, 0.72, cy + 0.34, -0.22, hs);
   box(g, 0.1, 0.07, 0.08, C.pink, 0.96, cy + 0.02, 0);
-  for (const [x, z] of [[0.36, 0.2], [0.36, -0.2], [-0.36, 0.2], [-0.36, -0.2]]) box(g, 0.14, cy - a.y * 0.74 + 0.08, 0.14, C.night, x, (cy - a.y * 0.74) / 2, z);
+  for (const [x, z] of [[0.36, 0.2], [0.36, -0.2], [-0.36, 0.2], [-0.36, -0.2]]) box(g, 0.14, cy - a.y * 0.74 + 0.08, 0.14, C.night, x, (cy - a.y * 0.74) / 2, z, legM);
   const pts = [];
   for (let x = -a.x; x <= a.x; x += step) for (let y = -a.y; y <= a.y; y += step) for (let z = -a.z; z <= a.z; z += step) {
     const e = (x / a.x) ** 2 + (y / a.y) ** 2 + (z / a.z) ** 2;
@@ -654,8 +699,14 @@ function makeVoxSheep(golden, kind = 'normal') {
   const v = { ts: new Float32Array(N), g, inst, N, pts, hp0, hp: new Float32Array(N).fill(hp0), by: new Uint8Array(N), alive: N, a, cy, cube, step, golden,
               order: [], ptr: 0, manual: 0, dirty: true, glow: false, cent: null, centT: 0 };
   const dummy = new THREE.Object3D();
+  // цвет кубика: пиксель текстуры шерсти из Figma (проекция сбоку, z сдвигает столбец), иначе смесь двух цветов
+  const wpx = TEX.pixels(golden ? 'skin_sheep_wool_golden' : 'skin_sheep_wool_' + kind), _wc = new THREE.Color();
   for (let i = 0; i < N; i++) {
-    inst.setColorAt(i, (srnd() < 0.3 ? alt : base).clone().lerp(base, srnd() * 0.5));
+    const mix = (srnd() < 0.3 ? alt : base).clone().lerp(base, srnd() * 0.5);   // случайные числа тратятся всегда: раскладка мира не зависит от текстур
+    if (wpx) {
+      const p = pts[i], u = Math.min(wpx.width - 1, Math.floor(((p.x + a.x) / (2 * a.x) + (p.z + a.z) / (2 * a.z) * 0.37) % 1 * wpx.width)), vv = Math.min(wpx.height - 1, Math.max(0, Math.floor((1 - (p.y - cy + a.y) / (2 * a.y)) * wpx.height)));
+      const j = (vv * wpx.width + u) * 4; inst.setColorAt(i, _wc.setRGB(wpx.data[j] / 255, wpx.data[j + 1] / 255, wpx.data[j + 2] / 255));   // как hex-цвета: r149 без управления цветом
+    } else inst.setColorAt(i, mix);
     dummy.position.set(pts[i].x, pts[i].y, pts[i].z); dummy.scale.setScalar(cube); dummy.updateMatrix(); inst.setMatrixAt(i, dummy.matrix);
   }
   inst.instanceMatrix.needsUpdate = true; inst.instanceColor.needsUpdate = true;
@@ -736,9 +787,10 @@ function tablePriceTick() {
   for (const st of stations) {
     if (st.i < ST.stations) continue;
     const next = st.i === ST.stations, can = next && cost != null && S.coins >= cost, key = next + ':' + cost + ':' + can;
-    const cd = st.card.userData; if (cd.key === key) continue; cd.key = key;
+    const cd = st.card.userData; if (cd.key === key + TEX.ok('sign_bg')) continue; cd.key = key + TEX.ok('sign_bg');
     const g = cd.c.getContext('2d'), col = can ? '#00e436' : '#ffec27';
-    g.fillStyle = '#fff1e8'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#1d2b53'; g.fillRect(10, 10, 236, 140);
+    if (TEX.ok('sign_bg')) { g.imageSmoothingEnabled = false; g.drawImage(TEX.img.sign_bg, 0, 0, 256, 160); }   // фон ценника из Figma, текст кодом
+    else { g.fillStyle = '#fff1e8'; g.fillRect(0, 0, 256, 160); g.fillStyle = '#1d2b53'; g.fillRect(10, 10, 236, 140); }
     g.strokeStyle = '#c2c3c7'; g.lineWidth = 3; g.strokeRect(18, 18, 220, 124);
     g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillStyle = '#c2c3c7'; g.font = 'bold 30px monospace'; g.fillText('РЕЗЕРВ', 128, 50);
@@ -1587,15 +1639,15 @@ function buildToolModel(l) {
   const g = new THREE.Group(), parts = {};
   const metal = C.lgrey;
   if (l === 0) { // ножницы
-    parts.b1 = box(null, 0.025, 0.012, 0.3, metal, 0, 0, -0.1); parts.b2 = box(null, 0.025, 0.012, 0.3, '#e8e8f0', 0, 0, -0.1);
+    const tm = tmat('skin_tool_tool0'); parts.b1 = box(null, 0.025, 0.012, 0.3, metal, 0, 0, -0.1, tm); parts.b2 = box(null, 0.025, 0.012, 0.3, '#e8e8f0', 0, 0, -0.1, tm);
     const p1 = new THREE.Group(), p2 = new THREE.Group(); p1.add(parts.b1); p2.add(parts.b2);
     box(p1, 0.04, 0.03, 0.07, C.orange, 0, 0, 0.1); box(p2, 0.04, 0.03, 0.07, C.orange, 0, 0, 0.1); p1.rotation.y = 0.06; p2.rotation.y = -0.06; g.add(p1, p2); parts.p1 = p1; parts.p2 = p2;
   } else if (l === 1) { // нож цирюльника
-    box(g, 0.045, 0.04, 0.2, C.woodL, 0, 0, 0.08); box(g, 0.05, 0.05, 0.03, C.lgrey, 0, 0, -0.03); box(g, 0.03, 0.006, 0.3, '#e8e8f0', 0, 0, -0.2);
+    box(g, 0.045, 0.04, 0.2, C.woodL, 0, 0, 0.08); box(g, 0.05, 0.05, 0.03, C.lgrey, 0, 0, -0.03); box(g, 0.03, 0.006, 0.3, '#e8e8f0', 0, 0, -0.2, tmat('skin_tool_tool1'));
   } else if (l === 2) { // бритвенный станок
-    box(g, 0.035, 0.035, 0.34, C.dgrey, 0, 0, 0.12); box(g, 0.11, 0.025, 0.05, C.lgrey, 0, 0, -0.07); box(g, 0.11, 0.01, 0.02, '#e8e8f0', 0, -0.015, -0.085);
+    box(g, 0.035, 0.035, 0.34, C.dgrey, 0, 0, 0.12, tmat('skin_tool_tool2')); box(g, 0.11, 0.025, 0.05, C.lgrey, 0, 0, -0.07); box(g, 0.11, 0.01, 0.02, '#e8e8f0', 0, -0.015, -0.085);
   } else if (l === 3) { // электромашинка
-    parts.body = box(g, 0.1, 0.09, 0.26, C.blue, 0, 0, 0.06); box(g, 0.11, 0.03, 0.04, C.lgrey, 0, -0.04, -0.09);
+    parts.body = box(g, 0.1, 0.09, 0.26, C.blue, 0, 0, 0.06, tmat('skin_tool_tool3')); box(g, 0.11, 0.03, 0.04, C.lgrey, 0, -0.04, -0.09);
     for (let i = -4; i <= 4; i++) box(g, 0.008, 0.03, 0.04, C.white, i * 0.012, -0.065, -0.11); box(g, 0.04, 0.02, 0.06, C.night, 0, 0.055, 0.04);
   } else if (l === 4) { // проф. оборудование
     parts.body = box(g, 0.12, 0.11, 0.34, C.night, 0, 0, 0.08); box(g, 0.125, 0.025, 0.2, C.orange, 0, 0.04, 0.06); box(g, 0.14, 0.04, 0.05, C.lgrey, 0, -0.05, -0.12);

@@ -497,7 +497,9 @@ const LPX = (() => {
     // кисти игры: вид шерсти овцы в загоне (пух скрывается у остриженной)
     look(s, shorn) {
       const u = s.mesh.userData, t = u.tufts; if (!t) return;
-      t.visible = !shorn; const w = u.wool.material; t.material.color.copy(w.color); t.material.emissive.copy(w.emissive || w.color);
+      t.visible = !shorn; const w = u.wool.material;
+      if (w.userData.coat) { t.material.color.set(w.userData.coat); t.material.emissive.copy(t.material.color).multiplyScalar(0.25); }   // шерсть с текстурой: белый цвет материала, цвет вида — в userData.coat
+      else { t.material.color.copy(w.color); t.material.emissive.copy(w.emissive || w.color); }
     },
     fence, ground: groundMesh, tree, bush, details, paths, pond, cloud, barn, awning, kennelRoof,
   };
