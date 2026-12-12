@@ -176,9 +176,10 @@ const LPX = (() => {
     const g = LOW.stone[(R() * 3) | 0];
     sp.add(ICO(1), { p: [x, y + s * 0.2, z], s: [s, s * 0.62, s * (0.8 + R() * 0.4)], r: [0, R() * 6, 0], c: g, j: 0.22, k: 3, t: 0.05 });
   }
+  const decor = [];                               // где встал декор: [x, z, отступ] — для проверки тестом
   function details(B, free) {
-    const R = rng(9137), out = [];
-    const place = (n) => { const o = []; for (let i = 0, k = 0; i < n && k < n * 25; k++) { const x = -58 + R() * 116, z = -46 + R() * 82; if (free(x, z)) { o.push([x, z]); i++; } } return o; };
+    const R = rng(9137); decor.length = 0;
+    const place = (n, m) => { const o = []; for (let i = 0, k = 0; i < n && k < n * 25; k++) { const x = -58 + R() * 116, z = -46 + R() * 82; if (free(x, z, m)) { o.push([x, z]); decor.push([x, z, m || 0]); i++; } } return o; };
     // детали режутся на ячейки 26×26 м: каждая — отдельный Mesh, и камера отсекает те, что не видны
     const cells = {}, CELL = 26, cell = (kind, x, z) => { const k = kind + ':' + Math.floor(x / CELL) + ',' + Math.floor(z / CELL); return cells[k] || (cells[k] = { sp: new Soup(hashS(Math.floor(x / CELL), Math.floor(z / CELL)) + kind.length * 17), shadow: false }); };      // мелочь (камни, кусты, грибы) тень не отбрасывает: так дешевле карта теней
     const petals = ['#fff4e6', '#ffe58a', '#ffb3c8', '#a5d6ff', '#ffb98a', '#d6b0ff'];
@@ -193,9 +194,9 @@ const LPX = (() => {
       const y = hAt(x, z), a0 = R() * 6.28, gcl = gcs[(R() * 3) | 0], gr = cell('grass', x, z).sp;
       for (let i = 0; i < 3; i++) { const a = a0 + i * 2.1, hh = 0.2 + R() * 0.16; gr.add(CONE(3), { p: [x + Math.cos(a) * 0.04, y + hh / 2, z + Math.sin(a) * 0.04], s: [0.035, hh, 0.035], r: [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4], c: gcl, t: 0.05 }); }
     }
-    for (const [x, z] of place(28)) rockInto(cell('solid', x, z).sp, R, x, hAt(x, z), z, 0.3 + R() * 0.5);        // камни
-    for (const [x, z] of place(26)) bushInto(cell('solid', x, z).sp, R, x, hAt(x, z), z, false);                    // кусты
-    for (const [x, z] of place(16)) {                                                                              // грибы
+    for (const [x, z] of place(28, 1.0)) rockInto(cell('solid', x, z).sp, R, x, hAt(x, z), z, 0.3 + R() * 0.5);        // камни
+    for (const [x, z] of place(26, 1.4)) bushInto(cell('solid', x, z).sp, R, x, hAt(x, z), z, false);                    // кусты
+    for (const [x, z] of place(16, 0.6)) {                                                                         // грибы
       const y = hAt(x, z), sd = cell('solid', x, z).sp;
       sd.add(CYL(0.05, 0.07, 5), { p: [x, y + 0.1, z], s: [1, 0.2, 1], c: '#fff1e2', t: 0.02 });
       sd.add(ICO(1), { p: [x, y + 0.21, z], s: [0.19, 0.11, 0.19], c: ['#ff8c8c', '#ffa4a0'], j: 0.04 });
@@ -501,6 +502,6 @@ const LPX = (() => {
       if (w.userData.coat) { t.material.color.set(w.userData.coat); t.material.emissive.copy(t.material.color).multiplyScalar(0.25); }   // шерсть с текстурой: белый цвет материала, цвет вида — в userData.coat
       else { t.material.color.copy(w.color); t.material.emissive.copy(w.emissive || w.color); }
     },
-    fence, ground: groundMesh, tree, bush, details, paths, pond, cloud, barn, awning, kennelRoof,
+    fence, ground: groundMesh, tree, bush, details, decor, paths, pond, cloud, barn, awning, kennelRoof,
   };
 })();

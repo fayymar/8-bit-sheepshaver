@@ -370,11 +370,14 @@ function buildPond() {
   LPX.end(scene, _lp, g => LPX.pond(g, cx, cz));
   solid(cx - 5.8, cz - 5.8, cx + 5.8, cz + 5.8, 0.4);
 }
+const PATH_RECTS = [[34, 3.2, 8, 0], [15, 3.2, 5, -3.6], [3.4, 7, 19, -2.5]];   // тропинки: ширина, длина, центр x, z
+const DECOR = [];                                   // декор стиля «кубики»: [x, z, отступ, виден] — для проверки тестом
+const offPath = (x, z, m) => PATH_RECTS.every(([w, d, px, pz]) => Math.abs(x - px) > w / 2 + m || Math.abs(z - pz) > d / 2 + m);   // m — отступ под размер предмета
 function buildDetails(free) {
   const place = (n, tries = 20) => { const out = []; for (let i = 0, k = 0; i < n && k < n * tries; k++) { const x = rnd0(-58, 58), z = rnd0(-46, 36); if (free(x, z)) { out.push([x, z]); i++; } } return out; };
-  const inst = (geo, color, items, fn) => {
+  const inst = (geo, color, items, fn, m0 = 0.4) => {
     const m = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ color: 0xffffff }), items.length), d = new THREE.Object3D(), col = new THREE.Color();
-    items.forEach((it, i) => { fn(d, col, it, i); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, col); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.receiveShadow = true; scene.add(m); return m;
+    items.forEach((it, i) => { fn(d, col, it, i); const on = offPath(it[0], it[1], m0); DECOR.push([it[0], it[1], m0, on]); if (!on) d.scale.set(0, 0, 0); d.updateMatrix(); m.setMatrixAt(i, d.matrix); m.setColorAt(i, col); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.receiveShadow = true; scene.add(m); return m;
   };
   const _lp = LPX.begin(scene);
   const fcols = [C.white, C.yellow, C.pink, C.blue, '#ff9a3c', '#c77dff'];
@@ -385,20 +388,20 @@ function buildDetails(free) {
   const tf = place(340);                         // пучки травы
   inst(UNIT, 0, tf, (d, col, [x, z], i) => { const a = srnd() * 6.28; d.position.set(x, 0.13, z); d.scale.set(0.05, 0.26 + srnd() * 0.12, 0.05); d.rotation.set(0.2 * Math.sin(a), a, 0.2 * Math.cos(a)); col.set(srnd() < 0.5 ? '#2f9a52' : '#58cc7c'); });
   const rk = place(28);                          // камни
-  inst(UNIT, 0, rk, (d, col, [x, z], i) => { const s = 0.3 + srnd() * 0.5; d.position.set(x, s * 0.3, z); d.scale.set(s, s * 0.6, s * (0.8 + srnd() * 0.4)); d.rotation.set(0, srnd() * 3, 0); col.set(srnd() < 0.5 ? '#9a9aa3' : '#b6b6bf'); });
+  inst(UNIT, 0, rk, (d, col, [x, z], i) => { const s = 0.3 + srnd() * 0.5; d.position.set(x, s * 0.3, z); d.scale.set(s, s * 0.6, s * (0.8 + srnd() * 0.4)); d.rotation.set(0, srnd() * 3, 0); col.set(srnd() < 0.5 ? '#9a9aa3' : '#b6b6bf'); }, 1.0);
   for (const [x, z] of place(26)) {              // кусты: три куба с ягодами
-    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = srnd() * 3; scene.add(b);
+    const b = new THREE.Group(); b.position.set(x, 0, z); b.rotation.y = srnd() * 3; const on = offPath(x, z, 1.2); DECOR.push([x, z, 1.2, on]); if (on) scene.add(b);   // на тропинке не ставим, но srnd расходуем как раньше
     box(b, 1.3, 0.7, 1.0, C.grass3, 0, 0.35, 0); box(b, 0.9, 0.6, 0.8, C.grass2, 0.25, 0.8, 0.05); box(b, 0.5, 0.4, 0.5, '#4fcf7a', -0.3, 0.9, 0);
     for (let k = 0; k < 4; k++) box(b, 0.11, 0.11, 0.11, srnd() < 0.5 ? C.red : C.pink, rnd0(-0.5, 0.5), rnd0(0.5, 1.0), 0.55);
   }
   for (const [x, z] of place(16)) {              // грибы
-    const m = new THREE.Group(); m.position.set(x, 0, z); scene.add(m);
+    const m = new THREE.Group(); m.position.set(x, 0, z); const on = offPath(x, z, 0.5); DECOR.push([x, z, 0.5, on]); if (on) scene.add(m);
     box(m, 0.12, 0.22, 0.12, C.white, 0, 0.11, 0); box(m, 0.34, 0.14, 0.34, C.red, 0, 0.27, 0); box(m, 0.07, 0.04, 0.07, C.white, 0.08, 0.35, 0.05); box(m, 0.07, 0.04, 0.07, C.white, -0.07, 0.35, -0.06);
   }
   for (const [x, z] of [[16.6, -5.2], [21.4, -5.2]]) {            // фонари у входа в сарай
     box(scene, 0.12, 2.0, 0.12, C.dgrey, x, 1.0, z); box(scene, 0.42, 0.42, 0.42, '#ffd266', x, 2.1, z, flat('#ffd266')); box(scene, 0.55, 0.12, 0.55, C.night, x, 2.4, z);
   }
-  LPX.end(scene, _lp, g => LPX.details(g, free));
+  LPX.end(scene, _lp, g => LPX.details(g, (x, z, m = 0.4) => free(x, z) && offPath(x, z, m)));
   for (let i = 0; i < 14; i++) {                 // бабочки
     const g = new THREE.Group(), wc = [C.yellow, C.pink, C.white, C.orange][i % 4];
     const w1 = box(g, 0.16, 0.02, 0.12, wc, -0.08, 0, 0, flat(wc)), w2 = box(g, 0.16, 0.02, 0.12, wc, 0.08, 0, 0, flat(wc)); box(g, 0.03, 0.03, 0.14, C.night, 0, 0, 0);
@@ -414,7 +417,7 @@ function buildWorld() {
   LPX.end(scene, _lg, g => g.add(LPX.ground()));       // low poly: холмистая сетка, игровая плоскость остаётся плоской
   const free = (x, z) => Math.hypot(x + 25, z + 21.5) > 8.5 && !(x > -33 && x < -7 && z > -14 && z < 14) && !(x > 12 && x < 26 && z > -19 && z < -5) && !(Math.abs(z) < 2 && x > -10 && x < 26) && !(z < -1.5 && z > -5.5 && x > -3 && x < 13);   // не под загоном, сараем и тропинками
   buildDetails(free); buildPond();
-  const _pr = [[34, 3.2, 8, 0], [15, 3.2, 5, -3.6], [3.4, 7, 19, -2.5]], _lpp = LPX.begin(scene);
+  const _pr = PATH_RECTS, _lpp = LPX.begin(scene);
   for (const [w, d, x, z] of _pr) {      // тропинки с текстурой гальки
     const p = flatPlane(w, d, C.dirt, x, z, 2); p.material = new THREE.MeshLambertMaterial({ map: pixTex(16, '#dcbb82', ['#cfa96c', '#e8cd98', '#c49c60', '#b88f55'], 60, Math.round(w / 1.5), Math.round(d / 1.5)), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); p.receiveShadow = true;
     if (TEX.has('path')) p.material.map = TEX.tex('path', Math.round(w / 1.5), Math.round(d / 1.5), true);
@@ -2412,5 +2415,5 @@ addEventListener('beforeunload', save);
 window.__game = {
   begin, peekSave, toMenu, menu, S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell: acceptWool, acceptWool, E, META, enterFinal, exitFinal, finInteract, commitEnding, get inFinal() { return inFinal; }, setFree(v) { FREE = v; syncLockHint(); },
   mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
-  get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
+  decor: () => ({ cube: DECOR, lp: LPX.decor, paths: PATH_RECTS }), get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
 };
