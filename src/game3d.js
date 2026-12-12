@@ -1214,8 +1214,9 @@ function finishSheep(st) {
   const wasGold = sh.golden; sh.golden = false; applyLook(sh);
   S.sheared++; shearLog.push(gclock); Sound.bleat();
   const cleanShear = v.manual >= v.N * 0.86;
-  qTrack('shear'); qTrack('clean', cleanShear); if (wasGold) qTrack('gold');
-  if (wasGold) statInc('gold'); S.stat.cleanRun = cleanShear ? (S.stat.cleanRun || 0) + 1 : 0; statMax('cleanBest', S.stat.cleanRun); checkAch();
+  qTrack('shear'); if (wasGold) qTrack('gold');
+  if (manualMost) { qTrack('clean', cleanShear); S.stat.cleanRun = cleanShear ? (S.stat.cleanRun || 0) + 1 : 0; statMax('cleanBest', S.stat.cleanRun); }   // серия чистых — только стрижки игрока: стол подмастерья её не обнуляет
+  if (wasGold) statInc('gold'); checkAch();
   emit(st.x, 1.6, st.z, 14, [C.white, C.pink], 2, 0.08, 1);
   if (cleanShear) {
     const bonus = E.cleanBonus();
@@ -1279,7 +1280,8 @@ function needFor(q) {
 function timeFor(q) { const k = q.repeat ? Math.max(0.6, Math.pow(0.94, S.q.tier[q.id] || 0)) : 1; return q.stages.map(s => s.time ? Math.round(s.time * k) : 0); }
 function qUnlocked(q) {
   const u = q.unlock || {};
-  return !(u.after && !u.after.every(id => S.q.done[id])) && !(u.sheared && S.sheared < u.sheared) && !(u.dog && lvl('dog') < u.dog) && !(u.tool != null && lvl('tool') < u.tool);
+  return !(u.after && !u.after.every(id => S.q.done[id])) && !(u.sheared && S.sheared < u.sheared) && !(u.dog && lvl('dog') < u.dog) && !(u.tool != null && lvl('tool') < u.tool)
+    && !(u.room && E.valueOf('pen', E.maxLevel('pen')) - S.owned < u.room);           // «+N овец» не предлагать, если даже полный загон их не вместит
 }
 function qAvailable(q) {
   if (S.q.active[q.id] || S.q.offered[q.id]) return false;
@@ -2419,5 +2421,5 @@ addEventListener('beforeunload', save);
 window.__game = {
   begin, peekSave, toMenu, menu, S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell: acceptWool, acceptWool, E, META, enterFinal, exitFinal, finInteract, commitEnding, get inFinal() { return inFinal; }, setFree(v) { FREE = v; syncLockHint(); },
   mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
-  decor: () => ({ cube: DECOR, lp: LPX.decor, paths: PATH_RECTS }), applyLook, quests: { accept: acceptQuest, tick: tickQuests, track: qTrack }, get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
+  decor: () => ({ cube: DECOR, lp: LPX.decor, paths: PATH_RECTS }), applyLook, quests: { accept: acceptQuest, tick: tickQuests, track: qTrack, fill: qFill, unlocked: qUnlocked, finish: finishSheep, list: QUESTS }, get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
 };
