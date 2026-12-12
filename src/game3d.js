@@ -655,17 +655,17 @@ function makeSheepMesh() {
   const wt = woolTex('normal'), legM = tmat('skin_sheep_leg'), hd = headMats(), hs = tmat('skin_sheep_head_side');   // текстуры из Figma или null
   const wool = box(g, 0.95, 0.62, 0.66, C.white, 0, 0.68, 0, wt || wmat(C.white));
   const tuft = [[0.4, 1.02, 0.1], [-0.2, 1.04, -0.15], [0.05, 1.0, 0.2], [-0.4, 0.95, 0.12], [0.45, 0.45, -0.3], [-0.35, 0.42, 0.3], [0.1, 0.38, -0.34]];       // пушистые клочки по краям
-  tuft.forEach(([x, y, z], i) => box(g, 0.2 + (i % 3) * 0.04, 0.18, 0.2, C.white, x, y, z, wt || wmat(C.white)));
+  const puffs = tuft.map(([x, y, z], i) => box(g, 0.2 + (i % 3) * 0.04, 0.18, 0.2, C.white, x, y, z, wt || wmat(C.white)));
   box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, 0.2, legM); box(g, 0.07, 0.1, 0.07, C.night, 0.3, 0.02, -0.2, legM); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, 0.2, legM); box(g, 0.07, 0.1, 0.07, C.night, -0.3, 0.02, -0.2, legM);   // копытца
   box(g, 0.3, 0.3, 0.32, C.dgrey, 0.6, 0.82, 0, hd); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, 0.1); box(g, 0.08, 0.08, 0.03, C.white, 0.74, 0.88, -0.1);
   box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, 0.2, hs); box(g, 0.1, 0.07, 0.1, C.dgrey, 0.56, 1.0, -0.2, hs);
   box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, 0.1); box(g, 0.05, 0.05, 0.02, C.night, 0.77, 0.88, -0.1);                 // зрачки
   box(g, 0.1, 0.08, 0.2, C.pink, 0.76, 0.76, 0);                                                                     // нос
-  box(g, 0.18, 0.18, 0.18, C.white, -0.5, 0.78, 0, wt || wmat(C.white));                                                    // хвостик
+  puffs.push(box(g, 0.18, 0.18, 0.18, C.white, -0.5, 0.78, 0, wt || wmat(C.white)));                                        // хвостик
   for (const [x, z] of [[0.3, 0.2], [0.3, -0.2], [-0.3, 0.2], [-0.3, -0.2]]) box(g, 0.13, 0.4, 0.13, C.night, x, 0.2, z, legM);
   const sh = new THREE.Mesh(new THREE.CircleGeometry(0.6, 10), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22 }));
   sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; g.add(sh);
-  g.userData.wool = wool; scene.add(g); return LPX.skin(g, 'sheep');
+  g.userData.wool = wool; g.userData.puffs = puffs; scene.add(g); return LPX.skin(g, 'sheep');
 }
 function applyLook(s) {
   const w = s.mesh.userData.wool, shorn = !s.ready;
@@ -673,6 +673,7 @@ function applyLook(s) {
   w.material = shorn ? ((tx && tmat('skin_sheep_shorn')) || mat(C.skin)) : ((tx && woolTex(s.kind, s.golden)) || wmat(s.golden ? C.yellow : SHEEP_KINDS[s.kind || 'normal'].coat));
   w.scale.set(shorn ? 0.82 : 0.95, shorn ? 0.46 : 0.62, shorn ? 0.5 : 0.66);
   w.position.y = shorn ? 0.58 : 0.68;
+  for (const p of s.mesh.userData.puffs || []) { p.visible = !shorn; if (!shorn) p.material = w.material; }   // клочки и хвостик: у стриженой спрятаны, у шерстяной — цвета и текстуры её вида
   LPX.look(s, shorn);
 }
 
@@ -1303,10 +1304,13 @@ function checkQuests() {
     if (qAvailable(q) && qUnlocked(q)) { offerQuest(q); return; }       // не больше одного предложения за раз
   }
 }
-// состояние, а не события: условие считается по факту, даже если игрок сделал это до получения задания
-const QSTATE = { own: () => S.owned, sheared: () => S.sheared, goldTotal: () => S.stat.gold || 0, cleanRun: () => S.stat.cleanRun || 0, deliveries: () => S.stat.deliveries || 0, mass: () => S.delivered / 1e6 };
+// Задание считает с нуля то, что сделано после его принятия: счётчики (sheared, goldTotal, deliveries, mass) — разница с моментом
+// начала этапа (a.b), cleanRun — чистые стрижки подряд, как событие clean. По факту остаются только владение: own (овец в стаде) и buy (уровень).
+const QSTATE = { own: () => S.owned, sheared: () => S.sheared, goldTotal: () => S.stat.gold || 0, deliveries: () => S.stat.deliveries || 0, mass: () => S.delivered / 1e6 };
+const QDELTA = { sheared: 1, goldTotal: 1, deliveries: 1, mass: 1 };
 const qState = st => st.t === 'buy' ? lvl(st.id) : QSTATE[st.t] ? QSTATE[st.t]() : null;
-function startStage(id) { const a = S.q.active[id], st = QMAP[id].stages[a.stage], v = qState(st); a.p = v == null ? 0 : v; a.t = 0; }
+const qProg = (a, st) => { const v = qState(st); return v == null ? null : QDELTA[st.t] ? Math.max(0, v - (a.b || 0)) : v; };   // старое сохранение без a.b считает по-старому, от нуля игры
+function startStage(id) { const a = S.q.active[id], st = QMAP[id].stages[a.stage], v = qState(st); a.b = QDELTA[st.t] && v != null ? v : 0; a.p = QDELTA[st.t] ? 0 : v == null ? 0 : v; a.t = 0; }
 function acceptQuest(id) {
   const q = QMAP[id]; if (!q || !S.q.offered[id]) return;
   if (!q.stages.length) { delete S.q.offered[id]; completeQuest(q); return; }         // информационное письмо: «принять» = прочитать
@@ -1316,8 +1320,8 @@ function acceptQuest(id) {
 }
 function qTrack(type, val = 1) {
   for (const id in S.q.active) {
-    const a = S.q.active[id], st = QMAP[id].stages[a.stage]; if (!st || st.t !== type) continue;
-    if (type === 'combo') a.p = Math.max(a.p, val); else if (type === 'clean') a.p = val ? a.p + 1 : 0; else a.p += val;
+    const a = S.q.active[id], st = QMAP[id].stages[a.stage]; if (!st || (st.t !== type && !(type === 'clean' && st.t === 'cleanRun'))) continue;
+    if (type === 'combo') a.p = Math.max(a.p, val); else if (type === 'clean') a.p = val ? a.p + 1 : 0; else a.p += val;   // cleanRun идёт той же веткой: подряд с момента принятия
   }
 }
 function failQuest(id) {
@@ -1363,7 +1367,7 @@ function tickQuests(dt) {
   for (const id in S.q.cd) { S.q.cd[id] -= dt; if (S.q.cd[id] <= 0) delete S.q.cd[id]; }
   for (const id of Object.keys(S.q.active)) {
     const a = S.q.active[id], q = QMAP[id], st = q.stages[a.stage]; if (!st) continue;
-    { const v = qState(st); if (v != null) a.p = v; }
+    { const v = qProg(a, st); if (v != null) a.p = v; }
     a.t += dt;
     if (a.p >= a.need[a.stage] - 1e-9) {
       a.stage++;
@@ -2415,5 +2419,5 @@ addEventListener('beforeunload', save);
 window.__game = {
   begin, peekSave, toMenu, menu, S, get ST() { return ST; }, sheep, stations, stationState, sendToStation, context: () => context(), PEN, penDims, nearestReady, buySheep, addSheep, curSheepPrice, SHEEP_KINDS, leash, player, combo, buy, fetchToStation, interact, sell: acceptWool, acceptWool, E, META, enterFinal, exitFinal, finInteract, commitEnding, get inFinal() { return inFinal; }, setFree(v) { FREE = v; syncLockHint(); },
   mouse, get aimed() { return aimed; }, get hov() { return hov; }, camera, scene, renderer, openPanel, closePanel, openMail, closeMail, jump, OBJ, unread,
-  decor: () => ({ cube: DECOR, lp: LPX.decor, paths: PATH_RECTS }), get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
+  decor: () => ({ cube: DECOR, lp: LPX.decor, paths: PATH_RECTS }), applyLook, quests: { accept: acceptQuest, tick: tickQuests, track: qTrack }, get shopOpen() { return shopOpen; }, get mailOpen() { return mailOpen; }, LETTERS, get aff() { return aff; },
 };
