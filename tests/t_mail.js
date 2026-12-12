@@ -26,7 +26,7 @@ const { chromium } = require('playwright');
   await p.click('.mtab[data-tab="letters"]'); await p.waitForTimeout(200);
   ok('вкладка «Письма»: письма Администрации, без заданий', await p.evaluate(()=>/Назначение на объект АК45/.test(document.getElementById('mail-body').innerText) && !document.querySelector('#mail-body [data-q]') && !document.querySelector('#mail-body [data-d]')));
   // итог задания
-  await p.evaluate(()=>{ __game.closeMail(); S.q.offered.s1=true; acceptQuest('s1'); const a=S.q.active.s1; a.p=a.need[0]; tickQuests(0.01); }); await p.waitForTimeout(300);
+  await p.evaluate(()=>{ __game.closeMail(); S.q.offered.s1=true; acceptQuest('s1'); const a=S.q.active.s1; S.sheared+=a.need[0]; /* задание считает стрижки после принятия */ tickQuests(0.01); }); await p.waitForTimeout(300);
   await p.evaluate(()=>__game.openMail()); await p.waitForTimeout(300);
   await p.click('.mtab[data-tab="tasks"]'); await p.waitForTimeout(200);
   ok('новый итог даёт точку у «Задания и итоги»', /tasks:1/.test(await dots()), await dots());

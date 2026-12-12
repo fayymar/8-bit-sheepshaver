@@ -24,7 +24,7 @@ const { chromium } = require('playwright');
   ok('«Первая стрижка» по первой овце + всплывающая карточка', (await got())==='first' && await p.evaluate(()=>!!document.querySelector('#reward .ach-pop')));
   // настоящие стрижки через finishSheep: 5 чистых подряд, золотая
   const r = await p.evaluate(()=>{
-    const fake=(i,gold,clean)=>({ sheep: Object.assign(sheep[i], { golden: gold }), vox:{ g:new THREE.Group(), inst:{dispose(){}}, manual: clean?999:0, N:100, kindMult:1 }, x:0, z:0 });
+    const fake=(i,gold,clean)=>({ sheep: Object.assign(sheep[i], { golden: gold }), vox:{ g:new THREE.Group(), inst:{dispose(){}}, manual: clean?999:60, alive:0, N:100, kindMult:1 }, x:0, z:0 });
     for (let i=0;i<4;i++) finishSheep(fake(i,false,true)); const afterFour = !!S.ach.clean;
     finishSheep(fake(4,false,false)); const broken = S.stat.cleanRun===0;                   // нечистая стрижка обрывает серию
     for (let i=0;i<5;i++) finishSheep(fake(i%5,false,true));

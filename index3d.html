@@ -4525,7 +4525,7 @@ function autoShear(dt) {
 function finishSheep(st) {
   const sh = st.sheep, v = st.vox;
   // остаток (≤ 4%, у роботизированного стола ≤ 12%) не пропадает: «срезается сам» и идёт туда же, куда шла стрижка этой овцы
-  const manualMost = v.manual * 2 >= v.N - v.alive;
+  const manualMost = v.manual * 2 >= v.N - (v.alive || 0);
   if (v.hp) for (let i = 0; i < v.N; i++) if (v.hp[i] > 0) {
     const h = E.harvest(1 / v.N, lvl('weight'), v.golden), b = manualMost ? S.bag : S.hst;
     b.vol += h.vol; b.grams += h.grams; b.mu += h.mu; v.hp[i] = 0;
