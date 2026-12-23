@@ -1,0 +1,10 @@
+PASS pass: exit 0, expected 0
+PASS no_ok: exit 1, expected 1
+PASS no_start: exit 1, expected 1
+PASS wrong_version: exit 1, expected 1
+PASS wrong_platform: exit 1, expected 1
+PASS wrong_pipeline: exit 1, expected 1
+PASS console_error: exit 1, expected 1
+PASS exception: exit 1, expected 1
+PASS missing_file: exit 1, expected 1
+PASS missing_build: exit 2, expected 2

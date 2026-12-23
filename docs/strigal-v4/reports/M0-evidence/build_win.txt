@@ -1,0 +1,2 @@
+Initialize engine version: 6000.3.30f1 (2fdaaa454674)
+BUILD_RESULT StandaloneWindows64 Succeeded size=95617278 errors=0 time=00:01:12.0738107

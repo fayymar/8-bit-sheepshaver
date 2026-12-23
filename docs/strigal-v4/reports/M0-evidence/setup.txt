@@ -1,0 +1,3 @@
+Initialize engine version: 6000.3.30f1 (2fdaaa454674)
+FBX_IMPORT_OK SheepTest verts=360
+SETUP_OK pipeline=UniversalRenderPipelineAsset

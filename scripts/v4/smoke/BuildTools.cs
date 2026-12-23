@@ -12,8 +12,20 @@ public static class BuildTools
 {
     const string ScenePath = "Assets/Scenes/Smoke.unity";
 
+    static GameObject LoadTestModel()
+    {
+        var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/SheepTest.fbx");
+        if (model == null) throw new System.Exception("FBX_IMPORT_FAIL: model not loaded");
+        int verts = 0;
+        foreach (var f in model.GetComponentsInChildren<MeshFilter>()) if (f.sharedMesh != null) verts += f.sharedMesh.vertexCount;
+        if (verts == 0) throw new System.Exception("FBX_IMPORT_FAIL: no mesh vertices");
+        Debug.Log("FBX_IMPORT_OK " + model.name + " verts=" + verts);
+        return model;
+    }
+
     public static void Setup()
     {
+        var model = LoadTestModel();
         Directory.CreateDirectory("Assets/Scenes"); Directory.CreateDirectory("Assets/Settings");
         var rd = ScriptableObject.CreateInstance<UniversalRendererData>();
         AssetDatabase.CreateAsset(rd, "Assets/Settings/Renderer.asset");
@@ -29,10 +41,7 @@ public static class BuildTools
         var ground = GameObject.CreatePrimitive(PrimitiveType.Plane); ground.name = "Ground";
         var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")); mat.color = new Color(0.45f, 0.65f, 0.35f);
         AssetDatabase.CreateAsset(mat, "Assets/Settings/Grass.mat"); ground.GetComponent<Renderer>().sharedMaterial = mat;
-        var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/SheepTest.fbx");
-        GameObject inst;
-        if (model != null) { inst = (GameObject)PrefabUtility.InstantiatePrefab(model); Debug.Log("FBX_IMPORT_OK " + model.name + " meshes=" + model.GetComponentsInChildren<MeshFilter>().Length); }
-        else { inst = GameObject.CreatePrimitive(PrimitiveType.Sphere); Debug.LogError("FBX_IMPORT_MISSING"); }
+        var inst = (GameObject)PrefabUtility.InstantiatePrefab(model);
         inst.AddComponent<SmokeRuntime>();
         EditorSceneManager.SaveScene(sc, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
@@ -48,11 +57,12 @@ public static class BuildTools
         Debug.Log("BUILD_RESULT " + target + " " + rep.summary.result + " size=" + rep.summary.totalSize + " errors=" + rep.summary.totalErrors + " time=" + rep.summary.totalTime);
         if (rep.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
-    public static void BuildWindows() { Build(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, "../builds/win/StrigalSmoke.exe"); }
+    static string BuildDir => System.Environment.GetEnvironmentVariable("STRIGAL_BUILD_DIR") ?? "../builds";
+    public static void BuildWindows() { Build(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone, BuildDir + "/win/StrigalSmoke.exe"); }
     public static void BuildWeb()
     {
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         PlayerSettings.WebGL.decompressionFallback = false;
-        Build(BuildTarget.WebGL, BuildTargetGroup.WebGL, "../builds/web");
+        Build(BuildTarget.WebGL, BuildTargetGroup.WebGL, BuildDir + "/web");
     }
 }

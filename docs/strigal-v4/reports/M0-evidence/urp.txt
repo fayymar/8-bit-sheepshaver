@@ -1,0 +1,2 @@
+Initialize engine version: 6000.3.30f1 (2fdaaa454674)
+URP_ADDED com.unity.render-pipelines.universal@17.3.0

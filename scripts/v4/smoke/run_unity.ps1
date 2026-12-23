@@ -1,9 +1,17 @@
-param($method,$log,$version='6000.3.30f1',$project='D:\games\sheep_shaver\_sandbox_v4\lts\smoke',[switch]$create)
-$u="C:\Program Files\Unity\Hub\Editor\$version\Editor\Unity.exe"
-$logDir='D:\games\sheep_shaver\_sandbox_v4\logs'
-$sw=[Diagnostics.Stopwatch]::StartNew()
-$a=@('-batchmode','-nographics','-quit','-logFile',"$logDir\$log.log")
-if($create){$a+=@('-createProject',$project)}else{$a+=@('-projectPath',$project)}
-if($method){$a+=@('-executeMethod',$method)}
-$p=Start-Process $u -ArgumentList $a -Wait -PassThru
-"exit=$($p.ExitCode) sec=$([int]$sw.Elapsed.TotalSeconds)"
+# Запуск Unity в batchmode. Возвращает exit code самого Unity.
+param(
+    [Parameter(Mandatory)][string]$Project,
+    [Parameter(Mandatory)][string]$Log,
+    [string]$Method,
+    [string]$Version = '6000.3.30f1',
+    [switch]$Create
+)
+$u = "C:\Program Files\Unity\Hub\Editor\$Version\Editor\Unity.exe"
+if (-not (Test-Path $u)) { Write-Host "Unity $Version not found: $u"; exit 2 }
+$a = @('-batchmode', '-nographics', '-quit', '-logFile', "`"$Log`"")
+if ($Create) { $a += @('-createProject', "`"$Project`"") } else { $a += @('-projectPath', "`"$Project`"") }
+if ($Method) { $a += @('-executeMethod', $Method) }
+$sw = [Diagnostics.Stopwatch]::StartNew()
+$p = Start-Process $u -ArgumentList $a -Wait -PassThru
+Write-Host "unity exit=$($p.ExitCode) sec=$([int]$sw.Elapsed.TotalSeconds)"
+exit $p.ExitCode

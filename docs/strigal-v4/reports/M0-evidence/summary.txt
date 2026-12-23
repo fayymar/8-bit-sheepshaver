@@ -1,0 +1,16 @@
+unity=6000.3.30f1
+run=20261224-000831
+commit=ef105f54eb354676a450c020338469de51e2cadf
+uncommitted_changes=True
+blender_export: PASS
+create_project: PASS
+add_urp: PASS
+negative_fbx_missing: PASS
+negative_fbx_broken: PASS
+setup_scene: PASS
+build_windows: PASS
+run_windows_headless: PASS
+run_windows_gpu: PASS
+screenshot_windows: PASS
+build_web: PASS
+run_web: PASS

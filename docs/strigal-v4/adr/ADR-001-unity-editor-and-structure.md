@@ -1,5 +1,5 @@
 # ADR-001: версия Unity и структура проекта
-Статус: **approved** в части версии редактора и URP (решение владельца, 2026-12-23). Структура папок и имя ветки ниже отдельно не утверждались. Этап: M0 (STR4-M00-03/04).
+Статус: **approved** (владелец, 2026-12-23). Версия, URP, размещение в `unity/` и ветка. Этап: M0 (STR4-M00-03/04).
 
 ## Решение
 Разработка СТРИГАЛЬ V4 ведётся на **Unity 6000.3.30f1 LTS + URP** (URP 17.3.0, поставляется с редактором).
@@ -15,8 +15,8 @@
 
 ## Факты
 - Проект, созданный в 6000.6.12f1, в 6000.3.30f1 как есть не открывается (не найдены `com.unity.modules.physicscore2d`, `tetgen`, `timelinefoundation`). Производственный проект создаётся сразу в 6000.3.30f1.
-- Чистый проект в 6000.3.30f1: URP, импорт FBX и Windows-сборка проверены.
-- Web Build Support у 6000.3.30f1 на 2026-12-23 не установлен, Web smoke на этой версии не выполнен.
+- Чистый проект в 6000.3.30f1: URP, импорт FBX, сборка и запуск Windows проверены.
+- Web Build Support установлен владельцем; 2026-12-24 Web-сборка и запуск в 6000.3.30f1 проверены.
 
 ## Структура (из MASTER_PLAN, без изменений)
 ```
@@ -24,7 +24,7 @@ unity/            Unity-проект (Assets/Strigal/{Core,Economy,Gameplay,Worl
 art-src/          .blend и инструменты адаптации
 docs/strigal-v4/  пакет документов, ADR, отчёты, реестр источников
 scripts/v4/       smoke, сборка, симуляция, валидация
-builds/           вне Git (локальные сборки лучше держать вне репозитория, например D:\games\sheep_shaver\builds)
+D:\games\sheep_shaver\builds   локальные сборки, вне репозитория
 ```
 Legacy (`index.html`, `index3d.html`, `src/`, `tests/`, `tools/`) не меняется и не переносится. В `unity/` свой `.gitignore` (Library, Temp, Logs, Obj, Builds, UserSettings); `.meta`, Assets, Packages, ProjectSettings в Git. Корневой `.gitignore` и корневой `CLAUDE.md` не трогаем: правила V4 из пакета подключаются как `unity/CLAUDE.md` (scoped).
 

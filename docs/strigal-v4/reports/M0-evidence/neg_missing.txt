@@ -1,0 +1,2 @@
+Initialize engine version: 6000.3.30f1 (2fdaaa454674)
+Exception: FBX_IMPORT_FAIL: model not loaded

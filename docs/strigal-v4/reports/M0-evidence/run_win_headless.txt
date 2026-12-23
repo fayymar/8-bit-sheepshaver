@@ -1,0 +1,3 @@
+Initialize engine version: 6000.3.30f1 (2fdaaa454674)
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset verts=360 api=Null gpu=Null Device
+SMOKE_OK frames=120
