@@ -45,6 +45,8 @@ namespace Strigal.UI
             var dir = OutputDir();
             var web = Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("smoke=1");
             if (dir == null && !web) { enabled = false; yield break; }
+            // чужое окно может забрать фокус в любой момент проверки, ввод бота от этого не зависит
+            if (!web) UnityEngine.InputSystem.InputSystem.settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
             // числа в логе с точкой независимо от языка системы
             System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 
