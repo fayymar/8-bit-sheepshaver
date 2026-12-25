@@ -1,0 +1,455 @@
+using System.Collections.Generic;
+using System.IO;
+using Strigal.Core;
+using Strigal.Gameplay;
+using Strigal.UI;
+using Strigal.World;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+
+namespace Strigal.EditorTools
+{
+    /// <summary>Собирает сцену Farm.unity с нуля: graybox M1, свет, игрок, интерфейс. Метры, Y вверх.</summary>
+    public static class FarmBuilder
+    {
+        public const string ScenePath = "Assets/Strigal/World/Farm.unity";
+        const string Generated = "Assets/Strigal/Art/Generated/";
+        const string TableModel = "Assets/Strigal/Art/TABLE-01/TABLE-01.fbx";
+
+        static Material grass, meadow, dirt, wood, darkWood, plaster, roof, teal, cream, wool, dark, metal, leaves, skin, sleeve;
+        static Mesh cone, blob;
+        static GameRoot root;
+        static Font font;
+
+        [MenuItem("Strigal/Build Farm Scene")]
+        public static void Build()
+        {
+            Directory.CreateDirectory(Generated);
+            Directory.CreateDirectory("Assets/Strigal/Data");
+            AssetDatabase.Refresh();
+            SetupPipeline();
+            ProjectSettings();
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            Palette();
+            font = AssetDatabase.LoadAssetAtPath<Font>("Assets/Strigal/UI/Fonts/LiberationSans.ttf");
+            cone = Save(LowPolyMeshes.Cone(7), "Cone.asset");
+            blob = Save(LowPolyMeshes.Blob(0.035f), "Blob.asset");
+            Lighting();
+            root = new GameObject("Game").AddComponent<GameRoot>();
+            var farm = new GameObject("Farm").transform;
+            Ground(farm);
+            Pen(farm);
+            Table(farm);
+            Intake(farm);
+            Shop(farm);
+            Scenery(farm);
+            Player();
+
+            foreach (var r in farm.GetComponentsInChildren<Renderer>())
+                if (r.GetComponentInParent<PenGate>() == null) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            AssetDatabase.SaveAssets();
+            Debug.Log("FARM_OK table=" + (File.Exists(TableModel) ? "TABLE-01" : "placeholder") + " pipeline=" + GraphicsSettings.currentRenderPipeline.GetType().Name);
+        }
+
+        // ---------- проект ----------
+
+        static void ProjectSettings()
+        {
+            PlayerSettings.companyName = "Strigal";
+            PlayerSettings.productName = "Strigal";
+            PlayerSettings.bundleVersion = "0.1.0-m1";
+            PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.WebGL.template = "PROJECT:Strigal";
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled; // релизный формат решается в M17
+            PlayerSettings.WebGL.decompressionFallback = false;
+            QualitySettings.vSyncCount = 1;
+        }
+
+        static void SetupPipeline()
+        {
+            const string rendererPath = Generated + "Renderer.asset", assetPath = Generated + "URP.asset";
+            var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+            if (renderer == null) AssetDatabase.CreateAsset(renderer = ScriptableObject.CreateInstance<UniversalRendererData>(), rendererPath);
+            var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(assetPath);
+            if (urp == null) AssetDatabase.CreateAsset(urp = UniversalRenderPipelineAsset.Create(renderer), assetPath);
+            urp.shadowDistance = 45;
+            urp.shadowCascadeCount = 2;
+            urp.msaaSampleCount = 4;
+            var so = new SerializedObject(urp);
+            so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            so.FindProperty("m_MainLightShadowmapResolution").intValue = 2048;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(urp);
+            GraphicsSettings.defaultRenderPipeline = urp;
+            var level = QualitySettings.GetQualityLevel();
+            for (var i = 0; i < QualitySettings.names.Length; i++) { QualitySettings.SetQualityLevel(i, false); QualitySettings.renderPipeline = urp; }
+            QualitySettings.SetQualityLevel(level, false);
+        }
+
+        static void Palette()
+        {
+            grass = Mat("Grass", 0x8DB255); meadow = Mat("Meadow", 0x7AA24A); dirt = Mat("Dirt", 0xC9A66B);
+            wood = Mat("Wood", 0xB07A45); darkWood = Mat("DarkWood", 0x7A5230); plaster = Mat("Plaster", 0xE9DDC0);
+            roof = Mat("Roof", 0xB5532F); teal = Mat("Teal", 0x4F7F7A); cream = Mat("Cream", 0xF8F0DB);
+            wool = Mat("Wool", 0xF2EBDA); dark = Mat("Dark", 0x40352D); metal = Mat("Metal", 0x9AA3A6);
+            leaves = Mat("Leaves", 0x5E8C4A); skin = Mat("Glove", 0x9A7350); sleeve = Mat("Sleeve", 0x4B6B8A);
+        }
+
+        static Material Mat(string name, int rgb)
+        {
+            var path = Generated + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null) AssetDatabase.CreateAsset(m = new Material(Shader.Find("Universal Render Pipeline/Lit")), path);
+            m.color = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+            m.SetFloat("_Smoothness", 0f);
+            return m;
+        }
+
+        static T Save<T>(T asset, string file) where T : Object
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<T>(Generated + file);
+            if (existing == null) { AssetDatabase.CreateAsset(asset, Generated + file); return asset; }
+            asset.name = existing.name;
+            EditorUtility.CopySerialized(asset, existing);
+            return existing;
+        }
+
+        // ---------- кирпичики ----------
+
+        static Transform Group(string name, Transform parent, Vector3 pos, float yaw = 0)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.localPosition = pos;
+            t.localRotation = Quaternion.Euler(0, yaw, 0);
+            return t;
+        }
+
+        static Transform Box(string name, Transform parent, Vector3 pos, Vector3 size, Material mat, bool solid = true)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            if (!solid) Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = size;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go.transform;
+        }
+
+        static Transform Shape(string name, Mesh mesh, Transform parent, Vector3 pos, Vector3 size, Material mat)
+        {
+            var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos;
+            go.transform.localScale = size;
+            return go.transform;
+        }
+
+        static void Solid(Transform parent, Vector3 center, Vector3 size)
+        {
+            var c = parent.gameObject.AddComponent<BoxCollider>();
+            c.center = center;
+            c.size = size;
+        }
+
+        /// <summary>Забор из столбов и двух жердей; коллайдер сплошной, чтобы не пролезть между жердями.</summary>
+        static void Fence(Transform parent, Vector3 a, Vector3 b, float colliderHeight)
+        {
+            var length = Vector3.Distance(a, b);
+            var t = Group("Fence", parent, a);
+            t.localRotation = Quaternion.LookRotation(b - a);
+            var spans = Mathf.Max(1, Mathf.RoundToInt(length / 2f));
+            for (var i = 0; i <= spans; i++) Box("Post", t, new Vector3(0, 0.6f, length * i / spans), new Vector3(0.14f, 1.2f, 0.14f), darkWood, false);
+            foreach (var y in new[] { 0.45f, 0.9f }) Box("Rail", t, new Vector3(0, y, length / 2), new Vector3(0.06f, 0.13f, length), wood, false);
+            Solid(t, new Vector3(0, colliderHeight / 2, length / 2), new Vector3(0.14f, colliderHeight, length));
+        }
+
+        static void Sign(Transform parent, string stationId, Vector3 pos, float yaw, Vector2 size)
+        {
+            var t = Group("Sign", parent, pos, yaw);
+            Box("Board", t, Vector3.zero, new Vector3(size.x, size.y, 0.06f), darkWood, false);
+            var canvas = new GameObject("Label", typeof(Canvas)).GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var rect = canvas.GetComponent<RectTransform>();
+            rect.SetParent(t, false);
+            rect.localPosition = new Vector3(0, 0, -0.04f);
+            rect.localScale = Vector3.one * 0.004f;
+            rect.sizeDelta = size / 0.004f;
+            var text = new GameObject("Text", typeof(Text)).GetComponent<Text>();
+            text.rectTransform.SetParent(rect, false);
+            text.rectTransform.anchorMin = Vector2.zero;
+            text.rectTransform.anchorMax = Vector2.one;
+            text.rectTransform.sizeDelta = Vector2.zero;
+            text.font = font;
+            text.fontSize = Mathf.RoundToInt(size.y / 0.004f * 0.55f);
+            text.alignment = TextAnchor.MiddleCenter;
+            text.color = new Color(0.98f, 0.94f, 0.85f);
+            var label = t.gameObject.AddComponent<LocalizedLabel>();
+            label.root = root;
+            label.key = "station." + stationId + ".name";
+            label.label = text;
+        }
+
+        static T StationOn<T>(Transform t, string id) where T : Station
+        {
+            var s = t.gameObject.AddComponent<T>();
+            s.stationId = id;
+            return s;
+        }
+
+        // ---------- ферма ----------
+
+        static void Lighting()
+        {
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.transform.rotation = Quaternion.Euler(42, 35, 0);
+            sun.color = new Color(1f, 0.93f, 0.80f);
+            sun.intensity = 1.25f;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.75f;
+            RenderSettings.sun = sun;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.62f, 0.70f, 0.78f);
+            RenderSettings.ambientEquatorColor = new Color(0.60f, 0.58f, 0.50f);
+            RenderSettings.ambientGroundColor = new Color(0.36f, 0.36f, 0.26f);
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = new Color(0.81f, 0.89f, 0.92f);
+            RenderSettings.fogStartDistance = 30;
+            RenderSettings.fogEndDistance = 90;
+        }
+
+        static void Ground(Transform farm)
+        {
+            var t = Group("Ground", farm, Vector3.zero);
+            Box("Meadow", t, new Vector3(0, -0.55f, 0), new Vector3(160, 1, 160), meadow, false);
+            Box("Yard", t, new Vector3(0, -0.5f, 1), new Vector3(40, 1, 32), grass);
+            void Path(string name, float x, float z, float w, float l) => Box(name, t, new Vector3(x, 0.01f, z), new Vector3(w, 0.02f, l), dirt, false);
+            Path("PathMain", 0, -3.4f, 1.8f, 15);
+            Path("PathPen", -2.5f, 4, 5, 1.6f);
+            Path("PathIntake", 4.6f, 4, 9.2f, 1.6f);
+            Path("PathIntakeDoor", 9, 5, 1.8f, 3.6f);
+            Path("PathShop", 3.8f, -3, 6, 1.6f);
+            // граница участка
+            Vector3 sw = new Vector3(-17, 0, -13), se = new Vector3(17, 0, -13), ne = new Vector3(17, 0, 15), nw = new Vector3(-17, 0, 15);
+            Fence(t, sw, se, 3); Fence(t, se, ne, 3); Fence(t, ne, nw, 3); Fence(t, nw, sw, 3);
+        }
+
+        static void Pen(Transform farm)
+        {
+            var t = Group("Pen", farm, Vector3.zero);
+            Vector3 sw = new Vector3(-13, 0, 1), se = new Vector3(-5, 0, 1), ne = new Vector3(-5, 0, 7), nw = new Vector3(-13, 0, 7);
+            Fence(t, sw, se, 1.6f); Fence(t, ne, nw, 1.6f); Fence(t, nw, sw, 1.6f);
+            Fence(t, se, new Vector3(-5, 0, 3.2f), 1.6f); Fence(t, new Vector3(-5, 0, 4.8f), ne, 1.6f);
+            Box("Straw", t, new Vector3(-9, 0.01f, 4), new Vector3(7.6f, 0.02f, 5.6f), dirt, false);
+            Box("Trough", t, new Vector3(-12.3f, 0.25f, 5.6f), new Vector3(0.6f, 0.5f, 1.6f), darkWood);
+
+            var gate = Group("Gate", t, new Vector3(-5, 0, 3.27f));
+            var station = StationOn<PenGate>(gate, StationIds.Pen);
+            station.hinge = Group("Hinge", gate, Vector3.zero);
+            foreach (var y in new[] { 0.3f, 0.65f, 1.0f }) Box("Bar", station.hinge, new Vector3(0, y, 0.73f), new Vector3(0.06f, 0.12f, 1.44f), cream, false);
+            foreach (var z in new[] { 0.06f, 1.4f }) Box("Stile", station.hinge, new Vector3(0, 0.65f, z), new Vector3(0.08f, 0.9f, 0.1f), cream, false);
+            var brace = Box("Brace", station.hinge, new Vector3(0, 0.65f, 0.73f), new Vector3(0.05f, 0.1f, 1.45f), cream, false);
+            brace.localRotation = Quaternion.Euler(-27, 0, 0);
+            station.leaf = station.hinge.gameObject.AddComponent<BoxCollider>();
+            station.leaf.center = new Vector3(0, 0.8f, 0.73f);
+            station.leaf.size = new Vector3(0.1f, 1.6f, 1.46f);
+            station.doorway = new Bounds(new Vector3(-5.7f, 1, 4), new Vector3(2.3f, 2, 2.2f));
+            Box("SignPost", t, new Vector3(-4.95f, 1.1f, 5.6f), new Vector3(0.12f, 2.2f, 0.12f), darkWood, false);
+            Sign(t, StationIds.Pen, new Vector3(-4.85f, 1.95f, 5.6f), -90, new Vector2(1.3f, 0.42f));
+
+            Sheep(t, new Vector3(-11, 0, 2.6f), 30); Sheep(t, new Vector3(-10.2f, 0, 5.6f), 110); Sheep(t, new Vector3(-11.6f, 0, 4.2f), 75);
+            Sheep(t, new Vector3(-8.4f, 0, 2.2f), -40); Sheep(t, new Vector3(-8.2f, 0, 5.9f), 160);
+        }
+
+        /// <summary>Неподвижная овца-заглушка из примитивов. Логика стада появится в M2.</summary>
+        static void Sheep(Transform parent, Vector3 pos, float yaw)
+        {
+            var t = Group("SheepPlaceholder", parent, pos, yaw);
+            Shape("Body", blob, t, new Vector3(0, 0.62f, 0), new Vector3(0.72f, 0.68f, 1.05f), wool);
+            Shape("Head", blob, t, new Vector3(0, 0.80f, 0.58f), new Vector3(0.28f, 0.34f, 0.42f), dark).localRotation = Quaternion.Euler(20, 0, 0);
+            Shape("Tuft", blob, t, new Vector3(0, 0.98f, 0.47f), new Vector3(0.32f, 0.2f, 0.28f), wool);
+            foreach (var x in new[] { -1, 1 })
+            {
+                Box("Ear", t, new Vector3(0.19f * x, 0.86f, 0.5f), new Vector3(0.16f, 0.05f, 0.09f), dark, false).localRotation = Quaternion.Euler(0, 0, -20 * x);
+                foreach (var z in new[] { -0.28f, 0.28f }) Box("Leg", t, new Vector3(0.18f * x, 0.18f, z), new Vector3(0.1f, 0.36f, 0.1f), dark, false);
+            }
+            Solid(t, new Vector3(0, 0.6f, 0.08f), new Vector3(0.7f, 1.2f, 1.2f));
+        }
+
+        static void Table(Transform farm)
+        {
+            var t = Group("ShearingPlace", farm, new Vector3(0, 0, 7));
+            Box("Deck", t, new Vector3(0, 0.03f, 0), new Vector3(4.4f, 0.06f, 3.4f), wood);
+            foreach (var x in new[] { -2f, 2f }) foreach (var z in new[] { -1.5f, 1.5f }) Box("Post", t, new Vector3(x, 1.35f, z), new Vector3(0.16f, 2.7f, 0.16f), darkWood);
+            Box("Roof", t, new Vector3(0, 2.8f, 0), new Vector3(4.9f, 0.12f, 4.0f), roof, false).localRotation = Quaternion.Euler(-6, 0, 0);
+            Sign(t, StationIds.Table, new Vector3(0, 2.35f, -1.62f), 0, new Vector2(2.2f, 0.42f));
+
+            var table = Group("Table", t, new Vector3(0, 0.06f, 0.1f));
+            StationOn<Station>(table, StationIds.Table);
+            var model = ImportTable();
+            if (model != null) ((GameObject)PrefabUtility.InstantiatePrefab(model)).transform.SetParent(table, false);
+            else
+            {
+                // заглушка по размерам TABLE-01 (1,2 × 1,23 × 0,6 м)
+                Box("Top", table, new Vector3(0, 0.62f, 0), new Vector3(1.2f, 0.08f, 0.6f), wood, false);
+                foreach (var x in new[] { -0.52f, 0.52f }) Box("Leg", table, new Vector3(x, 0.29f, 0), new Vector3(0.08f, 0.58f, 0.5f), darkWood, false);
+            }
+            Solid(table, new Vector3(0, 0.62f, 0), new Vector3(1.2f, 1.23f, 0.6f));
+        }
+
+        /// <summary>Цвет из FBX в URP ненадёжен (в M0 терялся), поэтому материалы модели явно связаны с нашими.</summary>
+        static GameObject ImportTable()
+        {
+            if (!File.Exists(TableModel)) return null;
+            var importer = (ModelImporter)AssetImporter.GetAtPath(TableModel);
+            importer.bakeAxisConversion = true;
+            importer.importAnimation = false;
+            importer.importCameras = importer.importLights = false;
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "wood"), Mat("TableWood", 0xC8A476));
+            importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), "iron"), Mat("TableIron", 0x73817E));
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<GameObject>(TableModel);
+        }
+
+        static void Intake(Transform farm)
+        {
+            var t = Group("Intake", farm, new Vector3(9, 0, 9));
+            Box("Building", t, new Vector3(0, 1.5f, 0), new Vector3(4.6f, 3f, 3.2f), teal);
+            Box("Roof", t, new Vector3(0, 3.1f, 0), new Vector3(5f, 0.22f, 3.6f), dark, false);
+            Box("Window", t, new Vector3(0, 1.62f, -1.61f), new Vector3(2.2f, 1f, 0.06f), dark, false);
+            Box("Frame", t, new Vector3(0, 2.17f, -1.64f), new Vector3(2.4f, 0.1f, 0.1f), cream, false);
+            Box("Pipe", t, new Vector3(1.6f, 3.8f, 0.8f), new Vector3(0.4f, 1.4f, 0.4f), metal, false);
+            foreach (var x in new[] { -1.9f, 1.9f }) Box("Stripe", t, new Vector3(x, 1.5f, -1.62f), new Vector3(0.14f, 3f, 0.05f), cream, false);
+            var counter = Group("Counter", t, new Vector3(0, 0, -1.95f));
+            StationOn<Station>(counter, StationIds.Intake);
+            Box("Body", counter, new Vector3(0, 0.45f, 0), new Vector3(2.4f, 0.9f, 0.6f), metal, false);
+            Box("Top", counter, new Vector3(0, 0.95f, 0), new Vector3(2.6f, 0.1f, 0.75f), cream, false);
+            Solid(counter, new Vector3(0, 1.05f, 0.05f), new Vector3(2.6f, 2.1f, 0.7f));
+            Sign(t, StationIds.Intake, new Vector3(0, 2.6f, -1.68f), 0, new Vector2(3.2f, 0.55f));
+        }
+
+        static void Shop(Transform farm)
+        {
+            var t = Group("Shop", farm, new Vector3(9.4f, 0, -3), 90); // фасад смотрит на дорожку (−X)
+            Box("Building", t, new Vector3(0, 1.35f, 0), new Vector3(4.4f, 2.7f, 3f), plaster);
+            foreach (var s in new[] { -1, 1 })
+                Box("Roof", t, new Vector3(1.2f * s, 3.05f, 0), new Vector3(2.85f, 0.14f, 3.5f), roof, false).localRotation = Quaternion.Euler(0, 0, -28 * s);
+            Box("Gable", t, new Vector3(0, 2.9f, 0), new Vector3(2.4f, 0.6f, 2.9f), plaster, false);
+            Box("Shelf", t, new Vector3(0, 1.55f, -1.51f), new Vector3(2.6f, 0.95f, 0.06f), dark, false);
+            for (var i = 0; i < 6; i++)
+                Box("Awning", t, new Vector3(-1.25f + i * 0.5f, 2.13f, -1.85f), new Vector3(0.5f, 0.06f, 0.9f), i % 2 == 0 ? roof : cream, false).localRotation = Quaternion.Euler(-18, 0, 0);
+            var counter = Group("Counter", t, new Vector3(0, 0, -1.85f));
+            StationOn<Station>(counter, StationIds.Shop);
+            Box("Body", counter, new Vector3(0, 0.45f, 0), new Vector3(2.8f, 0.9f, 0.5f), wood, false);
+            Box("Top", counter, new Vector3(0, 0.95f, 0), new Vector3(3f, 0.1f, 0.7f), darkWood, false);
+            Solid(counter, new Vector3(0, 1f, 0.05f), new Vector3(3f, 2f, 0.7f));
+            Sign(t, StationIds.Shop, new Vector3(0, 2.6f, -1.56f), 0, new Vector2(2f, 0.45f));
+        }
+
+        static void Scenery(Transform farm)
+        {
+            var t = Group("Scenery", farm, Vector3.zero);
+            // деревья за забором: не мешают ходить
+            var spots = new List<Vector3>();
+            for (var i = 0; i < 26; i++)
+            {
+                var a = i * Mathf.PI * 2 / 26 + Mathf.Sin(i * 5.3f) * 0.08f;
+                var r = 1.25f + 0.22f * Mathf.Abs(Mathf.Sin(i * 2.7f));
+                spots.Add(new Vector3(Mathf.Cos(a) * 19 * r, -0.05f, 1 + Mathf.Sin(a) * 16.5f * r));
+            }
+            for (var i = 0; i < spots.Count; i++)
+            {
+                var tree = Group("Tree", t, spots[i], i * 47);
+                var h = 0.9f + 0.35f * Mathf.Abs(Mathf.Sin(i * 1.9f));
+                tree.localScale = Vector3.one * h;
+                Box("Trunk", tree, new Vector3(0, 0.6f, 0), new Vector3(0.35f, 1.2f, 0.35f), darkWood, false);
+                Shape("Crown", cone, tree, new Vector3(0, 1f, 0), new Vector3(1.6f, 2.4f, 1.6f), leaves);
+                Shape("Crown", cone, tree, new Vector3(0, 2.3f, 0), new Vector3(1.15f, 2f, 1.15f), leaves);
+            }
+            foreach (var p in new[] { new Vector3(-4, 0, -5), new Vector3(4.5f, 0, 10.5f), new Vector3(-9, 0, -7) })
+                Shape("Bush", blob, t, p + Vector3.up * 0.3f, new Vector3(1.5f, 1f, 1.3f), leaves);
+        }
+
+        // ---------- игрок ----------
+
+        static void Player()
+        {
+            const string tuningPath = "Assets/Strigal/Data/PlayerTuning.asset";
+            var tuning = AssetDatabase.LoadAssetAtPath<PlayerTuning>(tuningPath);
+            if (tuning == null) AssetDatabase.CreateAsset(tuning = ScriptableObject.CreateInstance<PlayerTuning>(), tuningPath);
+
+            var session = root.gameObject.AddComponent<PlaySession>();
+            var go = new GameObject("Player") { tag = "Player", layer = 2 };
+            go.transform.position = new Vector3(0, 0.05f, -10);
+            var body = go.AddComponent<CharacterController>();
+            body.height = 1.75f; body.center = new Vector3(0, 0.9f, 0); body.radius = 0.3f; body.stepOffset = 0.3f; body.skinWidth = 0.03f; body.minMoveDistance = 0;
+            var player = go.AddComponent<PlayerController>();
+            player.root = root; player.session = session; player.tuning = tuning;
+
+            var cam = new GameObject("Head", typeof(Camera), typeof(AudioListener)) { tag = "MainCamera" };
+            cam.transform.SetParent(go.transform, false);
+            cam.transform.localPosition = new Vector3(0, 1.65f, 0);
+            var camera = cam.GetComponent<Camera>();
+            camera.fieldOfView = 65; camera.nearClipPlane = 0.05f; camera.farClipPlane = 120;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = RenderSettings.fogColor;
+            player.head = cam.transform;
+            Hand(cam.transform);
+
+            var interactor = go.AddComponent<Interactor>();
+            interactor.root = root; interactor.session = session; interactor.player = player;
+            var hud = new GameObject("Hud").AddComponent<Hud>();
+            hud.root = root; hud.session = session; hud.player = player; hud.interactor = interactor; hud.font = font;
+
+            var probe = hud.gameObject.AddComponent<SmokeProbe>();
+            probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud;
+            var views = new GameObject("Viewpoints").transform;
+            Transform View(string name, Vector3 pos, float yaw, float pitch)
+            {
+                var v = Group(name, views, pos);
+                v.localRotation = Quaternion.Euler(pitch, yaw, 0);
+                return v;
+            }
+            probe.viewpoints = new[]
+            {
+                View("entry", new Vector3(0, 0.05f, -10), 0, 2), View("pen", new Vector3(-3, 0.05f, 4), -90, 20),
+                View("table", new Vector3(0, 0.1f, 5.3f), 0, 28), View("intake", new Vector3(9, 0.05f, 5), 0, 8),
+                View("shop", new Vector3(5.6f, 0.05f, -3), 90, 8),
+            };
+        }
+
+        /// <summary>Временная рука в перчатке с овечьими ножницами. Без коллайдеров и теней.</summary>
+        static void Hand(Transform head)
+        {
+            var t = Group("HandPlaceholder", head, new Vector3(0.25f, -0.25f, 0.5f));
+            t.localScale = Vector3.one * 0.72f;
+            t.localRotation = Quaternion.Euler(-8, -14, 0);
+            var arm = Box("Sleeve", t, new Vector3(0.03f, -0.05f, -0.24f), new Vector3(0.1f, 0.1f, 0.3f), sleeve, false);
+            arm.localRotation = Quaternion.Euler(-10, -8, 0);
+            Shape("Glove", blob, t, new Vector3(0, -0.01f, -0.04f), new Vector3(0.11f, 0.1f, 0.15f), skin);
+            Shape("Thumb", blob, t, new Vector3(-0.05f, 0.025f, 0f), new Vector3(0.04f, 0.045f, 0.09f), skin);
+            foreach (var s in new[] { -1, 1 })
+            {
+                Box("Grip", t, new Vector3(0.022f * s, 0.03f, 0.07f), new Vector3(0.012f, 0.022f, 0.16f), dark, false).localRotation = Quaternion.Euler(0, 6 * s, 0);
+                Box("Blade", t, new Vector3(0.014f * s, 0.03f, 0.22f), new Vector3(0.006f, 0.034f, 0.18f), metal, false).localRotation = Quaternion.Euler(0, -7 * s, 0);
+            }
+            foreach (var r in t.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+    }
+}

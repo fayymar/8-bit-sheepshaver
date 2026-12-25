@@ -1,0 +1,7 @@
+{
+  "name": "Strigal.Core",
+  "rootNamespace": "Strigal.Core",
+  "references": [],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

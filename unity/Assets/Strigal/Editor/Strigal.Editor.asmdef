@@ -1,0 +1,8 @@
+{
+  "name": "Strigal.EditorTools",
+  "rootNamespace": "Strigal.EditorTools",
+  "references": ["Strigal.Core", "Strigal.Gameplay", "Strigal.World", "Strigal.UI", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "UnityEngine.UI"],
+  "autoReferenced": true,
+  "noEngineReferences": false,
+  "includePlatforms": ["Editor"]
+}

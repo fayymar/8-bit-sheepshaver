@@ -1,0 +1,7 @@
+{
+  "name": "Strigal.World",
+  "rootNamespace": "Strigal.World",
+  "references": ["Strigal.Core", "Strigal.Gameplay", "UnityEngine.UI"],
+  "autoReferenced": true,
+  "noEngineReferences": false
+}

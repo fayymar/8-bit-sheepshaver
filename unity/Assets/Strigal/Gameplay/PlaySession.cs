@@ -1,0 +1,83 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Strigal.Gameplay
+{
+    public enum PlayState { Paused, Requesting, Playing }
+
+    /// <summary>
+    /// Пауза и захват курсора. Играть можно только с захваченным курсором; захват просит только клик по кнопке.
+    /// Esc, потеря фокуса и отказ браузера ведут в паузу, ввод игры при этом выключен и сброшен.
+    /// </summary>
+    [DefaultExecutionOrder(-50)]
+    public sealed class PlaySession : MonoBehaviour
+    {
+        const float RequestTimeout = 1.5f;
+
+        public ICursorLock CursorLock = new SystemCursorLock();
+        public PlayState State { get; private set; } = PlayState.Paused;
+        public bool Started { get; private set; }
+        public bool LockFailed { get; private set; }
+        public event Action Changed;
+
+        public InputAction Move { get; private set; }
+        public InputAction Look { get; private set; }
+        public InputAction Interact { get; private set; }
+        InputActionMap player;
+        InputAction pause;
+        float requestedAt;
+
+        void Awake()
+        {
+            player = new InputActionMap("Player");
+            Move = player.AddAction("Move", InputActionType.Value);
+            Move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w").With("Down", "<Keyboard>/s")
+                .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
+            Look = player.AddAction("Look", InputActionType.PassThrough, "<Mouse>/delta");
+            Interact = player.AddAction("Interact", InputActionType.Button, "<Keyboard>/e");
+            pause = player.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
+        }
+
+        void OnDestroy() => player.Dispose();
+
+        /// <summary>Вызывать только из обработчика клика.</summary>
+        public void RequestPlay()
+        {
+            if (State != PlayState.Paused) return;
+            LockFailed = false;
+            requestedAt = Time.unscaledTime;
+            CursorLock.Request();
+            Set(PlayState.Requesting);
+        }
+
+        public void Pause()
+        {
+            if (State == PlayState.Paused) return;
+            player.Disable();
+            // отпускание клавиши вне окна до игры не дойдёт, поэтому сбрасываем устройства
+            if (Keyboard.current != null) InputSystem.ResetDevice(Keyboard.current);
+            CursorLock.Release();
+            Set(PlayState.Paused);
+        }
+
+        void Set(PlayState s) { State = s; Changed?.Invoke(); }
+
+        void Update()
+        {
+            if (State == PlayState.Requesting)
+            {
+                if (CursorLock.IsLocked)
+                {
+                    Started = true;
+                    player.Enable();
+                    Set(PlayState.Playing);
+                }
+                else if (Time.unscaledTime - requestedAt > RequestTimeout) { LockFailed = true; Pause(); }
+            }
+            else if (State == PlayState.Playing && (pause.WasPressedThisFrame() || !CursorLock.IsLocked)) Pause();
+        }
+
+        void OnApplicationFocus(bool focused) { if (!focused) Pause(); }
+    }
+}

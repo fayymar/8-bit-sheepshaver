@@ -1,0 +1,7 @@
+{
+  "name": "Strigal.Economy",
+  "rootNamespace": "Strigal.Economy",
+  "references": ["Strigal.Core"],
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

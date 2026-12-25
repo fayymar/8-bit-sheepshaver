@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "balanceVersion": "m1-stub",
+  "coins": 9007199254740993,
+  "coinRemainderMilli": 250,
+  "factGrams": 100000000000,
+  "creditedGrams": 9223372036854775807,
+  "stationsUsed": [
+    "pen_main",
+    "shop_main",
+    "unknown_future_station"
+  ]
+}

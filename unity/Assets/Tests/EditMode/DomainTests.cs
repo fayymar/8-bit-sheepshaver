@@ -1,0 +1,218 @@
+using System;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using Strigal.Core;
+using Strigal.Economy;
+
+namespace Strigal.Tests.EditMode
+{
+    public class LedgerTests
+    {
+        const long Above2To53 = 9007199254740993; // 2^53 + 1, в double не представимо
+
+        [Test] public void Deliver_KeepsExactValuesAbove2To53()
+        {
+            var s = new SaveData { Coins = Above2To53, FactGrams = Above2To53, CreditedGrams = Above2To53 };
+            new Ledger(s).Deliver(1000, 1, 1);
+            Assert.AreEqual(Above2To53 + 1, s.Coins);
+            Assert.AreEqual(Above2To53 + 1000, s.FactGrams);
+            Assert.AreEqual(Above2To53 + 1000, s.CreditedGrams);
+        }
+
+        [Test] public void Deliver_ReachesCampaignGoal()
+        {
+            var s = new SaveData();
+            new Ledger(s).Deliver(200_000_000, 50, 500); // 200 т × 500 = 100 000 т
+            Assert.AreEqual(100_000_000_000, s.CreditedGrams);
+            Assert.AreEqual(200_000_000, s.FactGrams);
+            Assert.AreEqual(10_000_000, s.Coins);
+        }
+
+        [Test] public void Deliver_SplittingBatchDoesNotChangeIncome()
+        {
+            var whole = new SaveData();
+            new Ledger(whole).Deliver(9999, 7, 5);
+            var split = new SaveData();
+            var ledger = new Ledger(split);
+            for (var i = 0; i < 9999; i++) ledger.Deliver(1, 7, 5);
+            Assert.AreEqual(whole.Coins, split.Coins);
+            Assert.AreEqual(whole.CoinRemainderMilli, split.CoinRemainderMilli);
+            Assert.AreEqual(whole.CreditedGrams, split.CreditedGrams);
+        }
+
+        [TestCase(long.MaxValue, 2, 1, 0, TestName = "Overflow_PriceProduct")]
+        [TestCase(long.MaxValue / 2, 1, 3, 0, TestName = "Overflow_CreditProduct")]
+        [TestCase(1000, 1, 1, long.MaxValue, TestName = "Overflow_Sum")]
+        public void Deliver_OverflowThrowsAndChangesNothing(long grams, long price, long k, long start)
+        {
+            var s = new SaveData { Coins = start, FactGrams = start, CreditedGrams = start, CoinRemainderMilli = 1 };
+            Assert.Throws<OverflowException>(() => new Ledger(s).Deliver(grams, price, k));
+            Assert.AreEqual((start, start, start, 1L), (s.Coins, s.FactGrams, s.CreditedGrams, s.CoinRemainderMilli));
+        }
+
+        [Test] public void Spend_NeverGoesNegative()
+        {
+            var s = new SaveData { Coins = 10 };
+            Assert.IsFalse(new Ledger(s).TrySpend(11));
+            Assert.IsTrue(new Ledger(s).TrySpend(10));
+            Assert.AreEqual(0, s.Coins);
+        }
+    }
+
+    public class SaveTests
+    {
+        const string Fixture = "Assets/Tests/EditMode/Fixtures/save_v1.json";
+        string dir;
+        SaveService saves;
+
+        [SetUp] public void SetUp()
+        {
+            dir = Path.Combine(Path.GetTempPath(), "strigal-test-" + Guid.NewGuid().ToString("N"));
+            saves = new SaveService(dir);
+        }
+        [TearDown] public void TearDown() { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+
+        void WriteMain(string text) { Directory.CreateDirectory(dir); File.WriteAllText(saves.MainPath, text); }
+        static SaveData Coins(long n) => new SaveData { Coins = n };
+        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
+
+        [Test] public void RoundTrip_LargeNumbersAreExact()
+        {
+            var d = new SaveData { Coins = long.MaxValue, CoinRemainderMilli = 999, FactGrams = 9007199254740993, CreditedGrams = 100_000_000_000 };
+            d.StationsUsed.Add(StationIds.Pen);
+            Assert.IsTrue(saves.Save(d));
+            var r = saves.Load();
+            Assert.AreEqual(SaveState.Ok, r.State);
+            Assert.AreEqual(long.MaxValue, r.Data.Coins);
+            Assert.AreEqual(999, r.Data.CoinRemainderMilli);
+            Assert.AreEqual(9007199254740993, r.Data.FactGrams);
+            Assert.AreEqual(100_000_000_000, r.Data.CreditedGrams);
+            CollectionAssert.AreEqual(new[] { StationIds.Pen }, r.Data.StationsUsed);
+        }
+
+        [Test] public void FixtureV1_LoadsAndReencodesIdentically()
+        {
+            var text = File.ReadAllText(Fixture).Replace("\r\n", "\n");
+            var d = SaveCodec.Decode(text);
+            Assert.AreEqual(9007199254740993, d.Coins);
+            Assert.AreEqual(long.MaxValue, d.CreditedGrams);
+            Assert.IsTrue(d.StationsUsed.Contains("unknown_future_station"));
+            Assert.AreEqual(text, SaveCodec.Encode(d));
+        }
+
+        [Test] public void MissingSave_IsReported() => Assert.AreEqual(SaveState.Missing, saves.Load().State);
+
+        [Test] public void SecondSave_KeepsPreviousAsBackup()
+        {
+            saves.Save(Coins(1)); saves.Save(Coins(2));
+            Assert.AreEqual(2, saves.Load().Data.Coins);
+            Assert.AreEqual(1, SaveCodec.Decode(File.ReadAllText(saves.BackupPath)).Coins);
+            Assert.IsFalse(File.Exists(saves.MainPath + ".tmp"));
+        }
+
+        [Test] public void InterruptedWrite_LeavesPreviousSaveUsable()
+        {
+            saves.Save(Coins(1));
+            File.WriteAllText(saves.MainPath + ".tmp", "{ \"schemaVer");
+            Assert.AreEqual(1, saves.Load().Data.Coins);
+            Assert.IsTrue(saves.Save(Coins(2)));
+            Assert.AreEqual(2, saves.Load().Data.Coins);
+        }
+
+        [Test] public void MissingMain_LoadsBackup()
+        {
+            saves.Save(Coins(1)); saves.Save(Coins(2));
+            File.Delete(saves.MainPath);
+            var r = saves.Load();
+            Assert.AreEqual((SaveState.Backup, 1L), (r.State, r.Data.Coins));
+        }
+
+        [Test] public void CorruptMain_LoadsBackup_AndIsNotOverwrittenSilently()
+        {
+            saves.Save(Coins(1)); saves.Save(Coins(2));
+            WriteMain("{ broken");
+            var r = saves.Load();
+            Assert.AreEqual((SaveState.Backup, 1L), (r.State, r.Data.Coins));
+            Assert.IsFalse(saves.Save(Coins(3)));
+            Assert.AreEqual("{ broken", File.ReadAllText(saves.MainPath));
+
+            saves.SetAside();
+            Assert.IsTrue(saves.Save(Coins(3)));
+            Assert.AreEqual(3, saves.Load().Data.Coins);
+            Assert.AreEqual("{ broken", File.ReadAllText(saves.MainPath + ".aside-1"));
+            Assert.AreEqual(1, SaveCodec.Decode(File.ReadAllText(saves.BackupPath)).Coins);
+        }
+
+        [Test] public void NewerSave_IsNotLoadedOrOverwritten()
+        {
+            WriteMain(NewerJson());
+            var r = saves.Load();
+            Assert.AreEqual(SaveState.Newer, r.State);
+            Assert.IsNull(r.Data);
+            Assert.IsFalse(saves.Save(Coins(1)));
+            Assert.AreEqual(NewerJson(), File.ReadAllText(saves.MainPath));
+        }
+
+        [Test] public void NewerBackup_IsProtectedToo()
+        {
+            saves.Save(Coins(1));
+            File.WriteAllText(saves.BackupPath, NewerJson());
+            Assert.IsFalse(saves.Save(Coins(2)));
+            Assert.AreEqual(NewerJson(), File.ReadAllText(saves.BackupPath));
+        }
+
+        [TestCase("", TestName = "Corrupt_Empty")]
+        [TestCase("[]", TestName = "Corrupt_NotObject")]
+        [TestCase("{}", TestName = "Corrupt_NoFields")]
+        [TestCase("FIXTURE:9007199254740993>1.5", TestName = "Corrupt_Fraction")]
+        [TestCase("FIXTURE:9007199254740993>1e3", TestName = "Corrupt_Exponent")]
+        [TestCase("FIXTURE:9007199254740993>-1", TestName = "Corrupt_Negative")]
+        [TestCase("FIXTURE:9223372036854775807>9223372036854775808", TestName = "Corrupt_OutOfLongRange")]
+        [TestCase("FIXTURE:9007199254740993>\"5\"", TestName = "Corrupt_WrongType")]
+        public void CorruptSave_IsRejected(string text)
+        {
+            if (text.StartsWith("FIXTURE:"))
+            {
+                var edit = text.Substring(8).Split('>');
+                text = File.ReadAllText(Fixture).Replace(edit[0], edit[1]);
+            }
+            WriteMain(text);
+            Assert.AreEqual(SaveState.Corrupt, saves.Load().State);
+            Assert.IsFalse(saves.Save(Coins(1)));
+            Assert.AreEqual(text, File.ReadAllText(saves.MainPath));
+        }
+    }
+
+    public class LocalizationTests
+    {
+        const string Dir = "Assets/Strigal/Localization/Resources/Localization/";
+
+        [Test] public void AllLanguagesHaveSameNonEmptyKeysAndPlaceholders()
+        {
+            var ru = Localizer.ParseTable(File.ReadAllText(Dir + "ru.json"));
+            foreach (var lang in Localizer.Languages)
+            {
+                var t = Localizer.ParseTable(File.ReadAllText(Dir + lang + ".json"));
+                CollectionAssert.AreEquivalent(ru.Keys, t.Keys, lang);
+                foreach (var kv in t)
+                {
+                    Assert.IsNotEmpty(kv.Value, lang + ":" + kv.Key);
+                    for (var i = 0; i < 6; i++) Assert.AreEqual(ru[kv.Key].Contains("{" + i + "}"), kv.Value.Contains("{" + i + "}"), lang + ":" + kv.Key);
+                }
+            }
+        }
+
+        [Test] public void KeysUsedInCodeExist()
+        {
+            var ru = Localizer.ParseTable(File.ReadAllText(Dir + "ru.json"));
+            foreach (var id in StationIds.All) Assert.Contains("station." + id + ".name", ru.Keys);
+            foreach (var s in Enum.GetNames(typeof(SaveState))) Assert.Contains("save." + s, ru.Keys);
+            var used = Directory.GetFiles("Assets/Strigal", "*.cs", SearchOption.AllDirectories)
+                .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(File.ReadAllText(f), "\"((?:menu|save|station|debug|prompt)\\.[A-Za-z0-9_.]*[A-Za-z0-9_])\"").Cast<System.Text.RegularExpressions.Match>())
+                .Select(m => m.Groups[1].Value).Distinct().ToList();
+            Assert.IsNotEmpty(used);
+            foreach (var key in used) Assert.Contains(key, ru.Keys);
+        }
+    }
+}
