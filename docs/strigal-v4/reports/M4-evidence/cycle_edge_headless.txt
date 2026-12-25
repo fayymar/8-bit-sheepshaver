@@ -1,0 +1,41 @@
+browser=edge mode=headless
+INFO 01:16:10 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 01:16:16 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+INFO 01:16:18 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS sheep follows sheep_004
+PASS sheep is on the table sheep_004
+INFO 01:17:13 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS progress is saved to IndexedDB: shorn=457 bag=914
+INFO 01:17:55 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS reload in the middle of shearing
+PASS wool, bag and sheep are the same after reload: {"shorn":"457","bag":"914","table":"sheep_004"} -> {"shorn":"457","bag":"914","table":"sheep_004"}
+INFO 01:17:59 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer again
+INFO 01:18:00 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO 01:18:22 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS first sheep gives exactly 2000 g: 2000
+PASS sheep follows sheep_005
+PASS sheep is on the table sheep_005
+INFO 01:19:51 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO second sheep sheared in 77 s (script time)
+PASS second sheep: 4000 g: 4000
+PASS sheep follows sheep_001
+PASS sheep is on the table sheep_001
+INFO 01:21:49 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS full bag stops the cut: shorn=500
+INFO 01:22:26 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS nothing is cut into a full bag
+PASS delivery pays: coins=50 fact=5000 bag=0
+PASS second E pays nothing
+PASS purchase: coins=10
+PASS progress waited for the player: 500
+INFO 01:23:30 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS mass adds up: 3 sheep = 6000 g: bag=1000 fact=5000
+PASS wheel turns the table and does not scroll the page: {"all":24,"stopped":24,"y":0}
+INFO 01:24:04 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS reload at the end
+PASS coins, mass and purchase are the same after reload: {"bag":"1000","coins":"10","fact":"5000","sharp":"True"}
+PASS no console errors
+RESULT PASS
