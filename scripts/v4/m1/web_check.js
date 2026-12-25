@@ -15,7 +15,7 @@ async function main() {
   const args = ['--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check',
     // окно может быть закрыто другими: без этих флагов браузер замедляет его до кадра в несколько секунд
     // расширение, которое система подставляет в новые профили Edge, открывает свою вкладку и забирает фокус
-    '--disable-extensions',
+    '--disable-extensions', '--disable-sync', '--disable-features=msImplicitSignin',
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1280,800', 'about:blank'];
   if (mode === 'headless') args.unshift('--headless=new', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist');
   const browser = spawn(exe, args, { stdio: 'ignore' });

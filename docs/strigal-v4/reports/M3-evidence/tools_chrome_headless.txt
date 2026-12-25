@@ -1,0 +1,30 @@
+browser=chrome mode=headless
+PASS load
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+PASS six tools in the test mode: clipper_electric,clipper_industrial,clipper_mechanical,clipper_pro,shearing_system,shears_spring
+PASS sheep follows sheep_004
+PASS sheep is on the table sheep_004
+PASS key 1 selects shears_spring: shears_spring
+PASS tool 1 cuts, motor false
+PASS motor stops on release
+PASS key 2 selects clipper_mechanical: clipper_mechanical
+PASS tool 2 cuts, motor true
+PASS motor stops on release
+PASS key 3 selects clipper_electric: clipper_electric
+PASS switching stops the cut until the next press: 171 -> 171
+PASS tool 3 cuts, motor true
+PASS motor stops on release
+PASS key 4 selects clipper_pro: clipper_pro
+PASS tool 4 cuts, motor true
+PASS motor stops on release
+PASS key 5 selects clipper_industrial: clipper_industrial
+PASS tool 5 cuts, motor true
+PASS motor stops on release
+PASS key 6 selects shearing_system: shearing_system
+PASS tool 6 cuts, motor true
+PASS motor stops on release
+PASS sheep cut by six tools gives exactly 2000 g: 2000
+PASS normal game after the test mode
+PASS player save is not touched: tools=shears_spring coins=0 bag=0
+PASS no console errors
+RESULT PASS

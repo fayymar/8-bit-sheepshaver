@@ -1,6 +1,6 @@
 // Ручной цикл M2 в Web-сборке настоящим вводом браузера (DevTools): node web_cycle.js <webDir> <outDir> [headless|headed] [chrome|edge] [cycle|tools]
 // tools — тестовый режим M3 (?tools=1): панель 1–6, срез и мотор каждого инструмента, сейв игрока не тронут.
-// Вкладка ищется по адресу: Edge в чистом профиле первой открывает служебную страницу edge://sync-confirmation-dialog.
+// Edge в чистом профиле открывает окно edge://sync-confirmation-dialog, оно забирает фокус и ломает захват мыши: синхронизация отключена, вкладка ищется по адресу.
 // Игра с ?smoke=1 только сообщает своё состояние; ходьбу, мышь, колесо и кнопки подаёт этот скрипт. Ручную игру не заменяет.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const serve = require('../smoke/serve');
@@ -12,7 +12,7 @@ async function main() {
   if (!dir || !out || !fs.existsSync(path.join(dir, 'index.html'))) throw new Error('no web build in ' + dir);
   fs.mkdirSync(out, { recursive: true });
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'strigal-cycle-')), server = await serve(dir);
-  const args = ['--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+  const args = ['--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--disable-sync', '--disable-features=msImplicitSignin',
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1280,800', 'about:blank'];
   if (mode === 'headless') args.unshift('--headless=new', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist');
   const browser = spawn(exe, args, { stdio: 'ignore' });
@@ -88,7 +88,7 @@ async function main() {
       if (far(x, z) > 0.9) throw new Error(`cannot walk to ${x},${z}: ${JSON.stringify(s)}`);
     };
     const use = async (x, y, z, target) => { await look(x, y, z); if (!await until(() => s.target === target, 3000)) throw new Error(`no target ${target}: ${JSON.stringify(s)}`); await tap('e'); };
-    const play = async () => { // кнопка на 148 единиц выше центра (Expand, 1280×800)
+    const play = async () => { await send('Page.bringToFront'); // кнопка на 148 единиц выше центра (Expand, 1280×800)
       const [w, h] = await js('[innerWidth, innerHeight]');
       mx = w / 2; my = h / 2 - 148 * Math.min(w / 1280, h / 800);
       await mouse('mouseMoved'); await sleep(150); await press(true); await sleep(80); await press(false);
@@ -161,7 +161,8 @@ async function main() {
       check('no console errors', !critical.length, critical.slice(0, 5).join(' | '));
       finished = true;
       ws.close();
-      return;
+      console.log(failed ? 'RESULT FAIL' : 'RESULT PASS');
+      return failed ? 1 : 0;
     }
     await walk(-3.4, 4);
     await use(-5, 0.9, 4, 'pen_main');

@@ -1,0 +1,15 @@
+﻿SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.3.0-m3 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_FONT LiberationSans missing=0
+SMOKE_VIEW entry pos=(0.00, 0.00, -10.00) target=-
+SMOKE_VIEW pen pos=(-3.00, 0.00, 4.00) target=pen_main
+SMOKE_VIEW table pos=(0.00, 0.06, 5.30) target=table_manual_1
+SMOKE_VIEW intake pos=(9.00, 0.00, 5.00) target=intake_ak45
+SMOKE_VIEW shop pos=(5.60, 0.00, -3.00) target=shop_main
+SMOKE_FPS avg=1174 worst_ms=4.3 size=1280x720 vsync=off view=entry
+SMOKE_BOT sheep1_shear_s=44.4 sheep1_cycle_s=56.9
+SMOKE_BOT sheep2_shear_s=44.4 sheep2_cycle_s=52.0
+SMOKE_BOT first_purchase_s=149.2 coins_left=10
+SMOKE_BOT sheep4_shear_s=34.5 after_purchase_ratio=1.29
+SMOKE_BOT total_s=218.5 fact_g=8000 coins=40
+SMOKE_CYCLE PASS
+SMOKE_OK frames=20473
