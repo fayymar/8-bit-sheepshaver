@@ -1,0 +1,4 @@
+git clone коммита a8a795b в пустую папку, без Library
+EditMode total=27 passed=27 failed=0 skipped=0 (вместе с импортом 106 с)
+PlayMode total=9 passed=9 failed=0 skipped=0
+error CS / warning CS: 0; ошибок импорта: 0; отслеживаемые файлы после импорта не изменились

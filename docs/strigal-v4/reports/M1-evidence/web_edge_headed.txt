@@ -1,0 +1,11 @@
+browser=edge mode=headed
+PASS load and SMOKE_OK: 4471 ms; SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.1.0-m1 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+PASS version, platform, pipeline
+PASS font has every RU and EN character: SMOKE_FONT LiberationSans missing=0
+PASS no input and no lock before click: z=-10.0
+FAIL click captures the pointer: {"state":"Paused","menu":"True","lockFailed":"True","x":"0.0","y":"0.1","z":"-10.0","yaw":"0","target":"-","save":"save.Missing","used":"","screen":"1256x708"}
+FAIL mouse turns the view: yaw 0 -> 0
+FAIL W walks from spawn to the table: pos 0,0.1,-10 yaw 0 target -
+FAIL E uses the table, save is flushed to IndexedDB: used= save=save.Missing
+FAIL stopped: not playing before: Esc
+RESULT FAIL

@@ -1,0 +1,10 @@
+total=9 passed=9 failed=0 skipped=0 start=2026-12-25 06:58:05Z
+Passed FarmTests.CorruptSave_IsNotTouchedUntilPlayerDecides
+Passed FarmTests.CursorDenied_ReturnsToMenuWithHint
+Passed FarmTests.CursorLostOutsideGame_Pauses
+Passed FarmTests.Esc_PausesReleasesAndNeverResumes
+Passed FarmTests.FocusLoss_PausesAndKeysDoNotStick
+Passed FarmTests.Gate_DoesNotCloseOnThePlayer
+Passed FarmTests.Obstacles_StopThePlayer
+Passed FarmTests.Route_SpawnPenTableIntakeShopAndBack
+Passed FarmTests.Start_WaitsForClickAndIgnoresInput
