@@ -16,7 +16,10 @@ namespace Strigal.World
             if (d.Grams == 0) { MessageArgs = null; return Key("used"); }
             root.Save();
             MessageArgs = new object[] { new Grams(d.Grams), d.Coins };
-            return Key("delivered");
+            if (d.PlansAfter == d.PlansBefore) return Key("delivered");
+            var plans = root.Farm.Balance.Plans.Plans;
+            MessageArgs = new object[] { new Grams(d.Grams), d.Coins, new TextKey("plan." + plans[(int)d.PlansAfter - 1].Id), new TextKey("plan." + root.Farm.Plan.Id), root.Farm.Plan.CreditFactor };
+            return Key(root.Farm.AllPlansDone ? "all_plans" : "plan_done");
         }
     }
 }

@@ -143,11 +143,11 @@ namespace Strigal.Tests.EditMode
             var cost = Balance().SpeedLevels[0].CostCoins;
             var f = new Farm(new SaveData { Coins = cost - 1 }, Balance());
             Assert.IsFalse(f.TryBuy(ShopLine.Speed));
-            f.State.Coins = 120;
+            var had = f.State.Coins = cost + Balance().SpeedLevels[1].CostCoins - 1;
             var before = f.ShearUnitsPerSecond;
             Assert.IsTrue(f.TryBuy(ShopLine.Speed));
             Assert.IsFalse(f.TryBuy(ShopLine.Speed), "the next level costs more than is left");
-            Assert.AreEqual(120 - cost, f.State.Coins);
+            Assert.AreEqual(had - cost, f.State.Coins);
             Assert.AreEqual(before * 125 / 100, f.ShearUnitsPerSecond);
         }
 

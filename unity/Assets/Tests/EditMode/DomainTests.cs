@@ -75,7 +75,7 @@ namespace Strigal.Tests.EditMode
 
         void WriteMain(string text) { Directory.CreateDirectory(dir); File.WriteAllText(saves.MainPath, text); }
         static SaveData Coins(long n) => new SaveData { Coins = n };
-        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 4");
+        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 5");
 
         [Test] public void RoundTrip_LargeNumbersAreExact()
         {
@@ -119,13 +119,25 @@ namespace Strigal.Tests.EditMode
             Assert.AreEqual(SaveCodec.Encode(d), SaveCodec.Encode(SaveCodec.Decode(SaveCodec.Encode(d))));
         }
 
-        [Test] public void FixtureV3_LoadsAndReencodesIdentically()
+        [Test] public void FixtureV3_KeepsPurchasesAndGetsPlanFields()
         {
             var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v3.json").Replace("\r\n", "\n");
             var d = SaveCodec.Decode(text);
             Assert.AreEqual((2L, 1L, ToolIds.Electric), (d.SpeedLevel, d.WidthLevel, d.SelectedTool));
             Assert.AreEqual(3, d.Tools.Count);
+            Assert.AreEqual((0L, 0), (d.PlansCompleted, d.Upgrades.Count));
+            // кроме новой схемы и двух новых полей ничего не изменилось
+            Assert.AreEqual(text, SaveCodec.Encode(d).Replace("\"schemaVersion\": 4", "\"schemaVersion\": 3").Replace("  \"plansCompleted\": 0,\n  \"upgrades\": {},\n", ""));
+        }
+
+        [Test] public void FixtureV4_LoadsAndReencodesIdentically()
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v4.json").Replace("\r\n", "\n");
+            var d = SaveCodec.Decode(text);
+            Assert.AreEqual((1L, 2L, 1L), (d.PlansCompleted, d.Upgrades[UpgradeIds.Bag], d.Upgrades[UpgradeIds.Pasture]));
             Assert.AreEqual(text, SaveCodec.Encode(d));
+            foreach (var (from, to) in new[] { ("\"bag\": 2", "\"bag\": 0"), ("\"bag\": 2", "\"laser\": 2"), ("\"plansCompleted\": 1", "\"plansCompleted\": -1"), ("\"bag\": 2", "\"shear_speed\": 2") })
+                Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)), to);
         }
 
         [TestCase("\"selectedTool\": \"clipper_electric\"", "\"selectedTool\": \"clipper_pro\"", TestName = "CorruptV3_SelectedNotOwned")]

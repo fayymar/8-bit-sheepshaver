@@ -22,7 +22,7 @@ Get-Content "$dir\evidence\build_$Target.txt"
 
 $files = @(Get-ChildItem "$dir\$Target" -Recurse -File -ErrorAction SilentlyContinue)
 $changes = @(git -C $repo status --porcelain --untracked-files=all)
-@("target=$Target", "unity=$version", "urp=17.3.0", "balance=$(( Get-Content "$repo\unity\Assets\Strigal\Data\Resources\balance.json" -Raw | ConvertFrom-Json).balanceVersion)", "schema=3", "commit=$(git -C $repo rev-parse HEAD)", "uncommitted_files=$($changes.Count)",
+@("target=$Target", "unity=$version", "urp=17.3.0", "balance=$(( Get-Content "$repo\unity\Assets\Strigal\Data\Resources\balance.json" -Raw | ConvertFrom-Json).balanceVersion)", "schema=$([regex]::Match((Get-Content "$repo\unity\Assets\Strigal\Core\SaveData.cs" -Raw), "CurrentSchema = (\d+)").Groups[1].Value)", "commit=$(git -C $repo rev-parse HEAD)", "uncommitted_files=$($changes.Count)",
     "build_exit=$code", "build_seconds=$seconds", "files=$($files.Count)", "bytes=$(($files | Measure-Object Length -Sum).Sum)", '') +
     ($files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Length)  $($_.FullName.Substring($dir.Length + 1))" }) |
     Set-Content "$dir\manifest.txt" -Encoding utf8

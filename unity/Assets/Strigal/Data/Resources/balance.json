@@ -1,5 +1,5 @@
 {
-  "balanceVersion": "m3-candidate-1",
+  "balanceVersion": "m4-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
@@ -7,7 +7,45 @@
   "completionPermille": 960,
   "bagCapacityGrams": 5000,
   "priceCoinsPerKg": 10,
-  "creditFactor": 1,
+  "goldYieldFactor": 10,
+  "plans": [
+    {
+      "id": "probation",
+      "thresholdGrams": 100000,
+      "creditFactor": 1,
+      "bonusCoins": 0
+    },
+    {
+      "id": "staff",
+      "thresholdGrams": 2000000,
+      "creditFactor": 5,
+      "bonusCoins": 0
+    },
+    {
+      "id": "brigadier",
+      "thresholdGrams": 60000000,
+      "creditFactor": 25,
+      "bonusCoins": 0
+    },
+    {
+      "id": "section_chief",
+      "thresholdGrams": 1200000000,
+      "creditFactor": 100,
+      "bonusCoins": 0
+    },
+    {
+      "id": "production_manager",
+      "thresholdGrams": 15000000000,
+      "creditFactor": 500,
+      "bonusCoins": 0
+    },
+    {
+      "id": "director",
+      "thresholdGrams": 100000000000,
+      "creditFactor": 2000,
+      "bonusCoins": 0
+    }
+  ],
   "tools": [
     {
       "id": "shears_spring",
@@ -19,6 +57,7 @@
       "pulseMs": 170,
       "spinUpMs": 1,
       "costCoins": 0,
+      "plan": 1,
       "targetSecondsMin": 40,
       "targetSecondsMax": 50
     },
@@ -31,7 +70,8 @@
       "depthMm": 110,
       "pulseMs": 90,
       "spinUpMs": 1,
-      "costCoins": 120,
+      "costCoins": 90,
+      "plan": 1,
       "targetSecondsMin": 25,
       "targetSecondsMax": 30
     },
@@ -44,7 +84,8 @@
       "depthMm": 120,
       "pulseMs": 1,
       "spinUpMs": 60,
-      "costCoins": 400,
+      "costCoins": 200,
+      "plan": 1,
       "targetSecondsMin": 15,
       "targetSecondsMax": 20
     },
@@ -57,7 +98,8 @@
       "depthMm": 150,
       "pulseMs": 1,
       "spinUpMs": 60,
-      "costCoins": 1200,
+      "costCoins": 600,
+      "plan": 2,
       "targetSecondsMin": 10,
       "targetSecondsMax": 12
     },
@@ -70,7 +112,8 @@
       "depthMm": 200,
       "pulseMs": 1,
       "spinUpMs": 250,
-      "costCoins": 4000,
+      "costCoins": 2000,
+      "plan": 3,
       "targetSecondsMin": 6,
       "targetSecondsMax": 8
     },
@@ -83,7 +126,8 @@
       "depthMm": 260,
       "pulseMs": 1,
       "spinUpMs": 150,
-      "costCoins": 12000,
+      "costCoins": 7000,
+      "plan": 4,
       "targetSecondsMin": 3,
       "targetSecondsMax": 5
     }
@@ -91,29 +135,760 @@
   "speedLevels": [
     {
       "costCoins": 40,
-      "bonusPercent": 25
+      "bonusPercent": 25,
+      "plan": 1
     },
     {
-      "costCoins": 150,
-      "bonusPercent": 50
+      "costCoins": 80,
+      "bonusPercent": 50,
+      "plan": 1
     },
     {
-      "costCoins": 600,
-      "bonusPercent": 75
+      "costCoins": 300,
+      "bonusPercent": 75,
+      "plan": 2
     }
   ],
   "widthLevels": [
     {
-      "costCoins": 60,
-      "bonusPercent": 15
+      "costCoins": 50,
+      "bonusPercent": 15,
+      "plan": 1
     },
     {
-      "costCoins": 200,
-      "bonusPercent": 30
+      "costCoins": 110,
+      "bonusPercent": 30,
+      "plan": 1
     },
     {
-      "costCoins": 800,
-      "bonusPercent": 45
+      "costCoins": 350,
+      "bonusPercent": 45,
+      "plan": 2
+    }
+  ],
+  "upgrades": [
+    {
+      "id": "bag",
+      "category": "character",
+      "unit": "grams",
+      "baseValue": 5000,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 45,
+          "value": 10000,
+          "plan": 1
+        },
+        {
+          "costCoins": 130,
+          "value": 20000,
+          "plan": 1
+        },
+        {
+          "costCoins": 600,
+          "value": 40000,
+          "plan": 2
+        },
+        {
+          "costCoins": 2500,
+          "value": 80000,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "walk_speed",
+      "category": "character",
+      "unit": "percent",
+      "baseValue": 0,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 50,
+          "value": 10,
+          "plan": 1
+        },
+        {
+          "costCoins": 200,
+          "value": 20,
+          "plan": 2
+        },
+        {
+          "costCoins": 1000,
+          "value": 30,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "lead_speed",
+      "category": "character",
+      "unit": "percent",
+      "baseValue": 0,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 50,
+          "value": 15,
+          "plan": 1
+        },
+        {
+          "costCoins": 200,
+          "value": 30,
+          "plan": 2
+        },
+        {
+          "costCoins": 1000,
+          "value": 45,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "sheep",
+      "category": "herd",
+      "unit": "count",
+      "baseValue": 5,
+      "available": false,
+      "requires": [],
+      "series": {
+        "count": 245,
+        "costCoins": 20,
+        "growthPermille": 1015,
+        "step": 1,
+        "plan": 1
+      }
+    },
+    {
+      "id": "pen",
+      "category": "herd",
+      "unit": "count",
+      "baseValue": 10,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 90,
+          "value": 20,
+          "plan": 1
+        },
+        {
+          "costCoins": 300,
+          "value": 40,
+          "plan": 2
+        },
+        {
+          "costCoins": 900,
+          "value": 70,
+          "plan": 3
+        },
+        {
+          "costCoins": 3500,
+          "value": 110,
+          "plan": 3
+        },
+        {
+          "costCoins": 14000,
+          "value": 170,
+          "plan": 4
+        },
+        {
+          "costCoins": 45000,
+          "value": 250,
+          "plan": 5
+        }
+      ]
+    },
+    {
+      "id": "pasture",
+      "category": "herd",
+      "unit": "ms",
+      "baseValue": 75000,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 80,
+          "value": 60000,
+          "plan": 1
+        },
+        {
+          "costCoins": 350,
+          "value": 48000,
+          "plan": 2
+        },
+        {
+          "costCoins": 1400,
+          "value": 38000,
+          "plan": 3
+        },
+        {
+          "costCoins": 8000,
+          "value": 30000,
+          "plan": 4
+        },
+        {
+          "costCoins": 45000,
+          "value": 22000,
+          "plan": 5
+        }
+      ]
+    },
+    {
+      "id": "table_turn",
+      "category": "equipment",
+      "unit": "percent",
+      "baseValue": 0,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 45,
+          "value": 25,
+          "plan": 1
+        },
+        {
+          "costCoins": 200,
+          "value": 50,
+          "plan": 2
+        }
+      ]
+    },
+    {
+      "id": "table_light",
+      "category": "equipment",
+      "unit": "owned",
+      "baseValue": 0,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 60,
+          "value": 1,
+          "plan": 1
+        }
+      ]
+    },
+    {
+      "id": "drovers",
+      "category": "automation",
+      "unit": "count",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "apprentices",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 140,
+          "value": 1,
+          "plan": 2
+        },
+        {
+          "costCoins": 300,
+          "value": 2,
+          "plan": 2
+        },
+        {
+          "costCoins": 650,
+          "value": 3,
+          "plan": 3
+        },
+        {
+          "costCoins": 1200,
+          "value": 4,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "drover_speed",
+      "category": "automation",
+      "unit": "percent",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "drovers",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 300,
+          "value": 25,
+          "plan": 2
+        },
+        {
+          "costCoins": 900,
+          "value": 50,
+          "plan": 3
+        },
+        {
+          "costCoins": 2200,
+          "value": 75,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "apprentices",
+      "category": "automation",
+      "unit": "count",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "clipper_electric",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 180,
+          "value": 1,
+          "plan": 1
+        },
+        {
+          "costCoins": 260,
+          "value": 2,
+          "plan": 2
+        },
+        {
+          "costCoins": 360,
+          "value": 3,
+          "plan": 2
+        },
+        {
+          "costCoins": 520,
+          "value": 4,
+          "plan": 2
+        },
+        {
+          "costCoins": 800,
+          "value": 5,
+          "plan": 3
+        },
+        {
+          "costCoins": 1100,
+          "value": 6,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "apprentice_speed",
+      "category": "automation",
+      "unit": "percent",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "apprentices",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 260,
+          "value": 25,
+          "plan": 2
+        },
+        {
+          "costCoins": 800,
+          "value": 50,
+          "plan": 3
+        },
+        {
+          "costCoins": 2200,
+          "value": 75,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "containers",
+      "category": "automation",
+      "unit": "grams",
+      "baseValue": 10000,
+      "available": false,
+      "requires": [
+        {
+          "id": "apprentices",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 200,
+          "value": 20000,
+          "plan": 2
+        },
+        {
+          "costCoins": 1100,
+          "value": 50000,
+          "plan": 3
+        },
+        {
+          "costCoins": 4500,
+          "value": 100000,
+          "plan": 4
+        }
+      ]
+    },
+    {
+      "id": "loaders",
+      "category": "automation",
+      "unit": "count",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "apprentices",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 160,
+          "value": 1,
+          "plan": 2
+        },
+        {
+          "costCoins": 700,
+          "value": 2,
+          "plan": 3
+        },
+        {
+          "costCoins": 1800,
+          "value": 3,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "loader_capacity",
+      "category": "automation",
+      "unit": "grams",
+      "baseValue": 20000,
+      "available": false,
+      "requires": [
+        {
+          "id": "loaders",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 300,
+          "value": 40000,
+          "plan": 2
+        },
+        {
+          "costCoins": 1500,
+          "value": 80000,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "auto_stations",
+      "category": "automation",
+      "unit": "count",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "apprentices",
+          "level": 3
+        },
+        {
+          "id": "drovers",
+          "level": 1
+        },
+        {
+          "id": "loaders",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 1500,
+          "value": 1,
+          "plan": 3
+        },
+        {
+          "costCoins": 1700,
+          "value": 2,
+          "plan": 3
+        },
+        {
+          "costCoins": 2000,
+          "value": 3,
+          "plan": 4
+        },
+        {
+          "costCoins": 2500,
+          "value": 4,
+          "plan": 4
+        },
+        {
+          "costCoins": 3200,
+          "value": 5,
+          "plan": 4
+        },
+        {
+          "costCoins": 4000,
+          "value": 6,
+          "plan": 4
+        },
+        {
+          "costCoins": 6000,
+          "value": 7,
+          "plan": 5
+        },
+        {
+          "costCoins": 7000,
+          "value": 8,
+          "plan": 5
+        },
+        {
+          "costCoins": 8500,
+          "value": 9,
+          "plan": 5
+        },
+        {
+          "costCoins": 10000,
+          "value": 10,
+          "plan": 5
+        },
+        {
+          "costCoins": 12000,
+          "value": 11,
+          "plan": 5
+        },
+        {
+          "costCoins": 14000,
+          "value": 12,
+          "plan": 5
+        },
+        {
+          "costCoins": 35000,
+          "value": 13,
+          "plan": 6
+        },
+        {
+          "costCoins": 42000,
+          "value": 14,
+          "plan": 6
+        },
+        {
+          "costCoins": 50000,
+          "value": 15,
+          "plan": 6
+        },
+        {
+          "costCoins": 60000,
+          "value": 16,
+          "plan": 6
+        }
+      ]
+    },
+    {
+      "id": "auto_speed",
+      "category": "automation",
+      "unit": "percent",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "auto_stations",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 4000,
+          "value": 25,
+          "plan": 4
+        },
+        {
+          "costCoins": 15000,
+          "value": 60,
+          "plan": 5
+        },
+        {
+          "costCoins": 35000,
+          "value": 100,
+          "plan": 5
+        },
+        {
+          "costCoins": 70000,
+          "value": 150,
+          "plan": 6
+        }
+      ]
+    },
+    {
+      "id": "feed_conveyor",
+      "category": "automation",
+      "unit": "perMinute",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "auto_stations",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 1800,
+          "value": 60,
+          "plan": 3
+        },
+        {
+          "costCoins": 7000,
+          "value": 200,
+          "plan": 4
+        },
+        {
+          "costCoins": 25000,
+          "value": 450,
+          "plan": 5
+        },
+        {
+          "costCoins": 55000,
+          "value": 650,
+          "plan": 6
+        }
+      ]
+    },
+    {
+      "id": "wool_conveyor",
+      "category": "automation",
+      "unit": "perMinute",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "auto_stations",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 2500,
+          "value": 250,
+          "plan": 4
+        },
+        {
+          "costCoins": 14000,
+          "value": 900,
+          "plan": 5
+        },
+        {
+          "costCoins": 45000,
+          "value": 1500,
+          "plan": 6
+        }
+      ]
+    },
+    {
+      "id": "dog",
+      "category": "pet",
+      "unit": "owned",
+      "baseValue": 0,
+      "available": false,
+      "requires": [],
+      "levels": [
+        {
+          "costCoins": 110,
+          "value": 1,
+          "plan": 1
+        }
+      ]
+    },
+    {
+      "id": "dog_training",
+      "category": "pet",
+      "unit": "percent",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "dog",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 350,
+          "value": 25,
+          "plan": 2
+        },
+        {
+          "costCoins": 1500,
+          "value": 50,
+          "plan": 3
+        }
+      ]
+    },
+    {
+      "id": "dog_nose",
+      "category": "pet",
+      "unit": "permille",
+      "baseValue": 20,
+      "available": false,
+      "requires": [
+        {
+          "id": "dog",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 500,
+          "value": 30,
+          "plan": 2
+        },
+        {
+          "costCoins": 2400,
+          "value": 40,
+          "plan": 3
+        },
+        {
+          "costCoins": 12000,
+          "value": 50,
+          "plan": 4
+        }
+      ]
+    },
+    {
+      "id": "dog_delivery",
+      "category": "pet",
+      "unit": "owned",
+      "baseValue": 0,
+      "available": false,
+      "requires": [
+        {
+          "id": "dog_training",
+          "level": 1
+        }
+      ],
+      "levels": [
+        {
+          "costCoins": 2000,
+          "value": 1,
+          "plan": 3
+        }
+      ]
     }
   ]
 }

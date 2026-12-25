@@ -244,7 +244,7 @@ namespace Strigal.Tests.PlayMode
 
         [UnityTest, Timeout(600000)] public IEnumerator Shop_SellsToolToBot_HotbarAndReloadKeepIt()
         {
-            root.Data.Coins = 220; // 120 машинка + 60 ширина + 40 скорость
+            root.Data.Coins = root.Farm.Balance.Tools[1].CostCoins + root.Farm.Balance.WidthLevels[0].CostCoins + root.Farm.Balance.SpeedLevels[0].CostCoins;
             yield return Play();
             yield return Do(bot.Press(Key.Digit2));
             Assert.AreEqual(ToolIds.Shears, root.Data.SelectedTool, "not bought yet");

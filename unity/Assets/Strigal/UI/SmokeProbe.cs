@@ -144,7 +144,7 @@ namespace Strigal.UI
             }
             return " led=" + (led != null ? led.State.ToString() : "-") + " table=" + (onTable != null ? onTable.Id : "-")
                 + " shorn=" + (onTable != null ? Farm.ShornPermille(onTable) : 0) + " aim=" + aim + " cutting=" + shear.Cutting
-                + " bag=" + farm.State.BagGrams + " coins=" + farm.State.Coins + " fact=" + farm.State.FactGrams + " sharp=" + (farm.State.SpeedLevel > 0) + " speed=" + farm.State.SpeedLevel + " width=" + farm.State.WidthLevel + " tool=" + farm.State.SelectedTool
+                + " bag=" + farm.State.BagGrams + " coins=" + farm.State.Coins + " fact=" + farm.State.FactGrams + " credited=" + farm.State.CreditedGrams + " plans=" + farm.State.PlansCompleted + " sharp=" + (farm.State.SpeedLevel > 0) + " speed=" + farm.State.SpeedLevel + " width=" + farm.State.WidthLevel + " tool=" + farm.State.SelectedTool
                 + " tools=" + string.Join(",", farm.State.Tools) + " motor=" + shear.MotorRunning + " grams=" + (onTable != null ? onTable.GramsTaken : 0)
                 + " ready=" + farm.Count(SheepState.ReadyNormal) + " turn=" + herd.table.turntable.localEulerAngles.y.ToString("F0");
         }

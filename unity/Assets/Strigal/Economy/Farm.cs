@@ -29,8 +29,11 @@ namespace Strigal.Economy
 
     public readonly struct Delivery
     {
-        public readonly long Grams, Coins;
-        public Delivery(long grams, long coins) { Grams = grams; Coins = coins; }
+        public readonly long Grams, Coins, CreditedGrams;
+        /// <summary>Сколько планов было выполнено до сдачи и после неё.</summary>
+        public readonly long PlansBefore, PlansAfter;
+        public Delivery(long grams, long coins, long credited, long plansBefore, long plansAfter)
+        { Grams = grams; Coins = coins; CreditedGrams = credited; PlansBefore = plansBefore; PlansAfter = plansAfter; }
     }
 
     /// <summary>
@@ -55,6 +58,8 @@ namespace Strigal.Economy
                 var id = "sheep_" + n.ToString("000");
                 if (state.Sheep.All(s => s.Id != id)) state.Sheep.Add(new SheepRecord(id));
             }
+            // сейв до M4 планов не знал: уже набранные закрываются сразу и молча
+            balance.Plans.Credit(0, ref state.CreditedGrams, ref state.PlansCompleted);
             // дороги в сейве нет: кто шёл, тот уже дошёл
             foreach (var s in state.Sheep)
             {
@@ -84,6 +89,10 @@ namespace Strigal.Economy
                 return new ShearZone(Tool.Comb, Tool.HalfWidthMm * k, Tool.HalfLengthMm * k, Tool.DepthMm / 1000f);
             }
         }
+
+        /// <summary>Действующий план; после последнего — последний.</summary>
+        public ProductionPlan Plan => Balance.Plans.Plans[(int)Math.Min(State.PlansCompleted, Balance.Plans.Plans.Count - 1)];
+        public bool AllPlansDone => State.PlansCompleted >= Balance.Plans.Plans.Count;
 
         public bool TrySelect(ToolConfig tool)
         {
@@ -190,11 +199,11 @@ namespace Strigal.Economy
         /// <summary>Сдать весь мешок. Второй вызов подряд ничего не начисляет.</summary>
         public Delivery Deliver()
         {
-            long grams = State.BagGrams, before = State.Coins;
+            long grams = State.BagGrams, before = State.Coins, credited = State.CreditedGrams, plans = State.PlansCompleted;
             if (grams == 0) return default;
-            ledger.Deliver(grams, Balance.PriceCoinsPerKg, Balance.CreditFactor);
+            ledger.Deliver(grams, Balance.PriceCoinsPerKg, Balance.Plans);
             State.BagGrams = 0;
-            return new Delivery(grams, State.Coins - before);
+            return new Delivery(grams, State.Coins - before, State.CreditedGrams - credited, plans, State.PlansCompleted);
         }
 
         public Offer Next(ShopLine line)

@@ -196,7 +196,7 @@ namespace Strigal.Tests.EditMode
         [TestCase("\"zone\": \"ellipse\"", "\"zone\": \"star\"")]
         [TestCase("\"clipper_pro\"", "\"clipper_gold\"")]
         [TestCase("\"halfWidthMm\"", "\"halfWidthCm\"")]
-        [TestCase("\"costCoins\": 120", "\"costCoins\": 0")]
+        [TestCase("\"costCoins\": 90", "\"costCoins\": 0")]
         public void Balance_RejectsBadTools(string from, string to)
         {
             StringAssert.Contains(from, Json);

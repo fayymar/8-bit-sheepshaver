@@ -38,12 +38,13 @@ namespace Strigal.Core
     /// <summary>
     /// Схема 1 (M1): деньги, масса, точки. Схема 2 (M2): добавлены мешок, стадо и список улучшений.
     /// Схема 3 (M3): вместо списка — уровни общих улучшений, купленные и выбранный инструмент; «Острые ножницы» стали первым уровнем скорости.
+    /// Схема 4 (M4): число выполненных планов и уровни остальных улучшений.
     /// Недостающее заполняется:
-    /// при чтении схемы 1 они пустые, стадо создаёт Farm.
+    /// при чтении схемы 1 они пустые, стадо создаёт Farm. Планы по старому зачёту догоняет Farm.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 3;
+        public const int CurrentSchema = 4;
 
         public string BalanceVersion = "none";
         public long Coins;
@@ -57,6 +58,10 @@ namespace Strigal.Core
         public long SpeedLevel, WidthLevel;
         public readonly SortedSet<string> Tools = new SortedSet<string>(StringComparer.Ordinal) { ToolIds.Shears };
         public string SelectedTool = ToolIds.Shears;
+        /// <summary>Сколько производственных планов выполнено. Не уменьшается, поэтому план не выполняется дважды.</summary>
+        public long PlansCompleted;
+        /// <summary>Купленные уровни улучшений, кроме инструментов, скорости и ширины. Нулевых уровней здесь нет.</summary>
+        public readonly SortedDictionary<string, long> Upgrades = new SortedDictionary<string, long>(StringComparer.Ordinal);
         public readonly List<SheepRecord> Sheep = new List<SheepRecord>();
     }
 
@@ -84,6 +89,8 @@ namespace Strigal.Core
                 ["widthLevel"] = d.WidthLevel,
                 ["tools"] = d.Tools.Cast<object>().ToList(),
                 ["selectedTool"] = d.SelectedTool,
+                ["plansCompleted"] = d.PlansCompleted,
+                ["upgrades"] = d.Upgrades.ToDictionary(x => x.Key, x => (object)x.Value),
                 ["sheep"] = d.Sheep.Select(s => (object)new Dictionary<string, object>
                 {
                     ["id"] = s.Id,
@@ -134,6 +141,11 @@ namespace Strigal.Core
                 AddIds(map, "tools", d.Tools);
                 d.SelectedTool = Get<string>(map, "selectedTool");
             }
+            if (schema >= 4)
+            {
+                d.PlansCompleted = Get<long>(map, "plansCompleted");
+                foreach (var x in Get<Dictionary<string, object>>(map, "upgrades")) d.Upgrades.Add(x.Key, x.Value is long level ? level : throw new FormatException("save: bad upgrade"));
+            }
             Validate(d);
             return d;
         }
@@ -167,6 +179,8 @@ namespace Strigal.Core
             if (string.IsNullOrEmpty(d.BalanceVersion)) throw new FormatException("save: empty balanceVersion");
             if (d.Coins < 0 || d.FactGrams < 0 || d.CreditedGrams < 0) throw new FormatException("save: negative amount");
             if (d.SpeedLevel < 0 || d.WidthLevel < 0) throw new FormatException("save: bad upgrade level");
+            if (d.PlansCompleted < 0) throw new FormatException("save: bad plan");
+            if (d.Upgrades.Any(x => x.Value < 1 || x.Key == UpgradeIds.ShearSpeed || x.Key == UpgradeIds.ShearWidth || !UpgradeIds.All.Contains(x.Key))) throw new FormatException("save: bad upgrades");
             if (d.Tools.Any(t => !ToolIds.All.Contains(t)) || !d.Tools.Contains(d.SelectedTool)) throw new FormatException("save: bad tools");
             if (d.BagGrams < 0 || d.Sheep.Any(s => s.GramsTaken < 0 || s.RegrowMsLeft < 0 || s.Id == "")) throw new FormatException("save: bad farm amount");
             if (d.Sheep.Select(s => s.Id).Distinct().Count() != d.Sheep.Count) throw new FormatException("save: duplicate sheep");

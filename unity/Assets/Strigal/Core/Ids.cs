@@ -14,6 +14,25 @@ namespace Strigal.Core
         public static readonly IReadOnlyList<string> All = new[] { Shears, Mechanical, Electric, Pro, Industrial, System };
     }
 
+    /// <summary>Улучшения магазина, кроме инструментов. Попадают в сейвы, поэтому не переименовываются.</summary>
+    public static class UpgradeIds
+    {
+        public const string ShearSpeed = "shear_speed", ShearWidth = "shear_width";
+        public const string Bag = "bag", WalkSpeed = "walk_speed", LeadSpeed = "lead_speed";
+        public const string Sheep = "sheep", Pen = "pen", Pasture = "pasture";
+        public const string TableTurn = "table_turn", TableLight = "table_light";
+        public const string Drovers = "drovers", DroverSpeed = "drover_speed", Apprentices = "apprentices", ApprenticeSpeed = "apprentice_speed";
+        public const string Containers = "containers", Loaders = "loaders", LoaderCapacity = "loader_capacity";
+        public const string AutoStations = "auto_stations", AutoSpeed = "auto_speed", FeedConveyor = "feed_conveyor", WoolConveyor = "wool_conveyor";
+        public const string Dog = "dog", DogTraining = "dog_training", DogNose = "dog_nose", DogDelivery = "dog_delivery";
+        public static readonly IReadOnlyList<string> All = new[]
+        {
+            ShearSpeed, ShearWidth, Bag, WalkSpeed, LeadSpeed, Sheep, Pen, Pasture, TableTurn, TableLight,
+            Drovers, DroverSpeed, Apprentices, ApprenticeSpeed, Containers, Loaders, LoaderCapacity,
+            AutoStations, AutoSpeed, FeedConveyor, WoolConveyor, Dog, DogTraining, DogNose, DogDelivery,
+        };
+    }
+
     /// <summary>Стабильные ID. Попадают в сейвы, поэтому не переименовываются.</summary>
     public static class StationIds
     {

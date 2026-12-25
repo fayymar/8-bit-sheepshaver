@@ -19,6 +19,20 @@ namespace Strigal.Core
     {
         public static string Kg(long grams, string language) =>
             grams / 1000 + (language == "ru" ? "," : ".") + (grams % 1000 / 10).ToString("00");
+        /// <summary>«0,14 / 2 т»: зачтённая масса усекается, единица выбирается по порогу.</summary>
+        public static string Progress(long grams, long goal, string language)
+        {
+            var tonnes = goal >= 1_000_000;
+            return Amount(grams, tonnes, 2, language) + " / " + Amount(goal, tonnes, 0, language) + " " + (language == "ru" ? tonnes ? "т" : "кг" : tonnes ? "t" : "kg");
+        }
+
+        static string Amount(long grams, bool tonnes, int digits, string language)
+        {
+            long unit = tonnes ? 1_000_000 : 1000, whole = grams / unit;
+            var text = whole.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '\u00A0');
+            return digits == 0 ? text : text + (language == "ru" ? "," : ".") + (grams % unit * 100 / unit).ToString("00");
+        }
+
         public static long Percent(long value, long goal) => value >= goal ? 100 : value * 100 / goal;
     }
 }

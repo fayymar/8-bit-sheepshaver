@@ -27,7 +27,7 @@ namespace Strigal.UI
         readonly List<IDisposable> subscriptions = new List<IDisposable>();
         GameObject menu, playHud, promptBox, toastBox, debugBox, shornBox;
         RectTransform shornFill;
-        Text prompt, toast, debug, title, status, sensitivityText, playText, languageText, saveText, controls, lockHint, asideText, quitText, coins, accepted, bag, herd, shorn;
+        Text prompt, toast, debug, title, status, sensitivityText, playText, languageText, saveText, controls, lockHint, asideText, quitText, coins, plan, bag, herd, shorn;
         Button play, save, setAside;
         string toastKey;
         object[] toastArgs;
@@ -56,7 +56,7 @@ namespace Strigal.UI
             session.Changed -= Refresh;
         }
 
-        void Say(string key, object[] args) { toastKey = key; toastArgs = args; toastUntil = Time.unscaledTime + 3f; }
+        void Say(string key, object[] args) { toastKey = key; toastArgs = args; toastUntil = Time.unscaledTime + (key.EndsWith("plan_done") || key.EndsWith("all_plans") ? 9f : 3f); }
 
         string Kg(long grams) => Units.Kg(grams, root.Text.Language);
         Text[] slotTexts;
@@ -71,7 +71,10 @@ namespace Strigal.UI
         {
             var farm = root.Farm;
             coins.text = root.Text.Format("hud.coins", farm.State.Coins);
-            accepted.text = root.Text.Format("hud.accepted", Kg(farm.State.FactGrams));
+            var p = farm.Plan;
+            var progress = Units.Progress(farm.State.CreditedGrams, p.ThresholdGrams, root.Text.Language);
+            plan.text = farm.AllPlansDone ? root.Text.Format("hud.plans_done", progress)
+                : root.Text.Format("hud.plan", farm.State.PlansCompleted + 1, root.Text["plan." + p.Id], p.CreditFactor, progress, Units.Percent(farm.State.CreditedGrams, p.ThresholdGrams));
             bag.text = root.Text.Format("hud.bag", Kg(farm.State.BagGrams), Kg(farm.Balance.BagCapacityGrams));
             bag.color = farm.BagRoom == 0 ? new Color(1f, 0.70f, 0.35f) : Cream;
             var ready = farm.Count(SheepState.ReadyNormal);
@@ -158,7 +161,7 @@ namespace Strigal.UI
             Box("CrosshairEdge", playHud.transform, Center, Vector2.zero, new Vector2(9, 9), new Color(0, 0, 0, 0.45f));
             Box("Crosshair", playHud.transform, Center, Vector2.zero, new Vector2(5, 5), Cream);
             coins = Stat("Coins", new Vector2(0, 1), new Vector2(136, -36), 240);
-            accepted = Stat("Accepted", new Vector2(1, 1), new Vector2(-156, -36), 280);
+            plan = Stat("Plan", new Vector2(1, 1), new Vector2(-206, -50), 380, 68);
             bag = Stat("Bag", new Vector2(0, 0), new Vector2(156, 36), 280);
             herd = Stat("Herd", new Vector2(1, 0), new Vector2(-166, 46), 300, 68);
             var progress = Box("Shorn", playHud.transform, new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(320, 40), new Color(0.16f, 0.13f, 0.10f, 0.82f));
