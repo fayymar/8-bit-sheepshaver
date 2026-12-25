@@ -80,6 +80,7 @@ namespace Strigal.Tests.EditMode
         static string As(int version, SaveData d)
         {
             var text = SaveCodec.Encode(d).Replace("\"schemaVersion\": " + SaveData.CurrentSchema, "\"schemaVersion\": " + version);
+            if (version < 6) text = text.Replace("  \"cargo\": {},\n", "");
             if (version < 5) text = System.Text.RegularExpressions.Regex.Replace(text, "\n +\"(goldRandom|goldenSeen|dogName|golden)\": [^\n]*", "");
             if (version < 4) text = text.Replace("  \"plansCompleted\": 0,\n  \"upgrades\": {},\n", "");
             return text;
@@ -149,14 +150,28 @@ namespace Strigal.Tests.EditMode
                 Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)), to);
         }
 
-        [Test] public void FixtureV5_LoadsAndReencodesIdentically()
+        [Test] public void FixtureV5_MigratesWithoutCrew()
         {
             var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v5.json").Replace("\r\n", "\n");
             var d = SaveCodec.Decode(text);
             Assert.AreEqual((3L, "Бобик"), (d.GoldenSeen, d.DogName));
             Assert.AreEqual((true, 12000L, StationIds.GoldTable), (d.Sheep[4].Golden, d.Sheep[4].GramsTaken, d.Sheep[4].Owner));
-            Assert.AreEqual(text, SaveCodec.Encode(d));
+            Assert.AreEqual(text, As(5, d));
             foreach (var (from, to) in new[] { ("\"goldenSeen\": 3", "\"goldenSeen\": -1"), ("\"dogName\": \"Бобик\"", "\"dogName\": \"Бобик Бобик Бобик\""), ("\"golden\": true", "\"golden\": 1"), ("\"owner\": \"table_gold\"", "\"owner\": \"table_manual_1\"") })
+            {
+                StringAssert.Contains(from, text);
+                Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)), to);
+            }
+        }
+
+        [Test] public void FixtureV6_LoadsAndReencodesIdentically()
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v6.json").Replace("\r\n", "\n");
+            var d = SaveCodec.Decode(text);
+            Assert.AreEqual((4500L, 6000L, 2000L), (d.Cargo["helper_1"], d.Cargo["loader_1"], d.Cargo["apprentice_2"]));
+            Assert.AreEqual("helper_1", d.Sheep[3].Owner);
+            Assert.AreEqual(text, SaveCodec.Encode(d));
+            foreach (var (from, to) in new[] { ("\"helper_1\": 4500", "\"helper_1\": 0"), ("\"helper_1\": 4500", "\"drover_1\": 4500"), ("\"helper_1\": 4500", "\"helper_10\": 4500"), ("\"owner\": \"table_gold\"", "\"owner\": \"helper_2\"") })
             {
                 StringAssert.Contains(from, text);
                 Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)), to);

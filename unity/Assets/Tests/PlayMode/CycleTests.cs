@@ -54,6 +54,8 @@ namespace Strigal.Tests.PlayMode
             GameRoot.ToolTestOverride = null;
             GameRoot.HerdTestOverride = null;
             GameRoot.GoldTestOverride = null;
+            GameRoot.CrewTestOverride = null;
+            GameRoot.CrewTestUpgrades = GameRoot.FullCrew();
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             input.TearDown();
         }
@@ -150,7 +152,7 @@ namespace Strigal.Tests.PlayMode
             Assert.IsFalse(shear.Cutting);
 
             yield return Load();
-            Assert.AreEqual(5, SaveData.CurrentSchema);
+            Assert.AreEqual(6, SaveData.CurrentSchema);
             CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool, "wool after reload");
             Assert.AreEqual(bag, root.Data.BagGrams);
             yield return Play();
@@ -223,6 +225,104 @@ namespace Strigal.Tests.PlayMode
             var bag = root.Data.BagGrams;
             yield return Do(bot.Shear(() => root.Data.BagGrams > bag + 2500));
             Assert.Greater(root.Data.BagGrams, bag + 2500, "more than a whole regular sheep");
+        }
+
+        /// <summary>Сдано и лежит в пути ровно столько, сколько срезано: целые овцы плюс начатые на станциях.</summary>
+        void MassAddsUp(long factBefore, int finished)
+        {
+            var there = root.Data.FactGrams - factBefore + root.Data.Cargo.Values.Sum();
+            var yield1 = root.Farm.Balance.SheepYieldGrams;
+            Assert.That(there, Is.InRange(finished * yield1, (finished + root.Farm.Apprentices) * yield1), "finished=" + finished);
+        }
+
+        /// <summary>Все станции сразу: овца только у одного хозяина, масса сходится, работники не ходят сквозь постройки.</summary>
+        [UnityTest, Timeout(900000)] public IEnumerator Crew_SeveralStationsAtOnce()
+        {
+            GameRoot.CrewTestOverride = true;
+            yield return Load();
+            yield return Play();
+            var used = new System.Collections.Generic.HashSet<string>();
+            var before = root.Data.Sheep.ToDictionary(s => s.Id, s => s.State);
+            int finished = 0, together = 0;
+            var workers = herd.crew.GetComponentsInChildren<CrewWorker>();
+            Assert.AreEqual(13, workers.Length);
+            for (var t = bot.Clock; bot.Clock - t < 240;)
+            {
+                yield return bot.Frame();
+                var owners = root.Data.Sheep.Where(s => s.Owner != "").Select(s => s.Owner).ToList();
+                Assert.AreEqual(owners.Count, owners.Distinct().Count(), "one owner has one sheep: " + string.Join(",", owners));
+                var on = owners.Where(CrewIds.IsStation).ToList();
+                used.UnionWith(on);
+                together = Mathf.Max(together, on.Count);
+                foreach (var s in root.Data.Sheep)
+                {
+                    if (before[s.Id] == SheepState.OnStation && s.State != SheepState.OnStation) finished++;
+                    before[s.Id] = s.State;
+                }
+                foreach (var w in workers)
+                    foreach (var h in Physics.OverlapSphere(w.transform.position + Vector3.up * 0.7f, 0.12f, ~0, QueryTriggerInteraction.Ignore))
+                        if (h.GetComponentInParent<SheepActor>() == null && h.GetComponentInParent<PlayerController>() == null)
+                            Assert.Fail(w.name + " is inside " + h.transform.parent.name + "/" + h.name + " at " + w.transform.position);
+            }
+            Debug.Log("CREW finished=" + finished + " together=" + together + " fact=" + root.Data.FactGrams + " perMinute=" + root.Farm.Crew.SheepPerMinute + " limit=" + root.Farm.Crew.Main);
+            Assert.AreEqual(6, used.Count, "every station worked");
+            Assert.GreaterOrEqual(together, 3);
+            Assert.AreEqual(60, root.Data.Sheep.Select(s => s.Id).Distinct().Count());
+            Assert.Greater(root.Data.FactGrams, 0);
+            MassAddsUp(0, finished);
+        }
+
+        /// <summary>Выпуск при разном числе работников: минута на разгон и четыре минуты замера. Числа идут в отчёт и в модель экономики.</summary>
+        [UnityTest, Timeout(1800000)] public IEnumerator Crew_MorePeopleAndSkillGiveMoreWool()
+        {
+            var rates = new System.Collections.Generic.Dictionary<string, float>();
+            foreach (var (name, apprentices, drovers, loaders, skill) in new[]
+            {
+                ("1+0+0", 1, 0, 0, 0), ("1+1+0", 1, 1, 0, 0), ("1+1+1", 1, 1, 1, 0), ("3+2+1", 3, 2, 1, 0),
+                ("6+0+0", 6, 0, 0, 0), ("6+1+0", 6, 1, 0, 0), ("6+0+1", 6, 0, 1, 0), ("6+1+1", 6, 1, 1, 0), ("6+2+1", 6, 2, 1, 0), ("6+4+3", 6, 4, 3, 0),
+                ("6+4+0 max", 6, 4, 0, 3), ("6+4+1 max", 6, 4, 1, 3), ("6+4+3 max", 6, 4, 3, 3),
+            })
+            {
+                GameRoot.CrewTestOverride = true;
+                GameRoot.CrewTestUpgrades = new System.Collections.Generic.Dictionary<string, long>
+                {
+                    [UpgradeIds.Sheep] = 195, [UpgradeIds.Pen] = 6, [UpgradeIds.Apprentices] = apprentices, [UpgradeIds.Drovers] = drovers, [UpgradeIds.Loaders] = loaders,
+                    [UpgradeIds.ApprenticeSpeed] = skill, [UpgradeIds.DroverSpeed] = skill,
+                };
+                yield return Load();
+                yield return Play();
+                yield return bot.Frames(60 * 60);
+                var before = root.Data.FactGrams + root.Data.Cargo.Values.Sum();
+                yield return bot.Frames(4 * 60 * 60);
+                rates[name] = (root.Data.FactGrams + root.Data.Cargo.Values.Sum() - before) / (float)root.Farm.Balance.SheepYieldGrams / 4;
+                var c = root.Farm.Crew;
+                Debug.Log("CREW_RATE apprentices+drovers+loaders=" + name + " sheep_per_min=" + rates[name].ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
+                    + " shearing=" + c.Permille(Bottleneck.Shearing) + " feed=" + c.Permille(Bottleneck.Feed) + " transport=" + c.Permille(Bottleneck.Transport) + " herd=" + c.Permille(Bottleneck.Herd) + " limit=" + c.Main);
+            }
+            Assert.Greater(rates["1+1+1"], rates["1+0+0"]);
+            Assert.Greater(rates["3+2+1"], rates["1+1+1"] * 2);
+            Assert.Greater(rates["6+4+3"], rates["3+2+1"] * 1.5f);
+            // покупка работника не должна ухудшать ферму; 5% — разброс четырёхминутного замера
+            foreach (var (less, more) in new[] { ("1+0+0", "1+1+0"), ("1+1+0", "1+1+1"), ("6+0+0", "6+1+0"), ("6+0+0", "6+0+1"), ("6+1+0", "6+1+1"), ("6+1+1", "6+2+1"), ("6+2+1", "6+4+3"), ("6+4+0 max", "6+4+1 max"), ("6+4+1 max", "6+4+3 max") })
+                Assert.Greater(rates[more], rates[less] * 0.95f, less + " -> " + more);
+            Assert.Greater(rates["6+4+3 max"], rates["6+4+3"] * 1.3f);
+        }
+
+        /// <summary>Один подмастерье без погонщика и грузчика всё делает сам, перезагрузка посреди работы ничего не теряет и не удваивает.</summary>
+        [UnityTest, Timeout(900000)] public IEnumerator Crew_LoneApprenticeAndReload()
+        {
+            root.Data.Upgrades[UpgradeIds.Apprentices] = 1;
+            yield return Play();
+            var station = CrewIds.Station(0);
+            for (var t = bot.Clock; root.Farm.On(station) == null || root.Farm.Cargo(station) < 500;) { yield return bot.Frame(); Assert.Less(bot.Clock - t, 120, "no sheep on the station"); }
+            var there = root.Data.FactGrams + root.Data.Cargo.Values.Sum();
+            root.Save();
+            yield return Load();
+            Assert.AreEqual(there, root.Data.FactGrams + root.Data.Cargo.Values.Sum());
+            Assert.AreEqual(5, root.Data.Sheep.Count);
+            yield return Play();
+            for (var t = bot.Clock; root.Data.FactGrams == 0;) { yield return bot.Frame(); Assert.Less(bot.Clock - t, 240, "wool was not delivered"); }
+            Assert.Greater(root.Data.Coins, 0);
         }
 
         /// <summary>Полное стадо: подробных овец не больше предела, до овцы в глубине можно дойти, забрать её и вернуть на место.</summary>

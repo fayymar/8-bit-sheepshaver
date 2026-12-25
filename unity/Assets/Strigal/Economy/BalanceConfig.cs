@@ -62,6 +62,8 @@ namespace Strigal.Economy
     {
         public readonly string Version;
         public readonly long SheepCount, SheepYieldGrams, RegrowMs, CompletionPermille, BagCapacityGrams, PriceCoinsPerKg, GoldYieldFactor, GoldWaitingMax;
+        /// <summary>Работники: стрижка целой овцы и скорость ходьбы без улучшений.</summary>
+        public readonly long ApprenticeShearMs, CrewWalkMmPerSecond;
         /// <summary>Покупка этого инструмента открывает золото.</summary>
         public readonly string GoldUnlockTool;
         public readonly PlanTable Plans;
@@ -85,6 +87,8 @@ namespace Strigal.Economy
             GoldWaitingMax = r.Number("goldWaitingMax", 250);
             GoldUnlockTool = r.Text("goldUnlockTool");
             if (!ToolIds.All.Contains(GoldUnlockTool)) throw new FormatException("balance: bad goldUnlockTool");
+            ApprenticeShearMs = r.Number("apprenticeShearMs", 600_000);
+            CrewWalkMmPerSecond = r.Number("crewWalkMmPerSecond", 20_000);
             Plans = new PlanTable(r.List("plans").Select(x =>
             {
                 var p = new ConfigReader(x);

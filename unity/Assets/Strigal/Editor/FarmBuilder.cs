@@ -56,6 +56,7 @@ namespace Strigal.EditorTools
             herd.table = Table(farm, StationIds.Table, new Vector3(0, 0, 7), 0, new Vector3(-1.3f, 0, 6.2f), new Vector3(-2.6f, 0, 4.2f), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4));
             herd.goldTable = Table(farm, StationIds.GoldTable, new Vector3(-2.9f, 0, -5.4f), 180, new Vector3(-3.4f, 0, -3.2f), new Vector3(-3.4f, 0, 4), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4));
             Gold();
+            Crew();
             Intake(farm);
             Shop(farm);
             Scenery(farm);
@@ -75,7 +76,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.7.0-m7";
+            PlayerSettings.bundleVersion = "0.8.0-m8";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -355,7 +356,8 @@ namespace Strigal.EditorTools
                 new Vector3(-3.4f, 0, 4), new Vector3(-3.4f, 0, 0), new Vector3(-3, 0, -2.8f), new Vector3(0, 0, 3.8f), new Vector3(0, 0, -2.5f), new Vector3(0, 0, -9),
                 new Vector3(3.6f, 0, 3.8f), new Vector3(3.6f, 0, -3), new Vector3(5.2f, 0, -7.5f), new Vector3(8, 0, 3.4f), new Vector3(11.5f, 0, 1), new Vector3(3.6f, 0, 9.5f),
                 new Vector3(0, 0, 11), new Vector3(-3.6f, 0, 9), new Vector3(12, 0, -7), new Vector3(-3.5f, 0, -9.5f), new Vector3(6.2f, 0, 1),
-            };
+                new Vector3(-3.4f, 0, 12.4f), new Vector3(3, 0, 12.4f), new Vector3(6, 0, 12.4f), new Vector3(9, 0, 12.4f), new Vector3(12.6f, 0, 12.4f), new Vector3(12.9f, 0, 6),
+            }.Concat(PostX.SelectMany(x => new[] { new Vector3(x - 1.25f, 0, 12.7f), new Vector3(x - 1.25f, 0, 15.6f) })).ToArray();
 
             var t = new GameObject("Dog").transform;
             t.position = new Vector3(1.5f, 0, -9);
@@ -381,6 +383,66 @@ namespace Strigal.EditorTools
             touch.isTrigger = true; touch.enabled = false; touch.center = new Vector3(0, 0.4f, 0.1f); touch.size = new Vector3(0.5f, 0.75f, 0.95f);
             dog.touch = touch;
             m.gameObject.SetActive(false);
+        }
+
+        /// <summary>Станции подмастерьев вдоль северного забора, первыми ближние к задней двери приёмки.</summary>
+        static readonly float[] PostX = { 9, 6, 12, 3, 0, -3 };
+
+        /// <summary>Временные станции и работники из примитивов.</summary>
+        static void Crew()
+        {
+            var t = Group("Crew", null, Vector3.zero);
+            var crew = herd.crew = t.gameObject.AddComponent<CrewManager>();
+            crew.root = root; crew.herd = herd; crew.routes = dog.routes;
+            crew.dock = new Vector3(9, 0, 11.3f);
+            crew.rest = new Vector3(-3.9f, 0, 6.4f);
+            Box("BackDoor", t, new Vector3(9, 1.05f, 10.63f), new Vector3(1.3f, 2.1f, 0.08f), dark, false);
+            Box("BackFrame", t, new Vector3(9, 2.2f, 10.65f), new Vector3(1.6f, 0.14f, 0.12f), cream, false);
+            crew.posts = PostX.Select((x, i) =>
+            {
+                var p = Group("Post" + (i + 1), t, new Vector3(x, 0, 14.4f));
+                var post = StationOn<CrewPost>(p, CrewIds.Station(i));
+                post.root = root;
+                post.seat = Group("Seat", p, new Vector3(0, 0.35f, 0), 90);
+                post.work = new Vector3(x, 0, 15.45f);
+                post.standing = new Vector3(x - 0.3f, 0, 12.9f);
+                post.loading = new Vector3(x + 1, 0, 13.3f);
+                post.wayOut = new[] { new Vector3(x - 0.9f, 0, 12.6f), new Vector3(-3.4f, 0, 12), new Vector3(-3.4f, 0, 4.4f), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4) };
+                Box("Top", p, new Vector3(0, 0.3f, 0), new Vector3(1.3f, 0.1f, 0.7f), wood, false);
+                foreach (var s in new[] { -0.55f, 0.55f }) Box("Leg", p, new Vector3(s, 0.13f, 0), new Vector3(0.1f, 0.26f, 0.6f), darkWood, false);
+                foreach (var s in new[] { -1, 1 }) Box("Side", p, new Vector3(1 + 0.32f * s, 0.38f, 0), new Vector3(0.05f, 0.7f, 0.7f), metal, false);
+                foreach (var s in new[] { -1, 1 }) Box("End", p, new Vector3(1, 0.38f, 0.33f * s), new Vector3(0.64f, 0.7f, 0.05f), metal, false);
+                post.fill = Box("Wool", p, new Vector3(1, 0.1f, 0), new Vector3(0.58f, 0.1f, 0.6f), wool, false);
+                Solid(p, new Vector3(0.35f, 0.7f, 0), new Vector3(2f, 1.4f, 0.8f));
+                p.gameObject.SetActive(false);
+                return post;
+            }).ToArray();
+            crew.droverTemplate = Worker(t, "Drover", teal);
+            crew.apprenticeTemplate = Worker(t, "Apprentice", roof);
+            crew.loaderTemplate = Worker(t, "Loader", darkWood);
+        }
+
+        static CrewWorker Worker(Transform parent, string name, Material clothes)
+        {
+            var t = Group(name, parent, Vector3.zero);
+            var w = t.gameObject.AddComponent<CrewWorker>();
+            var m = w.model = Group("Model", t, Vector3.zero);
+            foreach (var x in new[] { -0.1f, 0.1f }) Box("Leg", m, new Vector3(x, 0.38f, 0), new Vector3(0.15f, 0.76f, 0.17f), dark, false);
+            Box("Body", m, new Vector3(0, 1.05f, 0), new Vector3(0.42f, 0.6f, 0.26f), clothes, false);
+            Shape("Head", blob, m, new Vector3(0, 1.53f, 0), new Vector3(0.27f, 0.32f, 0.29f), skin);
+            Box("Cap", m, new Vector3(0, 1.69f, 0.02f), new Vector3(0.3f, 0.09f, 0.34f), clothes, false);
+            Transform Arm(float x)
+            {
+                var a = Group("Arm", m, new Vector3(x, 1.3f, 0));
+                Box("Sleeve", a, new Vector3(0, -0.22f, 0), new Vector3(0.12f, 0.45f, 0.14f), clothes, false);
+                Box("Hand", a, new Vector3(0, -0.5f, 0), new Vector3(0.1f, 0.12f, 0.11f), skin, false);
+                return a;
+            }
+            w.armLeft = Arm(-0.28f);
+            w.armRight = Arm(0.28f);
+            w.sack = Shape("Sack", blob, m, new Vector3(0, 1.12f, -0.33f), new Vector3(0.5f, 0.6f, 0.4f), wool).gameObject;
+            t.gameObject.SetActive(false);
+            return w;
         }
 
         /// <summary>Дальняя овца из тех же частей: туловище с подмешами по материалам и грубое руно.</summary>
@@ -557,6 +619,7 @@ namespace Strigal.EditorTools
             herd.session = session; herd.player = player;
             dog.session = session; dog.player = player;
             root.GetComponent<GoldSignal>().session = session;
+            herd.crew.session = session;
             foreach (var gate in Object.FindObjectsByType<PenGate>(FindObjectsSortMode.None)) gate.visitor = player;
 
             var interactor = go.AddComponent<Interactor>();

@@ -45,4 +45,22 @@ namespace Strigal.Core
         public const string Shop = "shop_main";
         public static readonly IReadOnlyList<string> All = new[] { Pen, Table, Intake, Shop };
     }
+
+    /// <summary>Работники и их станции. Попадают в сейвы, поэтому не переименовываются. Номера с единицы.</summary>
+    public static class CrewIds
+    {
+        const string Helper = "helper_", Drovers = "drover_", Apprentices = "apprentice_", Loaders = "loader_";
+        /// <summary>Станция подмастерья: на ней стоит овца, рядом контейнер с шерстью.</summary>
+        public static string Station(int i) => Helper + (i + 1);
+        public static string Drover(int i) => Drovers + (i + 1);
+        public static string Apprentice(int i) => Apprentices + (i + 1);
+        public static string Loader(int i) => Loaders + (i + 1);
+
+        static bool Is(string id, string prefix) => id.StartsWith(prefix, System.StringComparison.Ordinal) && id.Length == prefix.Length + 1 && id[prefix.Length] >= '1' && id[prefix.Length] <= '9';
+        public static bool IsStation(string id) => Is(id, Helper);
+        public static bool IsWorker(string id) => Is(id, Drovers) || Is(id, Apprentices) || Is(id, Loaders);
+        public static bool IsCrew(string id) => IsStation(id) || IsWorker(id);
+        /// <summary>У кого может лежать шерсть: контейнер, подмастерье или грузчик.</summary>
+        public static bool CanCarry(string id) => IsStation(id) || Is(id, Apprentices) || Is(id, Loaders);
+    }
 }

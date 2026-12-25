@@ -25,7 +25,7 @@ namespace Strigal.Economy
     /// Ручной цикл фермы. Каждая операция либо проходит целиком, либо ничего не меняет.
     /// Масса: всё срезанное лежит в мешке или уже сдано, при полном мешке срез останавливается.
     /// </summary>
-    public sealed class Farm
+    public sealed partial class Farm
     {
         const long FullWool = SheepRecord.WoolSegments * (long)SheepRecord.FullSegment;
         public readonly SaveData State;
@@ -175,6 +175,7 @@ namespace Strigal.Economy
         public bool TryTake(SheepRecord s, string owner = PlayerOwner)
         {
             if (s.State != SheepState.ReadyNormal || OwnedBy(owner) != null) return false;
+            if (s.Golden && CrewIds.IsCrew(owner)) return false; // золото работники не трогают
             if (owner == DogOwner && (!s.Golden || !DogCanDeliver)) return false;
             s.State = SheepState.Reserved;
             s.Owner = owner;
@@ -204,6 +205,8 @@ namespace Strigal.Economy
         {
             var s = OwnedBy(owner);
             if (s == null || s.State != SheepState.InTransit || On(station) != null) return false;
+            // работники возят только на свои станции, игрок и собака — только на ручные
+            if (CrewIds.IsStation(station) != CrewIds.IsWorker(owner)) return false;
             if (s.Golden != (station == StationIds.GoldTable) || s.Golden && !GoldOpen) return false;
             s.State = SheepState.OnStation;
             s.Owner = station;
@@ -214,10 +217,17 @@ namespace Strigal.Economy
         public CutResult Cut(IReadOnlyList<int> segments, long units, string station = StationIds.Table)
         {
             if (units < 0) throw new ArgumentOutOfRangeException(nameof(units));
-            var s = On(station);
+            var r = CutInto(On(station), segments, units, BagRoom);
+            State.BagGrams += r.Grams;
+            return r;
+        }
+
+        /// <summary>Общий срез для игрока и подмастерьев. Снятые граммы получает вызвавший: в мешок или в контейнер.</summary>
+        CutResult CutInto(SheepRecord s, IReadOnlyList<int> segments, long units, long room)
+        {
             if (s == null) return default;
             var yield = Math.Max(YieldGrams(s), s.GramsTaken);
-            long cutBefore = FullWool - s.Wool.Sum(), room = BagRoom;
+            long cutBefore = FullWool - s.Wool.Sum();
             // граммы считаются от общей доли среза, поэтому сумма шагов всегда даёт ровно yield
             var cutLimit = ((s.GramsTaken + room + 1) * FullWool - 1) / yield;
             var budget = room == 0 ? 0 : Math.Min(units, Math.Max(0, cutLimit - cutBefore));
@@ -243,8 +253,7 @@ namespace Strigal.Economy
                 Free(s, SheepState.Returning);
             }
             s.GramsTaken += grams;
-            State.BagGrams += grams;
-            return new CutResult(grams, !finished && (BagRoom == 0 || cut >= cutLimit), finished);
+            return new CutResult(grams, !finished && (room == grams || cut >= cutLimit), finished);
         }
 
         /// <summary>Овца дошла до загона.</summary>
@@ -273,10 +282,17 @@ namespace Strigal.Economy
         /// <summary>Сдать весь мешок. Второй вызов подряд ничего не начисляет.</summary>
         public Delivery Deliver()
         {
-            long grams = State.BagGrams, before = State.Coins, credited = State.CreditedGrams, plans = State.PlansCompleted;
+            var d = Accept(State.BagGrams);
+            State.BagGrams = 0;
+            return d;
+        }
+
+        /// <summary>Приёмка партии, от игрока или от работника: одни и те же монеты и зачёт.</summary>
+        Delivery Accept(long grams)
+        {
+            long before = State.Coins, credited = State.CreditedGrams, plans = State.PlansCompleted;
             if (grams == 0) return default;
             ledger.Deliver(grams, Balance.PriceCoinsPerKg, Balance.Plans);
-            State.BagGrams = 0;
             return new Delivery(grams, State.Coins - before, State.CreditedGrams - credited, plans, State.PlansCompleted);
         }
     }

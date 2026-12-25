@@ -1,5 +1,5 @@
 {
-  "balanceVersion": "m7-candidate-1",
+  "balanceVersion": "m8-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
@@ -10,6 +10,8 @@
   "goldYieldFactor": 10,
   "goldWaitingMax": 10,
   "goldUnlockTool": "clipper_electric",
+  "apprenticeShearMs": 24000,
+  "crewWalkMmPerSecond": 4000,
   "plans": [
     {
       "id": "probation",
@@ -379,7 +381,7 @@
       "category": "automation",
       "unit": "count",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "apprentices",
@@ -414,7 +416,7 @@
       "category": "automation",
       "unit": "percent",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "drovers",
@@ -444,7 +446,7 @@
       "category": "automation",
       "unit": "count",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "clipper_electric",
@@ -489,7 +491,7 @@
       "category": "automation",
       "unit": "percent",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "apprentices",
@@ -519,7 +521,7 @@
       "category": "automation",
       "unit": "grams",
       "baseValue": 10000,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "apprentices",
@@ -549,7 +551,7 @@
       "category": "automation",
       "unit": "count",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "apprentices",
@@ -579,7 +581,7 @@
       "category": "automation",
       "unit": "grams",
       "baseValue": 20000,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "loaders",

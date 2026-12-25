@@ -30,7 +30,11 @@ namespace Strigal.Gameplay
         /// <summary>Проверка золота: три инструмента, собака с подачей и две золотые овцы. Аргумент -strigalGold или ?gold=1.</summary>
         public static bool? GoldTestOverride;
         public bool GoldTest { get; private set; }
-        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest;
+        /// <summary>Проверка работников: все станции, погонщики и грузчики, 60 овец. Аргумент -strigalCrew или ?crew=1.</summary>
+        public static bool? CrewTestOverride;
+        public static System.Collections.Generic.Dictionary<string, long> CrewTestUpgrades = FullCrew();
+        public bool CrewTest { get; private set; }
+        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest;
 
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
@@ -54,9 +58,11 @@ namespace Strigal.Gameplay
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("tools=1")));
             GoldTest = GoldTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalGold") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("gold=1")));
+            CrewTest = CrewTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalCrew") >= 0
+                || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("crew=1")));
             HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
-            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else Load();
+            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else Load();
             Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text, ToolTest));
             if (HerdTest > 0) MixHerd();
             if (GoldTest) { Data.Sheep[1].Golden = Data.Sheep[3].Golden = true; Data.GoldenSeen = 2; }
@@ -86,6 +92,16 @@ namespace Strigal.Gameplay
             if (HerdTest > 5) Data.Upgrades[UpgradeIds.Sheep] = HerdTest - 5;
             var size = PenLayout.IndexFor(HerdTest);
             if (size > 0) Data.Upgrades[UpgradeIds.Pen] = size;
+            SetStatus("save.test");
+        }
+
+        public static System.Collections.Generic.Dictionary<string, long> FullCrew() => new System.Collections.Generic.Dictionary<string, long>
+            { [UpgradeIds.Sheep] = 55, [UpgradeIds.Pen] = 3, [UpgradeIds.Apprentices] = 6, [UpgradeIds.Drovers] = 4, [UpgradeIds.Loaders] = 3 };
+
+        void StartCrewTest()
+        {
+            Data = new SaveData { PlansCompleted = 5 };
+            foreach (var x in CrewTestUpgrades) if (x.Value > 0) Data.Upgrades[x.Key] = x.Value;
             SetStatus("save.test");
         }
 

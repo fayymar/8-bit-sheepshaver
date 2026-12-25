@@ -18,6 +18,9 @@ namespace Strigal.World
         public Vector3[] nodes;
         bool[,] links;
 
+        /// <summary>На дворе появилась или исчезла постройка.</summary>
+        public void Changed() => links = null;
+
         public List<Vector3> Find(Vector3 from, Vector3 to)
         {
             from.y = to.y = 0;

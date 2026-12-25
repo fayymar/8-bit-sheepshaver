@@ -1,5 +1,6 @@
-// Нагрузка стада в Web-сборке: node web_herd.js <webDir> <outDir> [chrome|edge] [headed|headless] 5 60 250
-// Игра с ?smoke=1&herd=N сама обходит четыре вида и пишет SMOKE_HERD; скрипт собирает строки и снимок. Окно держит кадр не чаще частоты экрана,
+// Собственные проверки Web-сборки: node web_herd.js <webDir> <outDir> [chrome|edge] [headed|headless] 5 60 250 gold crew
+// Число — нагрузка стада: игра с ?smoke=1&herd=N сама обходит четыре вида и пишет SMOKE_HERD; gold и crew — золото с собакой и работники, итог SMOKE_GOLD и SMOKE_CREW.
+// Скрипт собирает строки и снимок. Окно держит кадр не чаще частоты экрана,
 // поэтому запас виден по main_ms, а не по fps.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const serve = require('../smoke/serve');
@@ -34,17 +35,17 @@ async function measure(n, server) {
       if (d.method === 'Runtime.exceptionThrown') lines.push('ERROR ' + d.params.exceptionDetails.text);
       if (d.method !== 'Runtime.consoleAPICalled') return;
       const line = d.params.args.map(a => a.value ?? a.description).join(' ').split('\n')[0];
-      if (/^SMOKE_(START|HERD)/.test(line)) { lines.push(line); console.log(line); }
+      if (/^SMOKE_(START|HERD|GOLD|CREW|BOT)/.test(line)) { lines.push(line); console.log(line); }
       if (/Exception:/.test(line)) lines.push('ERROR ' + line);
       if (line.startsWith('SMOKE_OK')) done = true;
     };
     const send = (method, params = {}) => new Promise(ok => { pending.set(++id, ok); ws.send(JSON.stringify({ id, method, params })); });
     await send('Runtime.enable'); await send('Page.enable'); await send('Page.bringToFront');
-    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?smoke=1&herd=${n}` });
+    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?smoke=1&${+n ? 'herd=' + n : n + '=1'}` });
     let shot = false;
-    for (let t = Date.now(); !done && Date.now() - t < 180000;) {
+    for (let t = Date.now(); !done && Date.now() - t < (+n ? 180000 : 420000);) {
       await sleep(200);
-      if (!shot && lines.filter(l => l.startsWith('SMOKE_HERD')).length === 1) { shot = true; await sleep(2500); fs.writeFileSync(path.join(out, `herd_${browserName}_${n}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
+      if (!shot && (+n ? lines.some(l => l.startsWith('SMOKE_HERD')) : Date.now() - t > 60000)) { shot = true; await sleep(2500); fs.writeFileSync(path.join(out, `herd_${browserName}_${n}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); }
     }
     // память всех процессов этого браузера
     const mb = execFileSync('powershell', ['-NoProfile', '-Command', `$s=0; Get-CimInstance Win32_Process -Filter "Name='${path.basename(exe)}'" | ? { $_.CommandLine -like '*${path.basename(profile)}*' } | % { $s += $_.WorkingSetSize }; [int]($s/1MB)`]).toString().trim();
@@ -62,10 +63,10 @@ async function measure(n, server) {
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const server = await serve(dir), all = [`browser=${browserName} mode=${mode}`];
-  for (const n of counts) all.push(...await measure(+n, server));
+  for (const n of counts) all.push(...await measure(n, server));
   server.close();
-  fs.writeFileSync(path.join(out, `herd_${browserName}_${mode}.txt`), all.join('\n') + '\n');
-  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.length * 4 && !all.some(l => l.startsWith('ERROR'));
+  fs.writeFileSync(path.join(out, `${counts.every(n => +n) ? 'herd' : counts.join('_')}_${browserName}_${mode}.txt`), all.join('\n') + '\n');
+  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.filter(n => +n).length * 4 && all.filter(l => /^SMOKE_(GOLD|CREW) PASS/.test(l)).length === counts.filter(n => !+n).length && !all.some(l => l.startsWith('ERROR'));
   console.log(ok ? 'RESULT DONE' : 'RESULT FAIL');
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(String(e)); process.exit(2); });

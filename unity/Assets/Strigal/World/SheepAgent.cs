@@ -30,7 +30,7 @@ namespace Strigal.World
         float hop;
         Vector3 hopFrom;
         SheepState seen;
-        ShearingTable on;
+        ISheepPlace on;
 
         public SheepAgent(SheepRecord record, Herd herd, Vector3 home, float yaw)
         {
@@ -39,7 +39,7 @@ namespace Strigal.World
             this.home = Position = home;
             homeRotation = Rotation = Quaternion.Euler(0, yaw, 0);
             seen = record.State;
-            if (seen == SheepState.OnStation) { hop = 1; on = herd.TableOf(record.Owner); }
+            if (seen == SheepState.OnStation) { hop = 1; on = herd.PlaceOf(record.Owner); }
         }
 
         Farm Farm => herd.root.Farm;
@@ -65,14 +65,14 @@ namespace Strigal.World
 
         void OnStateChanged(SheepState from)
         {
-            if (Record.State == SheepState.OnStation) { hop = 0; hopFrom = Position; Settled = false; on = herd.TableOf(Record.Owner); }
+            if (Record.State == SheepState.OnStation) { hop = 0; hopFrom = Position; Settled = false; on = herd.PlaceOf(Record.Owner); }
             if (Stands) Walked = 0;
             if (Record.State != SheepState.Returning) return;
             Settled = false;
             path.Clear();
             if (from == SheepState.OnStation)
             {
-                path.AddRange(on.wayOut);
+                path.AddRange(on.WayOut);
                 // по проходу до своего ряда, а не сквозь стадо
                 var last = path[path.Count - 1];
                 if (home.x < last.x) path.Add(new Vector3(home.x, 0, last.z));
@@ -90,8 +90,8 @@ namespace Strigal.World
         void Follow(float dt)
         {
             var leader = herd.LeaderOf(Record);
-            // собака ещё бежит: овца ждёт на месте
-            if (Record.State == SheepState.Reserved && Record.Owner == Farm.DogOwner && Flat(Position, leader) > Gap) return;
+            // собака или работник ещё в пути: овца ждёт на месте
+            if (Record.State == SheepState.Reserved && Record.Owner != Farm.PlayerOwner && Flat(Position, leader) > Gap) return;
             if (path.Count == 0 || Flat(path[path.Count - 1], leader) > 0.15f) path.Add(leader);
             if (trail.Count == 0 || Flat(trail[trail.Count - 1], Position) > 0.4f) trail.Add(Position);
             Walk(dt, Gap);
@@ -104,7 +104,7 @@ namespace Strigal.World
         bool Walk(float dt, float keepAway)
         {
             // овца не отстаёт от игрока ни с каким улучшением
-            var left = WalkSpeed * dt * (1 + System.Math.Max(Farm.Shop.Value(UpgradeIds.WalkSpeed), System.Math.Max(Farm.Shop.Value(UpgradeIds.LeadSpeed), Farm.Shop.Value(UpgradeIds.DogTraining))) / 100f);
+            var left = WalkSpeed * dt * (1 + System.Math.Max(Farm.Shop.Value(UpgradeIds.WalkSpeed), System.Math.Max(Farm.Shop.Value(UpgradeIds.LeadSpeed), System.Math.Max(Farm.Shop.Value(UpgradeIds.DogTraining), Farm.Shop.Value(UpgradeIds.DroverSpeed)))) / 100f);
             while (path.Count > 0 && left > 0)
             {
                 if (keepAway > 0 && Flat(Position, herd.LeaderOf(Record)) < keepAway) return false;
@@ -125,7 +125,7 @@ namespace Strigal.World
         void StandOnTable(float dt)
         {
             path.Clear();
-            var seat = on.seat;
+            var seat = on.Seat;
             hop = Mathf.Min(1, hop + dt / HopTime);
             Position = Vector3.Lerp(hopFrom, seat.position, hop) + Vector3.up * (Mathf.Sin(hop * Mathf.PI) * 0.35f);
             Rotation = Quaternion.RotateTowards(Rotation, seat.rotation, hop < 1 ? TurnSpeed * dt : 360);

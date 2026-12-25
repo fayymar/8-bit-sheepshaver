@@ -22,6 +22,7 @@ namespace Strigal.World
         public ShearingTable table;
         public ShearingTable goldTable;
         public Dog dog;
+        public CrewManager crew;
         [Tooltip("Выключенный образец подробной овцы")] public SheepActor template;
         public FlockRenderer far;
         [Tooltip("Ограды по размерам PenLayout.Sizes")] public GameObject[] pens;
@@ -47,11 +48,12 @@ namespace Strigal.World
         public bool AnyWalkingNear(Vector3 p, float distance)
         {
             foreach (var a in agents) if (a.IsWalking && SheepAgent.Flat(a.Position, p) < distance) return true;
+            if (crew.AnyMovingNear(p, distance)) return true;
             return dog.IsMoving && SheepAgent.Flat(dog.transform.position, p) < distance;
         }
-        public ShearingTable TableOf(string station) => station == StationIds.GoldTable ? goldTable : table;
+        public ISheepPlace PlaceOf(string station) => station == StationIds.GoldTable ? goldTable : CrewIds.IsStation(station) ? crew.PostOf(station) : (ISheepPlace)table;
         /// <summary>За кем идёт овца.</summary>
-        public Vector3 LeaderOf(SheepRecord s) => s.Owner == Farm.DogOwner ? dog.transform.position : player.transform.position;
+        public Vector3 LeaderOf(SheepRecord s) => s.Owner == Farm.DogOwner ? dog.transform.position : CrewIds.IsWorker(s.Owner) ? crew.PositionOf(s.Owner) : player.transform.position;
         public SheepAgent Of(SheepRecord s) => s == null ? null : byRecord[s];
         public SheepActor ViewOf(SheepAgent a) => a != null && views.TryGetValue(a, out var v) ? v : null;
 
@@ -124,7 +126,7 @@ namespace Strigal.World
             order.Clear();
             foreach (var a in agents)
             {
-                var busy = a.Record.Owner != "";
+                var busy = a.Record.Owner != "" && !CrewIds.IsCrew(a.Record.Owner);
                 order.Add((busy ? -1 : SheepAgent.Flat(a.Position, eye) * (views.ContainsKey(a) ? 0.85f : 1), a));
             }
             order.Sort((x, y) => x.rank.CompareTo(y.rank));

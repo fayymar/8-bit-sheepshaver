@@ -6,7 +6,7 @@ using UnityEngine;
 namespace Strigal.World
 {
     /// <summary>Поворотный стол: принимает овцу с поводка и крутится вместе с ней.</summary>
-    public sealed class ShearingTable : Station
+    public sealed class ShearingTable : Station, ISheepPlace
     {
         const float StepDegrees = 30f, HeldDegreesPerSecond = 110f, SpinDegreesPerSecond = 240f;
 
@@ -15,6 +15,8 @@ namespace Strigal.World
         public Transform seat;
         [Tooltip("Где останавливается тот, кто привёл овцу")] public Vector3 standing;
         [Tooltip("Дорога овцы в загон, дальше по проходу на своё место")] public Vector3[] wayOut;
+        public Transform Seat => seat;
+        public Vector3[] WayOut => wayOut;
         bool Gold => stationId == StationIds.GoldTable;
         SheepRecord Here => root.Farm.On(stationId);
         [Tooltip("Лампа над столом: загорается после покупки")] public GameObject lamp;

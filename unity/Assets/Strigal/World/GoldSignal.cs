@@ -49,7 +49,7 @@ namespace Strigal.World
 
         void Update()
         {
-            if (place.activeSelf != root.Farm.GoldOpen) place.SetActive(root.Farm.GoldOpen);
+            if (place.activeSelf != root.Farm.GoldOpen) { place.SetActive(root.Farm.GoldOpen); herd.crew.routes.Changed(); }
             if (root.Data.GoldenSeen > seen)
             {
                 sound.PlayOneShot(chime);

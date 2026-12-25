@@ -61,7 +61,8 @@ namespace Strigal.UI
             Debug.Log("SMOKE_FONT " + hud.font.name + " missing=" + missing.Length);
             yield return new WaitForSecondsRealtime(1f);
             if (root.HerdTest > 0) yield return HerdLoad(dir);
-            else if (!web && root.GoldTest) yield return Gold(dir);
+            else if (root.GoldTest) yield return Gold(dir);
+            else if (root.CrewTest) yield return Crew(dir);
             else if (!web && root.ToolTest) yield return Tools(dir);
             else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
@@ -156,11 +157,31 @@ namespace Strigal.UI
             session.CursorLock = new AlwaysLocked();
             session.RequestPlay();
             yield return new WaitForSecondsRealtime(0.5f);
-            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop) { Shot = n => Capture(Path.Combine(dir, n + ".png")), KeepPlaying = true };
+            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop) { KeepPlaying = true };
+            if (dir != null) bot.Shot = n => Capture(Path.Combine(dir, n + ".png"));
             yield return bot.GoldCycle();
             bot.Dispose();
             foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
             Debug.Log(bot.Error == null ? "SMOKE_GOLD PASS" : "SMOKE_GOLD FAIL " + bot.Error);
+        }
+
+        /// <summary>Работа всех станций две минуты: снимки, выпуск за минуту и что его сдерживает.</summary>
+        IEnumerator Crew(string dir)
+        {
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            player.Teleport(new Vector3(4.5f, 0.05f, 11.9f), 20, 14);
+            for (var i = 1; i <= 8; i++)
+            {
+                yield return new WaitForSecondsRealtime(15);
+                var c = root.Farm.Crew;
+                Debug.Log("SMOKE_CREW sec=" + i * 15 + " sheep_per_min=" + c.SheepPerMinute + " grams_per_min=" + c.GramsPerMinute + " limit=" + c.Main + " fact=" + root.Data.FactGrams + " coins=" + root.Data.Coins + " cargo=" + System.Linq.Enumerable.Sum(root.Data.Cargo.Values));
+                if (dir == null) continue;
+                yield return Capture(Path.Combine(dir, "crew_" + i + ".png"));
+                if (i == 3) player.Teleport(new Vector3(-3.4f, 0.05f, 8.5f), 40, 10);
+                if (i == 5) player.Teleport(new Vector3(-1, 0.05f, 11.4f), 75, 12);
+            }
+            Debug.Log(root.Data.FactGrams > 0 ? "SMOKE_CREW PASS" : "SMOKE_CREW FAIL nothing delivered");
         }
 
         IEnumerator Cycle(string dir)
