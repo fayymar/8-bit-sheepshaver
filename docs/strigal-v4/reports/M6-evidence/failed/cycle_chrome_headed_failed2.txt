@@ -1,0 +1,26 @@
+browser=chrome mode=headed
+INFO 02:29:07 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 02:29:12 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+INFO 02:29:12 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS sheep follows sheep_004
+PASS sheep is on the table sheep_004
+INFO 02:29:27 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS progress is saved to IndexedDB: shorn=452 bag=905
+INFO 02:29:51 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS reload in the middle of shearing
+PASS wool, bag and sheep are the same after reload: {"shorn":"452","bag":"905","table":"sheep_004"} -> {"shorn":"452","bag":"905","table":"sheep_004"}
+INFO 02:29:55 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer again
+INFO 02:29:55 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO 02:30:00 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO 02:30:13 INPUT_EVENT blur hasFocus=false visible=visible locked=false
+INFO 02:30:13 INPUT_EVENT pointerlockchange hasFocus=false visible=visible locked=false
+INFO 02:30:16 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+INFO 02:33:12 INPUT_EVENT blur hasFocus=false visible=visible locked=false
+INFO 02:33:12 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+INFO 02:36:32 INPUT_EVENT blur hasFocus=false visible=visible locked=false
+INFO 02:36:33 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+FAIL shearing takes too long: {"state":"Paused","menu":"True","lockFailed":"False","x":"0.0","y":"0.1","z":"5.7","yaw":"353.6","pitch":"10.4","target":"-","shop":"-","save":"save.Ok","used":"pen_main,table_manual_1","led":"-","table":"sheep_004","shorn":"708","aim":"-5.9,9.4","cutting":"False","bag":"1416","coins":"0","fact":"0","credited":"0","plans":"0","sharp":"False","speed":"0","width":"0","tool":"shears_spring","tools":"shears_spring","motor":"False","grams":"1416","ready":"4","turn":"240","screen":"1264x705"}
+RESULT FAIL
