@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Strigal.Core;
+using Strigal.Economy;
 using Strigal.Gameplay;
 using Strigal.UI;
 using Strigal.World;
@@ -29,7 +30,6 @@ namespace Strigal.EditorTools
         static ShopCounter shop;
         static Transform motorPost;
         static ShearingTable shearingTable;
-        static readonly List<SheepActor> sheep = new List<SheepActor>();
 
         [MenuItem("Strigal/Build Farm Scene")]
         public static void Build()
@@ -49,10 +49,8 @@ namespace Strigal.EditorTools
             root = new GameObject("Game").AddComponent<GameRoot>();
             herd = root.gameObject.AddComponent<Herd>();
             herd.root = root;
-            herd.pen = new Bounds(new Vector3(-9, 0, 4), new Vector3(7.7f, 4, 5.7f));
             // со стола вбок, к калитке и в загон; дальше на своё место
             herd.wayFromTable = new[] { new Vector3(-1.3f, 0, 6.2f), new Vector3(-2.6f, 0, 4.2f), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4) };
-            sheep.Clear();
             var farm = new GameObject("Farm").transform;
             Ground(farm);
             Pen(farm);
@@ -61,7 +59,6 @@ namespace Strigal.EditorTools
             Shop(farm);
             Scenery(farm);
             herd.table = shearingTable;
-            herd.actors = sheep.ToArray();
             Player();
 
             foreach (var r in farm.GetComponentsInChildren<Renderer>())
@@ -78,7 +75,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.5.0-m5";
+            PlayerSettings.bundleVersion = "0.6.0-m6";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -180,14 +177,15 @@ namespace Strigal.EditorTools
         }
 
         /// <summary>Забор из столбов и двух жердей; коллайдер сплошной, чтобы не пролезть между жердями.</summary>
-        static void Fence(Transform parent, Vector3 a, Vector3 b, float colliderHeight)
+        static void Fence(Transform parent, Vector3 a, Vector3 b, float colliderHeight, Material posts = null, Material rails = null)
         {
+            posts = posts != null ? posts : darkWood; rails = rails != null ? rails : wood;
             var length = Vector3.Distance(a, b);
             var t = Group("Fence", parent, a);
             t.localRotation = Quaternion.LookRotation(b - a);
             var spans = Mathf.Max(1, Mathf.RoundToInt(length / 2f));
-            for (var i = 0; i <= spans; i++) Box("Post", t, new Vector3(0, 0.6f, length * i / spans), new Vector3(0.14f, 1.2f, 0.14f), darkWood, false);
-            foreach (var y in new[] { 0.45f, 0.9f }) Box("Rail", t, new Vector3(0, y, length / 2), new Vector3(0.06f, 0.13f, length), wood, false);
+            for (var i = 0; i <= spans; i++) Box("Post", t, new Vector3(0, 0.6f, length * i / spans), new Vector3(0.14f, 1.2f, 0.14f), posts, false);
+            foreach (var y in new[] { 0.45f, 0.9f }) Box("Rail", t, new Vector3(0, y, length / 2), new Vector3(0.06f, 0.13f, length), rails, false);
             Solid(t, new Vector3(0, colliderHeight / 2, length / 2), new Vector3(0.14f, colliderHeight, length));
         }
 
@@ -252,7 +250,7 @@ namespace Strigal.EditorTools
         {
             var t = Group("Ground", farm, Vector3.zero);
             Box("Meadow", t, new Vector3(0, -0.55f, 0), new Vector3(160, 1, 160), meadow, false);
-            Box("Yard", t, new Vector3(0, -0.5f, 1), new Vector3(40, 1, 32), grass);
+            Box("Yard", t, new Vector3(-7, -0.5f, 2), new Vector3(54, 1, 34), grass);
             void Path(string name, float x, float z, float w, float l) => Box(name, t, new Vector3(x, 0.01f, z), new Vector3(w, 0.02f, l), dirt, false);
             Path("PathMain", 0, -3.4f, 1.8f, 15);
             Path("PathPen", -2.5f, 4, 5, 1.6f);
@@ -260,18 +258,14 @@ namespace Strigal.EditorTools
             Path("PathIntakeDoor", 9, 5, 1.8f, 3.6f);
             Path("PathShop", 3.8f, -3, 6, 1.6f);
             // граница участка
-            Vector3 sw = new Vector3(-17, 0, -13), se = new Vector3(17, 0, -13), ne = new Vector3(17, 0, 15), nw = new Vector3(-17, 0, 15);
+            Vector3 sw = new Vector3(-29, 0, -13), se = new Vector3(17, 0, -13), ne = new Vector3(17, 0, 17), nw = new Vector3(-29, 0, 17);
             Fence(t, sw, se, 3); Fence(t, se, ne, 3); Fence(t, ne, nw, 3); Fence(t, nw, sw, 3);
         }
 
         static void Pen(Transform farm)
         {
             var t = Group("Pen", farm, Vector3.zero);
-            Vector3 sw = new Vector3(-13, 0, 1), se = new Vector3(-5, 0, 1), ne = new Vector3(-5, 0, 7), nw = new Vector3(-13, 0, 7);
-            Fence(t, sw, se, 1.6f); Fence(t, ne, nw, 1.6f); Fence(t, nw, sw, 1.6f);
-            Fence(t, se, new Vector3(-5, 0, 3.2f), 1.6f); Fence(t, new Vector3(-5, 0, 4.8f), ne, 1.6f);
-            Box("Straw", t, new Vector3(-9, 0.01f, 4), new Vector3(7.6f, 0.02f, 5.6f), dirt, false);
-            Box("Trough", t, new Vector3(-12.3f, 0.25f, 5.6f), new Vector3(0.6f, 0.5f, 1.6f), darkWood);
+            herd.pens = PenLayout.Sizes.Select(s => PenSize(t, s)).ToArray();
 
             var gate = Group("Gate", t, new Vector3(-5, 0, 3.27f));
             var station = StationOn<PenGate>(gate, StationIds.Pen);
@@ -288,21 +282,37 @@ namespace Strigal.EditorTools
             Box("SignPost", t, new Vector3(-4.95f, 1.1f, 5.6f), new Vector3(0.12f, 2.2f, 0.12f), darkWood, false);
             Sign(t, StationIds.Pen, new Vector3(-4.85f, 1.95f, 5.6f), -90, new Vector2(1.3f, 0.42f));
 
-            Sheep(t, new Vector3(-11, 0, 2.6f), 30); Sheep(t, new Vector3(-10.2f, 0, 5.6f), 110); Sheep(t, new Vector3(-11.6f, 0, 4.2f), 75);
-            Sheep(t, new Vector3(-8.4f, 0, 2.2f), -40); Sheep(t, new Vector3(-8.2f, 0, 5.9f), 160);
+            Sheep(t);
+        }
+
+        /// <summary>
+        /// Ограда одного размера; включается та, что куплена. До 40 овец — деревянная, от 70 — светлая с железными столбами:
+        /// временный кандидат, где менять вид, решает владелец.
+        /// </summary>
+        static GameObject PenSize(Transform pen, PenLayout.Size s)
+        {
+            var t = Group("Pen_" + s.Capacity, pen, Vector3.zero);
+            float w = s.West, e = PenLayout.GateX, lo = PenLayout.AisleZ - s.Half, hi = PenLayout.AisleZ + s.Half;
+            var modern = s.Capacity >= 70;
+            void Side(float ax, float az, float bx, float bz) => Fence(t, new Vector3(ax, 0, az), new Vector3(bx, 0, bz), 1.6f, modern ? metal : darkWood, modern ? cream : wood);
+            Side(w, lo, e, lo); Side(e, hi, w, hi); Side(w, hi, w, lo); Side(e, lo, e, 3.2f); Side(e, 4.8f, e, hi);
+            Box("Straw", t, new Vector3((w + e) / 2, 0.01f, PenLayout.AisleZ), new Vector3(s.Width - 0.4f, 0.02f, s.Half * 2 - 0.4f), dirt, false);
+            Box("Trough", t, new Vector3(w + 0.45f, 0.25f, PenLayout.AisleZ), new Vector3(0.5f, 0.5f, 1.6f), darkWood);
+            t.gameObject.SetActive(s.Capacity == PenLayout.Sizes[0].Capacity);
+            return t.gameObject;
         }
 
         /// <summary>
         /// Временная овца из примитивов. Для SHEEP-01 заменить детей Model, оставив Fleece в центре туловища (y = 0,62 м)
         /// и подогнав Fleece.Radii под новое тело.
         /// </summary>
-        static void Sheep(Transform parent, Vector3 pos, float yaw)
+        static void Sheep(Transform parent)
         {
-            var actor = Group("Sheep", parent, pos, yaw).gameObject.AddComponent<SheepActor>();
+            var actor = Group("Sheep", parent, Vector3.zero).gameObject.AddComponent<SheepActor>();
             var t = Group("Model", actor.transform, Vector3.zero);
             actor.herd = herd;
             actor.model = t;
-            sheep.Add(actor);
+            herd.template = actor;
             Shape("Body", blob, t, new Vector3(0, 0.62f, 0), new Vector3(0.56f, 0.54f, 0.92f), shorn);
             var fleece = Group("Fleece", t, new Vector3(0, 0.62f, 0)).gameObject.AddComponent<FleeceView>();
             fleece.tuft = blob;
@@ -317,6 +327,39 @@ namespace Strigal.EditorTools
             }
             Solid(actor.transform, new Vector3(0, 0.6f, 0.08f), new Vector3(0.7f, 1.2f, 1.2f));
             actor.solid = actor.GetComponent<BoxCollider>();
+            Flock(t);
+            actor.gameObject.SetActive(false);
+        }
+
+        /// <summary>Дальняя овца из тех же частей: туловище с подмешами по материалам и грубое руно.</summary>
+        static void Flock(Transform model)
+        {
+            var far = herd.far = herd.gameObject.AddComponent<FlockRenderer>();
+            far.herd = herd;
+            var materials = new[] { shorn, dark, wool };
+            var parts = model.GetComponentsInChildren<MeshFilter>().Where(f => f.GetComponent<FleeceView>() == null).ToArray();
+            Mesh Merge(IEnumerable<CombineInstance> list, bool merge)
+            {
+                var m = new Mesh();
+                m.CombineMeshes(list.ToArray(), merge, true);
+                return m;
+            }
+            var bySkin = materials.Select(material => new CombineInstance
+            {
+                mesh = Merge(parts.Where(f => f.GetComponent<Renderer>().sharedMaterial == material)
+                    .Select(f => new CombineInstance { mesh = f.sharedMesh, transform = model.worldToLocalMatrix * f.transform.localToWorldMatrix }), true),
+                transform = Matrix4x4.identity,
+            });
+            far.body = Save(Merge(bySkin, false), "FarSheep.asset");
+            far.bodyMaterials = materials;
+            var tuft = LowPolyMeshes.Octahedron();
+            far.wool = Save(Merge(Enumerable.Range(0, SheepRecord.WoolSegments).Select(i => new CombineInstance
+            {
+                mesh = tuft,
+                transform = Matrix4x4.TRS(FleeceView.ToUnity(Fleece.Position(i) * 0.93f), Quaternion.LookRotation(FleeceView.ToUnity(Fleece.Normal(i)), Vector3.up) * Quaternion.Euler(0, 0, i * 67), Vector3.one * 0.27f),
+            }), true), "FarFleece.asset");
+            far.woolMaterial = wool;
+            foreach (var m in materials) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
         }
 
         static void Table(Transform farm)
@@ -413,7 +456,7 @@ namespace Strigal.EditorTools
             {
                 var a = i * Mathf.PI * 2 / 26 + Mathf.Sin(i * 5.3f) * 0.08f;
                 var r = 1.25f + 0.22f * Mathf.Abs(Mathf.Sin(i * 2.7f));
-                spots.Add(new Vector3(Mathf.Cos(a) * 19 * r, -0.05f, 1 + Mathf.Sin(a) * 16.5f * r));
+                spots.Add(new Vector3(-6 + Mathf.Cos(a) * 25 * r, -0.05f, 2 + Mathf.Sin(a) * 17.5f * r));
             }
             for (var i = 0; i < spots.Count; i++)
             {
@@ -424,7 +467,7 @@ namespace Strigal.EditorTools
                 Shape("Crown", cone, tree, new Vector3(0, 1f, 0), new Vector3(1.6f, 2.4f, 1.6f), leaves);
                 Shape("Crown", cone, tree, new Vector3(0, 2.3f, 0), new Vector3(1.15f, 2f, 1.15f), leaves);
             }
-            foreach (var p in new[] { new Vector3(-4, 0, -5), new Vector3(4.5f, 0, 10.5f), new Vector3(-9, 0, -7) })
+            foreach (var p in new[] { new Vector3(-4, 0, -5), new Vector3(4.5f, 0, 10.5f), new Vector3(-9, 0, -10.5f) })
                 Shape("Bush", blob, t, p + Vector3.up * 0.3f, new Vector3(1.5f, 1f, 1.3f), leaves);
         }
 

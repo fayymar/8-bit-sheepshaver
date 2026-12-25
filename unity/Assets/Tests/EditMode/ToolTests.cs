@@ -167,6 +167,7 @@ namespace Strigal.Tests.EditMode
             {
                 var f = new Farm(new SaveData { PlansCompleted = 6, CreditedGrams = 100_000_000_000 }, Balance());
                 foreach (var q in node.Requires) f.State.Tools.Add(q.Id);
+                if (node.Id == UpgradeIds.Sheep) f.State.Upgrades[UpgradeIds.Pen] = 6;
                 foreach (var level in node.Levels)
                 {
                     f.State.Coins = level.CostCoins - 1;

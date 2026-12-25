@@ -133,9 +133,11 @@ namespace Strigal.UI
             if (Error != null) yield break;
             yield return LookAt(aim);
             yield return Frames(2);
-            if (interactor.Target == null || interactor.Target.stationId != stationId) { Fail("no target " + stationId); yield break; }
+            if (interactor.Target == null || interactor.Target.stationId != stationId) { Fail("no target " + stationId + ", ray hits " + RayInfo()); yield break; }
             yield return Press(Key.E);
         }
+
+        string RayInfo() => Physics.Raycast(player.head.position, player.head.forward, out var h, 10, ~(1 << 2), QueryTriggerInteraction.Collide) ? h.collider.name + " d=" + h.distance + " of " + h.collider.transform.parent : "nothing";
 
         IEnumerator Snap(string name) { if (Shot != null && Error == null) yield return Shot(name); }
 
@@ -147,14 +149,14 @@ namespace Strigal.UI
             if (!gate.IsOpen) { yield return Use(new Vector3(-5, 0.9f, 4), StationIds.Pen); yield return Frames(30); }
             yield return WalkTo(-7.4f, 4);
             for (var t = Clock; Farm.Count(SheepState.ReadyNormal) == 0;) { if (Clock - t > 120) { Fail("no ready sheep"); yield break; } yield return Frame(); }
-            var sheep = herd.actors.Where(a => a.Record.State == SheepState.ReadyNormal).OrderBy(a => Flat(a.transform.position)).First();
-            yield return WalkTo(Mathf.Max(sheep.transform.position.x, -10), 4);
+            var sheep = herd.Agents.Where(a => a.Record.State == SheepState.ReadyNormal).OrderBy(a => Flat(a.Position)).First();
+            yield return WalkTo(Mathf.Max(sheep.Position.x, herd.Pen.min.x + 1), 4);
             if (shots) yield return Snap("cycle_pen");
-            yield return Use(sheep.transform.position + Vector3.up * 0.7f, sheep.stationId);
+            yield return Use(sheep.Position + Vector3.up * 0.7f, sheep.Record.Id);
             if (Error == null && Farm.Led != sheep.Record) Fail("sheep did not follow");
             yield return WalkTo(-7.4f, 4);
             yield return WalkTo(-3.4f, 4);
-            if (shots) { yield return LookAt(sheep.transform.position + Vector3.up * 0.6f); yield return Snap("cycle_lead"); }
+            if (shots) { yield return LookAt(sheep.Position + Vector3.up * 0.6f); yield return Snap("cycle_lead"); }
             yield return WalkTo(0, 5.85f);
             for (var t = Clock; Error == null && sheep.Record.State != SheepState.InTransit;) { if (Clock - t > 10) Fail("sheep did not come"); yield return Frame(); }
             yield return Use(new Vector3(0, 0.8f, 7.1f), StationIds.Table);

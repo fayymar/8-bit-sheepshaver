@@ -40,11 +40,7 @@ namespace Strigal.Economy
             ledger = new Ledger(state);
             Shop = new Shop(state, balance);
             state.BalanceVersion = balance.Version;
-            for (var n = 1; state.Sheep.Count < balance.SheepCount; n++)
-            {
-                var id = "sheep_" + n.ToString("000");
-                if (state.Sheep.All(s => s.Id != id)) state.Sheep.Add(new SheepRecord(id));
-            }
+            AddSheep();
             // сейв до M4 планов не знал: уже набранные закрываются сразу и молча
             balance.Plans.Credit(0, ref state.CreditedGrams, ref state.PlansCompleted);
             // дороги в сейве нет: кто шёл, тот уже дошёл
@@ -55,11 +51,49 @@ namespace Strigal.Economy
             }
         }
 
+        /// <summary>Довести стадо до купленного числа. Номера не повторяются, новая овца приходит с шерстью.</summary>
+        void AddSheep()
+        {
+            for (var n = 1; State.Sheep.Count < Shop.Value(UpgradeIds.Sheep); n++)
+            {
+                var id = "sheep_" + n.ToString("000");
+                if (State.Sheep.All(s => s.Id != id)) State.Sheep.Add(new SheepRecord(id));
+            }
+        }
+
+        /// <summary>Купить уровень вместе с тем, что он меняет на ферме.</summary>
+        public ShopBlock TryBuy(string id)
+        {
+            var regrow = RegrowMs;
+            var block = Shop.TryBuy(id);
+            if (block != ShopBlock.None) return block;
+            if (id == UpgradeIds.Sheep) AddSheep();
+            // у растущих сохраняется доля отросшего, а не секунды
+            if (id == UpgradeIds.Pasture)
+                foreach (var s in State.Sheep)
+                    if (s.State == SheepState.Growing) s.RegrowMsLeft = s.RegrowMsLeft * RegrowMs / regrow;
+            return ShopBlock.None;
+        }
+
+        public long PenCapacity => Shop.Value(UpgradeIds.Pen);
+        public long RegrowMs => Shop.Level(UpgradeIds.Pasture) == 0 ? Balance.RegrowMs : Math.Min(Balance.RegrowMs, Shop.Value(UpgradeIds.Pasture));
+
         public const string PlayerOwner = "player";
         /// <summary>Овца, которую позвал или ведёт игрок.</summary>
-        public SheepRecord Led => State.Sheep.FirstOrDefault(s => s.Owner == PlayerOwner);
-        public SheepRecord OnTable => State.Sheep.FirstOrDefault(s => s.Owner == StationIds.Table);
-        public int Count(SheepState state) => State.Sheep.Count(s => s.State == state);
+        public SheepRecord Led => OwnedBy(PlayerOwner);
+        public SheepRecord OnTable => OwnedBy(StationIds.Table);
+        // вызываются каждый кадр при стаде до 250, поэтому без LINQ и мусора
+        SheepRecord OwnedBy(string owner)
+        {
+            foreach (var s in State.Sheep) if (s.Owner == owner) return s;
+            return null;
+        }
+        public int Count(SheepState state)
+        {
+            var n = 0;
+            foreach (var s in State.Sheep) if (s.State == state) n++;
+            return n;
+        }
         public long BagCapacityGrams => Shop.Level(UpgradeIds.Bag) == 0 ? Balance.BagCapacityGrams : Math.Max(Balance.BagCapacityGrams, Shop.Value(UpgradeIds.Bag));
         public long BagRoom => Math.Max(0, BagCapacityGrams - State.BagGrams);
         public ToolConfig Tool => Balance.Tools.First(t => t.Id == State.SelectedTool);
@@ -93,8 +127,11 @@ namespace Strigal.Economy
         }
 
         /// <summary>Доля снятой шерсти, 0…1000.</summary>
-        public static long ShornPermille(SheepRecord s) => (FullWool - s.Wool.Sum()) * 1000 / FullWool;
-        public long GrowthPermille(SheepRecord s) => s.State == SheepState.Growing ? 1000 - s.RegrowMsLeft * 1000 / Balance.RegrowMs : 1000;
+        public static long ShornPermille(SheepRecord s) => (FullWool - Left(s)) * 1000 / FullWool;
+        static long Left(SheepRecord s) { long sum = 0; foreach (var w in s.Wool) sum += w; return sum; }
+        public long GrowthPermille(SheepRecord s) => s.State == SheepState.Growing ? 1000 - Math.Min(1000, s.RegrowMsLeft * 1000 / RegrowMs) : 1000;
+        /// <summary>Сколько шерсти видно издали, 0…1000: отрастание или остаток после неполной стрижки.</summary>
+        public long WoolPermille(SheepRecord s) => s.State == SheepState.Growing ? GrowthPermille(s) : 1000 - ShornPermille(s);
 
         public bool TryTake(SheepRecord s)
         {
@@ -173,18 +210,21 @@ namespace Strigal.Economy
             if (s.State != SheepState.Returning) return;
             if (s.Wool.Sum() > 0) { s.State = SheepState.ReadyNormal; return; }
             s.State = SheepState.Growing;
-            s.RegrowMsLeft = Balance.RegrowMs;
+            s.RegrowMsLeft = RegrowMs;
         }
 
-        public void Tick(long ms)
+        /// <returns>Сколько овец обросло за это время.</returns>
+        public int Tick(long ms)
         {
+            var grown = 0;
             if (ms < 0) throw new ArgumentOutOfRangeException(nameof(ms));
             foreach (var s in State.Sheep)
             {
                 if (s.State != SheepState.Growing) continue;
                 s.RegrowMsLeft = Math.Max(0, s.RegrowMsLeft - ms);
-                if (s.RegrowMsLeft == 0) s.Regrow();
+                if (s.RegrowMsLeft == 0) { s.Regrow(); grown++; }
             }
+            return grown;
         }
 
         /// <summary>Сдать весь мешок. Второй вызов подряд ничего не начисляет.</summary>

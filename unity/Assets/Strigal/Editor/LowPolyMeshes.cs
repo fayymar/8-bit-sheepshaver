@@ -52,6 +52,18 @@ namespace Strigal.EditorTools
             return Build("Blob", t);
         }
 
+        /// <summary>Гранёный клок диаметра 1 для дальних овец: 8 треугольников вместо 80.</summary>
+        public static Mesh Octahedron()
+        {
+            var t = new List<Vector3>();
+            foreach (var x in new[] { -0.5f, 0.5f }) foreach (var y in new[] { -0.5f, 0.5f }) foreach (var z in new[] { -0.5f, 0.5f })
+            {
+                Vector3 a = new Vector3(x, 0, 0), b = new Vector3(0, y, 0), c = new Vector3(0, 0, z);
+                t.AddRange(x * y * z > 0 ? new[] { a, b, c } : new[] { a, c, b });
+            }
+            return Build("Octahedron", t);
+        }
+
         static Mesh Build(string name, List<Vector3> triangles)
         {
             var index = new int[triangles.Count];

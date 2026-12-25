@@ -169,14 +169,15 @@ namespace Strigal.Tests.EditMode
                     case 3: f.Tick(rnd.Next(20000)); break;
                     case 4: f.Deliver(); break;
                     case 5: if (rnd.Next(20) == 0) f.TryRelease(s); break;
-                    case 6: var node = b.Catalog.Nodes[rnd.Next(b.Catalog.Nodes.Count)]; var level = f.Shop.Level(node.Id); if (f.Shop.TryBuy(node.Id) == ShopBlock.None) spent += node.Levels[(int)level].CostCoins; f.TrySelect(b.Tools[rnd.Next(6)]); break;
+                    case 6: var node = b.Catalog.Nodes[rnd.Next(b.Catalog.Nodes.Count)]; var level = f.Shop.Level(node.Id); if (f.TryBuy(node.Id) == ShopBlock.None) spent += node.Levels[(int)level].CostCoins; f.TrySelect(b.Tools[rnd.Next(6)]); break;
                     case 7: if (rnd.Next(5) == 0) f = new Farm(SaveCodec.Decode(SaveCodec.Encode(f.State)), b); break;
                     default: cut += f.Cut(All.Where(_ => rnd.Next(3) == 0).ToArray(), rnd.Next(9000)).Grams; break;
                 }
                 Assert.AreEqual(cut, f.State.BagGrams + f.State.FactGrams, "mass at step " + step);
                 Assert.LessOrEqual(f.State.BagGrams, f.BagCapacityGrams);
                 Assert.AreEqual(f.State.FactGrams * b.PriceCoinsPerKg, (f.State.Coins + spent) * 1000 + f.State.CoinRemainderMilli, "money at step " + step);
-                Assert.AreEqual(5, f.State.Sheep.Count);
+                Assert.AreEqual(f.Shop.Value(UpgradeIds.Sheep), f.State.Sheep.Count);
+                Assert.LessOrEqual(f.State.Sheep.Count, f.PenCapacity);
                 Assert.LessOrEqual(f.Count(SheepState.OnStation), 1);
                 Assert.LessOrEqual(f.Count(SheepState.Reserved) + f.Count(SheepState.InTransit), 1);
                 foreach (var x in f.State.Sheep) Assert.AreEqual(x.State == SheepState.Reserved || x.State == SheepState.InTransit || x.State == SheepState.OnStation, x.Owner != "", "owner");

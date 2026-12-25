@@ -24,6 +24,11 @@ namespace Strigal.Gameplay
         public static bool? ToolTestOverride;
         public bool ToolTest { get; private set; }
 
+        /// <summary>Проверка большого стада: столько овец сразу. Аргумент -strigalHerd N или ?herd=N, сейв игрока не читается и не меняется.</summary>
+        public static int? HerdTestOverride;
+        public int HerdTest { get; private set; }
+        public bool Sandbox => ToolTest || HerdTest > 0;
+
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
         public SaveData Data { get; private set; }
@@ -44,9 +49,11 @@ namespace Strigal.Gameplay
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), MinSensitivity, MaxSensitivity);
             ToolTest = ToolTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalTools") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("tools=1")));
+            HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
-            if (ToolTest) StartToolTest(); else Load();
+            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else Load();
             Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text, ToolTest));
+            if (HerdTest > 0) MixHerd();
             Bus.Subscribe<StationUsed>(e => { if (StationIds.All.Contains(e.StationId) && Data.StationsUsed.Add(e.StationId)) Save(); });
         }
 
@@ -55,6 +62,36 @@ namespace Strigal.Gameplay
             Data = new SaveData { Coins = 100_000 };
             foreach (var id in ToolIds.All) Data.Tools.Add(id);
             SetStatus("save.test");
+        }
+
+        static int HerdArgument()
+        {
+            var args = Environment.GetCommandLineArgs();
+            var i = Array.IndexOf(args, "-strigalHerd");
+            var text = i >= 0 && i + 1 < args.Length ? args[i + 1] : "";
+            if (Application.platform == RuntimePlatform.WebGLPlayer)
+                text = System.Text.RegularExpressions.Regex.Match(Application.absoluteURL, "[?&]herd=(\\d+)").Groups[1].Value;
+            return int.TryParse(text, out var n) ? Mathf.Clamp(n, 5, 250) : 0;
+        }
+
+        void StartHerdTest()
+        {
+            Data = new SaveData { PlansCompleted = 5 };
+            if (HerdTest > 5) Data.Upgrades[UpgradeIds.Sheep] = HerdTest - 5;
+            var size = PenLayout.IndexFor(HerdTest);
+            if (size > 0) Data.Upgrades[UpgradeIds.Pen] = size;
+            SetStatus("save.test");
+        }
+
+        /// <summary>Половина стада растёт, каждая со своего места: так стадо выглядит в работе.</summary>
+        void MixHerd()
+        {
+            for (var i = 0; i < Data.Sheep.Count; i += 2)
+            {
+                Array.Clear(Data.Sheep[i].Wool, 0, SheepRecord.WoolSegments);
+                Data.Sheep[i].State = SheepState.Growing;
+                Data.Sheep[i].RegrowMsLeft = Farm.RegrowMs * (i % 40 + 1) / 41;
+            }
         }
 
         void Load()
@@ -86,7 +123,7 @@ namespace Strigal.Gameplay
         {
             saveWanted = false;
             lastSave = Time.unscaledTime;
-            if (SaveProtected || ToolTest) return;
+            if (SaveProtected || Sandbox) return;
             try
             {
                 if (!saves.Save(Data)) { SaveProtected = true; SetStatus("save." + saves.Load().State); return; }
@@ -104,7 +141,7 @@ namespace Strigal.Gameplay
         /// <summary>Решение игрока: нечитаемый файл переименовать и снова разрешить запись.</summary>
         public void SetAsideAndSave()
         {
-            if (ToolTest) return;
+            if (Sandbox) return;
             try { saves.SetAside(); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { SetStatus("save.failed"); return; }
             SaveProtected = false;

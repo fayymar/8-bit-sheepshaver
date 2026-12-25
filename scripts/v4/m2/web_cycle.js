@@ -158,7 +158,7 @@ async function main() {
       await walk(-3.4, 4);
       await use(-5, 0.9, 4, 'pen_main');
       await sleep(700);
-      await fetchSheep('sheep_004', [-8.4, 0.7, 2.2], -8.4);
+      await fetchSheep('sheep_004', [-9.8, 0.7, 2.4], -9.8);
       const ids = ['shears_spring', 'clipper_mechanical', 'clipper_electric', 'clipper_pro', 'clipper_industrial', 'shearing_system'];
       const aim = async () => { for (let i = 0; i < 60; i++) { if (s.aim === '-') { await wheel(); continue; } if (await turn(...s.aim.split(',').map(Number), 10, 1.5)) return; } throw new Error('cannot aim'); };
       for (let i = 0; i < 6; i++) {
@@ -193,7 +193,7 @@ async function main() {
     await walk(-3.4, 4);
     await use(-5, 0.9, 4, 'pen_main');
     await sleep(700);
-    await fetchSheep('sheep_004', [-8.4, 0.7, 2.2], -8.4);
+    await fetchSheep('sheep_004', [-9.8, 0.7, 2.4], -9.8);
     await shear(() => num('shorn') >= 450);
     await sleep(2600); // короткие срезы пишутся не чаще раза в 2 с
     check('progress is saved to IndexedDB', await until(() => s.save === 'save.Ok'), `shorn=${s.shorn} bag=${s.bag}`);
@@ -209,10 +209,10 @@ async function main() {
     await walk(-3.4, 4);
     if (await (async () => { await look(-5, 0.9, 4); return until(() => s.target === 'pen_main', 1500); })()) await tap('e'); // калитка после загрузки закрыта
     await sleep(700);
-    await fetchSheep('sheep_005', [-8.2, 0.7, 5.9], -8.2);
+    await fetchSheep('sheep_005', [-9.8, 0.7, 5.6], -9.8);
     say(`INFO second sheep sheared in ${await shear(() => s.table === '-')} s (script time)`);
     check('second sheep: 4000 g', s.bag === '4000', s.bag);
-    await fetchSheep('sheep_001', [-11, 0.7, 2.6], -10);
+    await fetchSheep('sheep_001', [-7.2, 0.7, 2.4], -7.4);
     await shear(() => s.bag === '5000');
     const part = s.shorn;
     check('full bag stops the cut', Math.abs(part - 500) < 5, 'shorn=' + part);

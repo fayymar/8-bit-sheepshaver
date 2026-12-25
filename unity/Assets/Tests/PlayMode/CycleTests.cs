@@ -52,6 +52,7 @@ namespace Strigal.Tests.PlayMode
             yield return SceneManager.LoadSceneAsync("Farm");
             GameRoot.SaveDirectoryOverride = null;
             GameRoot.ToolTestOverride = null;
+            GameRoot.HerdTestOverride = null;
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             input.TearDown();
         }
@@ -99,7 +100,7 @@ namespace Strigal.Tests.PlayMode
             var t = bot.Clock;
             while (sheep.State == SheepState.Returning && bot.Clock - t < 20) yield return bot.Frame();
             Assert.AreEqual(SheepState.Growing, sheep.State);
-            Assert.IsTrue(herd.InPen(actor.transform.position), "sheep stands at " + actor.transform.position);
+            Assert.IsTrue(herd.InPen(actor.Position), "sheep stands at " + actor.Position);
             t = bot.Clock;
             while (sheep.State == SheepState.Growing && bot.Clock - t < 80) yield return bot.Frame();
             Assert.AreEqual(75f, bot.Clock - t, 0.5f);
@@ -113,22 +114,22 @@ namespace Strigal.Tests.PlayMode
             yield return Do(bot.Use(new Vector3(-5, 0.9f, 4), StationIds.Pen));
             yield return bot.Frames(30);
             yield return Do(bot.WalkTo(-8.3f, 4));
-            var actor = herd.actors[3];
-            yield return Do(bot.Use(actor.transform.position + Vector3.up * 0.7f, actor.stationId));
+            var actor = herd.Agents[3];
+            yield return Do(bot.Use(actor.Position + Vector3.up * 0.7f, actor.Record.Id));
             Assert.AreEqual(root.Text["sheep.taken"], hud.ToastText);
-            yield return Do(bot.Use(herd.actors[4].transform.position + Vector3.up * 0.7f, herd.actors[4].stationId));
+            yield return Do(bot.Use(herd.Agents[4].Position + Vector3.up * 0.7f, herd.Agents[4].Record.Id));
             Assert.AreEqual(root.Text["sheep.already"], hud.ToastText);
-            Assert.AreEqual(SheepState.ReadyNormal, herd.actors[4].Record.State);
+            Assert.AreEqual(SheepState.ReadyNormal, herd.Agents[4].Record.State);
             yield return Do(bot.WalkTo(-3.4f, 4));
             yield return Do(bot.WalkTo(2, 0));
             Assert.AreEqual(SheepState.InTransit, actor.Record.State);
-            Assert.IsFalse(herd.InPen(actor.transform.position));
+            Assert.IsFalse(herd.InPen(actor.Position));
             yield return bot.Press(Key.Q);
             Assert.AreEqual(SheepState.Returning, actor.Record.State);
             for (var t = bot.Clock; actor.IsWalking && bot.Clock - t < 20;) yield return bot.Frame();
             Assert.AreEqual(SheepState.ReadyNormal, actor.Record.State);
             Assert.AreEqual(0, Farm.ShornPermille(actor.Record));
-            Assert.IsTrue(herd.InPen(actor.transform.position));
+            Assert.IsTrue(herd.InPen(actor.Position));
             Assert.AreEqual(0, root.Data.BagGrams);
         }
 
@@ -152,7 +153,7 @@ namespace Strigal.Tests.PlayMode
             CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool, "wool after reload");
             Assert.AreEqual(bag, root.Data.BagGrams);
             yield return Play();
-            Assert.IsTrue(herd.Of(root.Farm.OnTable).transform.position.y > 0.5f, "sheep is not on the table after reload");
+            Assert.IsTrue(herd.Of(root.Farm.OnTable).Position.y > 0.5f, "sheep is not on the table after reload");
             yield return Do(bot.WalkTo(0, 5.85f));
             yield return Do(bot.LookAt(new Vector3(0, 1.2f, 7.1f)));
             yield return Do(bot.Shear());
@@ -162,7 +163,8 @@ namespace Strigal.Tests.PlayMode
         [UnityTest] public IEnumerator NoShearingInThePen()
         {
             yield return Play();
-            player.Teleport(new Vector3(-8.4f, 0.05f, 4), 180, 25);
+            var near = herd.Agents.First(a => a.Position.z < 4).Position;
+            player.Teleport(new Vector3(near.x, 0.05f, 4), 180, 25);
             yield return bot.Frames(5);
             var mouse = Mouse.current;
             input.Press(mouse.leftButton);
@@ -183,7 +185,54 @@ namespace Strigal.Tests.PlayMode
             Assert.AreEqual("save.Ok", root.SaveStatusKey);
             Assert.AreEqual(100_000_000_000, root.Data.FactGrams);
             Assert.AreEqual(5, root.Farm.Count(SheepState.ReadyNormal));
-            Assert.AreEqual(5, herd.actors.Length);
+            Assert.AreEqual(5, herd.Agents.Count);
+        }
+
+        /// <summary>Полное стадо: подробных овец не больше предела, до овцы в глубине можно дойти, забрать её и вернуть на место.</summary>
+        [UnityTest, Timeout(600000)] public IEnumerator Herd250_NearPoolAisleAndReturn()
+        {
+            GameRoot.HerdTestOverride = 250;
+            yield return Load();
+            yield return Play();
+            Assert.AreEqual(250, herd.Agents.Count);
+            yield return Do(bot.WalkTo(-3.4f, 4));
+            yield return Do(bot.Use(new Vector3(-5, 0.9f, 4), StationIds.Pen));
+            yield return bot.Frames(30);
+            yield return Do(bot.WalkTo(-22, 4));
+            yield return bot.Frames(30);
+            Assert.AreEqual(Herd.MaxNear, herd.NearCount);
+            foreach (var near in herd.Agents.OrderBy(x => (x.Position - player.transform.position).sqrMagnitude).Take(8)) Assert.IsNotNull(herd.ViewOf(near), "the closest sheep are detailed");
+            Assert.AreEqual(250 - Herd.MaxNear, herd.far.Drawn);
+            Assert.AreEqual(Herd.MaxNear, UnityEngine.Object.FindObjectsByType<SheepActor>(FindObjectsSortMode.None).Length);
+            var a = herd.Agents.Where(x => x.Record.State == SheepState.ReadyNormal).OrderBy(x => (x.Position - player.transform.position).sqrMagnitude).First();
+            var home = a.Position;
+            yield return Do(bot.Use(a.Position + Vector3.up * 0.7f, a.Record.Id));
+            Assert.AreEqual(a.Record, root.Farm.Led);
+            yield return Do(bot.WalkTo(-10, 4));
+            Assert.IsNotNull(herd.ViewOf(a), "the led sheep is always detailed");
+            yield return bot.Press(Key.Q);
+            for (var t = bot.Clock; a.IsWalking && bot.Clock - t < 20;) yield return bot.Frame();
+            Assert.AreEqual(home, a.Position);
+            Assert.AreEqual(250, herd.Agents.Select(x => x.Position).Distinct().Count());
+        }
+
+        /// <summary>Купленные в магазине овцы и загон появляются сразу и остаются после перезагрузки.</summary>
+        [UnityTest, Timeout(600000)] public IEnumerator BoughtSheepAndPen_AppearAndSurviveReload()
+        {
+            yield return Play();
+            root.Data.Coins = 1000;
+            for (var i = 0; i < 5; i++) yield return Do(bot.Buy(UpgradeIds.Sheep));
+            Assert.AreEqual(10, herd.Agents.Count);
+            yield return Do(bot.Buy(UpgradeIds.Sheep, expectRefusal: true));
+            yield return Do(bot.Buy(UpgradeIds.Pen));
+            yield return Do(bot.Buy(UpgradeIds.Sheep));
+            Assert.IsTrue(herd.pens[1].activeSelf && !herd.pens[0].activeSelf);
+            var coins = root.Data.Coins;
+            yield return Load();
+            Assert.AreEqual((11, 11, coins), (herd.Agents.Count, root.Data.Sheep.Count, root.Data.Coins));
+            Assert.IsTrue(herd.pens[1].activeSelf && !herd.pens[0].activeSelf);
+            yield return Play();
+            yield return Do(bot.Fetch());
         }
 
         IEnumerator ToolTest()

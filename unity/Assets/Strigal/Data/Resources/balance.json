@@ -1,5 +1,5 @@
 {
-  "balanceVersion": "m5-candidate-1",
+  "balanceVersion": "m6-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
@@ -252,7 +252,7 @@
       "category": "herd",
       "unit": "count",
       "baseValue": 5,
-      "available": false,
+      "available": true,
       "requires": [],
       "series": {
         "count": 245,
@@ -267,7 +267,7 @@
       "category": "herd",
       "unit": "count",
       "baseValue": 10,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {
@@ -307,7 +307,7 @@
       "category": "herd",
       "unit": "ms",
       "baseValue": 75000,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {

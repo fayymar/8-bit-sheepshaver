@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using Strigal.Core;
 using Strigal.Gameplay;
@@ -179,10 +180,9 @@ namespace Strigal.Tests.PlayMode
             new object[] { "deck post", new Vector3(2, 0.1f, 4.2f), Vector3.forward, 5.42f },
             new object[] { "intake", new Vector3(9, 0.05f, 4), Vector3.forward, 6.75f },
             new object[] { "shop", new Vector3(4, 0.05f, -3), Vector3.right, 7.25f },
-            new object[] { "sheep", new Vector3(-8.4f, 0.05f, 4), Vector3.back, -2.75f },
             new object[] { "south fence", new Vector3(0, 0.05f, -11), Vector3.back, -12.93f },
-            new object[] { "north fence", new Vector3(-3, 0.05f, 13), Vector3.forward, 14.93f },
-            new object[] { "west fence", new Vector3(-15, 0.05f, -3), Vector3.left, -16.93f },
+            new object[] { "north fence", new Vector3(-3, 0.05f, 15), Vector3.forward, 16.93f },
+            new object[] { "west fence", new Vector3(-27, 0.05f, -9), Vector3.left, -28.93f },
             new object[] { "east fence", new Vector3(15, 0.05f, 3), Vector3.right, 16.93f },
         };
 
@@ -205,7 +205,23 @@ namespace Strigal.Tests.PlayMode
                 Assert.Less(along, limit * sign, w[0] + ": passed through, at " + Pos);
                 Assert.Greater(along, start + 0.3f, w[0] + ": did not move, test is not valid");
             }
+            yield return WalkIntoSheep();
             Assert.Greater(minY, -0.05f, "fell through the ground");
+        }
+
+        /// <summary>Овцу можно обойти боком, но не пройти насквозь.</summary>
+        IEnumerator WalkIntoSheep()
+        {
+            var herd = UnityEngine.Object.FindFirstObjectByType<Herd>();
+            var sheep = herd.Agents.First(a => a.Position.z < 4).Position;
+            player.Teleport(new Vector3(sheep.x, 0.05f, 4.2f), 180, 0);
+            yield return Frames(3);
+            var closest = float.MaxValue;
+            input.Press(keyboard.wKey);
+            for (var i = 0; i < 120; i++) { yield return Frames(1); closest = Mathf.Min(closest, Flat(Pos, sheep)); }
+            input.Release(keyboard.wKey);
+            yield return Frames(10);
+            Assert.That(closest, Is.InRange(0.5f, 1.1f), "walks up to the sheep but not through it");
         }
 
         [UnityTest] public IEnumerator Gate_DoesNotCloseOnThePlayer()

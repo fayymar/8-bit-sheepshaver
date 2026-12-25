@@ -73,7 +73,7 @@ namespace Strigal.UI
 
         void Buy()
         {
-            if (root.Farm.Shop.TryBuy(Selected) != ShopBlock.None) return;
+            if (root.Farm.TryBuy(Selected) != ShopBlock.None) return;
             sound.PlayOneShot(bought);
             root.Save();
         }

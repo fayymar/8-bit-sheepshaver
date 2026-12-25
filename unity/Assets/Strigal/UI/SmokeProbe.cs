@@ -60,7 +60,8 @@ namespace Strigal.UI
                     if (c > ' ' && !hud.font.HasCharacter(c) && missing.IndexOf(c) < 0) missing += c;
             Debug.Log("SMOKE_FONT " + hud.font.name + " missing=" + missing.Length);
             yield return new WaitForSecondsRealtime(1f);
-            if (!web && root.ToolTest) yield return Tools(dir);
+            if (root.HerdTest > 0) yield return HerdLoad(dir);
+            else if (!web && root.ToolTest) yield return Tools(dir);
             else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
             if (!web) Application.Quit(0);
@@ -87,6 +88,50 @@ namespace Strigal.UI
             var frames = 0;
             while (Time.realtimeSinceStartup - t0 < 5f) { yield return null; frames++; worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
             Debug.Log("SMOKE_FPS avg=" + (frames / (Time.realtimeSinceStartup - t0)).ToString("F0") + " worst_ms=" + (worst * 1000).ToString("F1") + " size=" + Screen.width + "x" + Screen.height + " vsync=off view=" + viewpoints[0].name);
+        }
+
+        /// <summary>
+        /// Нагрузка стада: в каждом виде 6 секунд. main_ms — время главного потока от начала Update до конца отрисовки кадра
+        /// (в Web сюда входит и отправка команд видеокарте), frame — промежуток между кадрами.
+        /// </summary>
+        IEnumerator HerdLoad(string dir)
+        {
+            if (dir != null) Directory.CreateDirectory(dir);
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            QualitySettings.vSyncCount = 0;
+            yield return new WaitForSecondsRealtime(2f);
+            var pen = herd.Pen;
+            foreach (var (name, pos, yaw, pitch) in new[]
+            {
+                ("gate", new Vector3(-3, 0.05f, 4), -90f, 8f), ("middle", new Vector3(pen.center.x, 0.05f, 4), -45f, 12f),
+                ("corner", new Vector3(-3.6f, 0.05f, pen.min.z - 1.2f), -50f, 10f), ("away", new Vector3(0, 0.05f, -8), 40f, 2f),
+            })
+            {
+                player.Teleport(pos, yaw, pitch);
+                yield return new WaitForSecondsRealtime(1f);
+                var frames = new System.Collections.Generic.List<float>();
+                double main = 0;
+                int gc = GC.CollectionCount(0);
+                var end = new WaitForEndOfFrame();
+                var clock = new System.Diagnostics.Stopwatch();
+                float t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < 6f)
+                {
+                    yield return null;
+                    clock.Restart();
+                    frames.Add(Time.unscaledDeltaTime * 1000);
+                    yield return end;
+                    main += clock.Elapsed.TotalMilliseconds;
+                }
+                frames.Sort();
+                string F(float v) => v.ToString("F2");
+                Debug.Log("SMOKE_HERD sheep=" + root.Data.Sheep.Count + " view=" + name + " fps=" + F(frames.Count / (Time.realtimeSinceStartup - t0)) + " frame_p50=" + F(frames[frames.Count / 2])
+                    + " frame_p99=" + F(frames[frames.Count * 99 / 100]) + " frame_max=" + F(frames[frames.Count - 1]) + " main_ms=" + F((float)(main / frames.Count)) + " gc=" + (GC.CollectionCount(0) - gc)
+                    + " near=" + herd.NearCount + " far=" + herd.far.Drawn + " unity_mb=" + UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / 1048576
+                    + " managed_mb=" + GC.GetTotalMemory(false) / 1048576 + " size=" + Screen.width + "x" + Screen.height);
+                if (dir != null) yield return Capture(Path.Combine(dir, "herd" + root.Data.Sheep.Count + "_" + name + ".png"));
+            }
         }
 
         /// <summary>Все шесть инструментов: снимок во время среза и время одной овцы.</summary>

@@ -90,7 +90,7 @@ namespace Strigal.World
         {
             get
             {
-                var s = interactor.Target is ShearingTable ? herd.Of(root.Farm.OnTable) : null;
+                var s = interactor.Target is ShearingTable ? herd.ViewOf(herd.Of(root.Farm.OnTable)) : null;
                 return s != null && s.Settled ? s : null;
             }
         }
@@ -237,7 +237,7 @@ namespace Strigal.World
         public bool NextAim(out Vector3 point)
         {
             point = default;
-            var sheep = herd.Of(root.Farm.OnTable);
+            var sheep = herd.ViewOf(herd.Of(root.Farm.OnTable));
             if (sheep == null || !sheep.Settled) return false;
             var body = sheep.fleece.transform;
             if (!Fleece.NextAim(FleeceView.ToDomain(body.InverseTransformPoint(player.head.position)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)),
