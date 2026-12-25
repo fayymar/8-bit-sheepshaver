@@ -21,6 +21,7 @@ namespace Strigal.UI
         public PlayerController player;
         public Interactor interactor;
         public Hud hud;
+        public ShopScreen shop;
         public Herd herd;
         public ShearController shear;
         public Transform[] viewpoints;
@@ -94,7 +95,7 @@ namespace Strigal.UI
             session.CursorLock = new AlwaysLocked();
             session.RequestPlay();
             yield return new WaitForSecondsRealtime(0.5f);
-            var bot = new FarmBot(root, session, player, interactor, herd, shear) { Shot = n => Capture(Path.Combine(dir, n + ".png")), KeepPlaying = true };
+            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop) { Shot = n => Capture(Path.Combine(dir, n + ".png")), KeepPlaying = true };
             yield return bot.Gallery();
             yield return bot.Calibrate(false);
             yield return bot.Calibrate(true);
@@ -107,7 +108,7 @@ namespace Strigal.UI
         {
             QualitySettings.vSyncCount = 1;
             player.Teleport(viewpoints[0].position, 0, 0);
-            var bot = new FarmBot(root, session, player, interactor, herd, shear) { Shot = n => Capture(Path.Combine(dir, n + ".png")), KeepPlaying = true };
+            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop) { Shot = n => Capture(Path.Combine(dir, n + ".png")), KeepPlaying = true };
             yield return bot.FullCycle();
             bot.Dispose();
             foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
@@ -126,10 +127,20 @@ namespace Strigal.UI
             var p = player.transform.position;
             var state = "SMOKE_STATE state=" + session.State + " menu=" + hud.MenuVisible + " lockFailed=" + session.LockFailed + " x=" + p.x.ToString("F1") + " y=" + p.y.ToString("F1") + " z=" + p.z.ToString("F1")
                 + " yaw=" + player.Yaw.ToString("F1") + " pitch=" + player.Pitch.ToString("F1") + " target=" + (interactor.Target != null ? interactor.Target.stationId : "-")
-                + " save=" + root.SaveStatusKey + " used=" + string.Join(",", root.Data.StationsUsed) + Cycle() + " screen=" + Screen.width + "x" + Screen.height;
+                + Shop() + " save=" + root.SaveStatusKey + " used=" + string.Join(",", root.Data.StationsUsed) + Cycle() + " screen=" + Screen.width + "x" + Screen.height;
             if (state == last) return;
             last = state;
             Debug.Log(state);
+        }
+
+        /// <summary>Открытый магазин: выбранная карточка и места всех кнопок в долях экрана сверху вниз, чтобы скрипт нажимал их мышью.</summary>
+        string Shop()
+        {
+            if (!shop.Visible) return " shop=-";
+            string At(string name, RectTransform r) => name + ":" + (r.position.x / Screen.width).ToString("F3") + ":" + (1 - r.position.y / Screen.height).ToString("F3");
+            var cards = At("buy", shop.BuyButton);
+            foreach (var n in root.Farm.Balance.Catalog.Nodes) cards += "," + At(n.Id, shop.CardOf(n.Id));
+            return " shop=" + shop.Selected + " block=" + root.Farm.Shop.Check(shop.Selected) + " ui=" + cards;
         }
 
         /// <summary>Состояние цикла и точка, куда вести инструмент: ввод подаёт внешний скрипт через браузер.</summary>

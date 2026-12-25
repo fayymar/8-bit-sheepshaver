@@ -33,7 +33,7 @@ namespace Strigal.World
 
         void Update()
         {
-            if (session.State != PlayState.Playing) return;
+            if (!session.Running) return;
             var dt = Mathf.Min(Time.deltaTime, 0.25f);
             ms += dt * 1000.0;
             var whole = (long)ms;

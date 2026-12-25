@@ -13,6 +13,7 @@ namespace Strigal.World
         public GameRoot root;
         [Tooltip("Вращается: модель стола и место овцы")] public Transform turntable;
         public Transform seat;
+        [Tooltip("Лампа над столом: загорается после покупки")] public GameObject lamp;
         float target, angle;
 
         /// <summary>Учебная подсказка исчезает, как только игрок начал стричь.</summary>
@@ -31,14 +32,17 @@ namespace Strigal.World
             return Key("placed");
         }
 
+        void Update() { var on = root.Farm.Shop.Value(UpgradeIds.TableLight) > 0; if (lamp.activeSelf != on) lamp.SetActive(on); }
+
         /// <param name="notches">Щелчки колеса: знак — направление.</param>
         /// <param name="held">Удержание Z/X: −1…1.</param>
         public void Turn(int notches, float held, float dt)
         {
+            var fast = 1 + root.Farm.Shop.Value(UpgradeIds.TableTurn) / 100f;
             // не копить поворот от быстрого тачпада
             if (Mathf.Abs(target + notches * StepDegrees - angle) <= StepDegrees * 3) target += notches * StepDegrees;
-            if (held != 0) target = angle + held * HeldDegreesPerSecond * dt;
-            angle = Mathf.MoveTowards(angle, target, SpinDegreesPerSecond * dt);
+            if (held != 0) target = angle + held * HeldDegreesPerSecond * fast * dt;
+            angle = Mathf.MoveTowards(angle, target, SpinDegreesPerSecond * fast * dt);
             turntable.localRotation = Quaternion.Euler(0, angle, 0);
         }
     }

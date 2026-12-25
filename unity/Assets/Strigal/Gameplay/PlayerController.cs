@@ -57,7 +57,7 @@ namespace Strigal.Gameplay
 
             var dt = Mathf.Min(Time.deltaTime, 0.05f);
             var move = Vector2.ClampMagnitude(session.Move.ReadValue<Vector2>(), 1f);
-            var target = transform.rotation * new Vector3(move.x, 0, move.y) * tuning.walkSpeed;
+            var target = transform.rotation * new Vector3(move.x, 0, move.y) * tuning.walkSpeed * (1 + root.Farm.WalkBonusPercent / 100f);
             horizontal = Vector3.MoveTowards(horizontal, target, tuning.acceleration * dt);
             vertical = Body.isGrounded ? -2f : vertical - tuning.gravity * dt;
             Body.Move((horizontal + Vector3.up * vertical) * dt);

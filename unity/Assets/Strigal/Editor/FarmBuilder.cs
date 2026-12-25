@@ -78,7 +78,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.3.0-m3";
+            PlayerSettings.bundleVersion = "0.5.0-m5";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -343,6 +343,13 @@ namespace Strigal.EditorTools
                 Box("Top", top, new Vector3(0, 0.51f, 0), new Vector3(1.2f, 0.08f, 0.6f), wood, false);
                 foreach (var x in new[] { -0.52f, 0.52f }) Box("Leg", top, new Vector3(x, 0.235f, 0), new Vector3(0.08f, 0.47f, 0.5f), darkWood, false);
             }
+            // лампа под навесом, включается покупкой
+            var lamp = Group("Lamp", t, new Vector3(0, 2.6f, 0));
+            Shape("Shade", cone, lamp, new Vector3(0, -0.12f, 0), new Vector3(0.45f, 0.25f, 0.45f), metal);
+            var bulb = Group("Light", lamp, new Vector3(0, -0.15f, 0)).gameObject.AddComponent<Light>();
+            bulb.type = LightType.Point; bulb.range = 4.5f; bulb.intensity = 3.5f; bulb.color = new Color(1f, 0.92f, 0.74f); bulb.shadows = LightShadows.None;
+            lamp.gameObject.SetActive(false);
+            shearingTable.lamp = lamp.gameObject;
             // круглый: стол крутится, а опора под ногами игрока не должна толкать его углом
             var round = table.gameObject.AddComponent<CapsuleCollider>();
             round.radius = 0.68f; round.height = 3.6f; round.center = new Vector3(0, 0.9f, 0);
@@ -391,7 +398,6 @@ namespace Strigal.EditorTools
                 Box("Awning", t, new Vector3(-1.25f + i * 0.5f, 2.13f, -1.85f), new Vector3(0.5f, 0.06f, 0.9f), i % 2 == 0 ? roof : cream, false).localRotation = Quaternion.Euler(-18, 0, 0);
             var counter = Group("Counter", t, new Vector3(0, 0, -1.85f));
             shop = StationOn<ShopCounter>(counter, StationIds.Shop);
-            shop.root = root;
             Box("Body", counter, new Vector3(0, 0.45f, 0), new Vector3(2.8f, 0.9f, 0.5f), wood, false);
             Box("Top", counter, new Vector3(0, 0.95f, 0), new Vector3(3f, 0.1f, 0.7f), darkWood, false);
             Solid(counter, new Vector3(0, 1f, 0.05f), new Vector3(3f, 2f, 0.7f));
@@ -455,13 +461,15 @@ namespace Strigal.EditorTools
             var shear = go.AddComponent<ShearController>();
             shear.root = root; shear.session = session; shear.player = player; shear.interactor = interactor; shear.herd = herd;
             shear.tools = tools; shear.tuftMesh = blob; shear.tuftMaterial = wool;
-            shop.session = session; shop.interactor = interactor;
+            shop.session = session;
             Motor(tools[4]);
             var hud = new GameObject("Hud").AddComponent<Hud>();
             hud.root = root; hud.session = session; hud.player = player; hud.interactor = interactor; hud.font = font;
+            var screen = hud.gameObject.AddComponent<ShopScreen>();
+            screen.root = root; screen.session = session; screen.font = font;
 
             var probe = hud.gameObject.AddComponent<SmokeProbe>();
-            probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud; probe.herd = herd; probe.shear = shear;
+            probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud; probe.shop = screen; probe.herd = herd; probe.shear = shear;
             var views = new GameObject("Viewpoints").transform;
             Transform View(string name, Vector3 pos, float yaw, float pitch)
             {

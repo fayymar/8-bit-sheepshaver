@@ -4,11 +4,12 @@ using UnityEngine.InputSystem;
 
 namespace Strigal.Gameplay
 {
-    public enum PlayState { Paused, Requesting, Playing }
+    public enum PlayState { Paused, Requesting, Playing, Browsing }
 
     /// <summary>
     /// Пауза и захват курсора. Играть можно только с захваченным курсором; захват просит только клик по кнопке.
     /// Esc, потеря фокуса и отказ браузера ведут в паузу, ввод игры при этом выключен и сброшен.
+    /// Browsing — открыт экран магазина: курсор свободен, ферма живёт, персонаж стоит.
     /// </summary>
     [DefaultExecutionOrder(-50)]
     public sealed class PlaySession : MonoBehaviour
@@ -31,7 +32,7 @@ namespace Strigal.Gameplay
         /// <summary>Клавиши 1–6.</summary>
         public InputAction[] Slots { get; private set; }
         InputActionMap player;
-        InputAction pause;
+        InputAction pause, close;
         float requestedAt;
 
         void Awake()
@@ -50,14 +51,37 @@ namespace Strigal.Gameplay
             Slots = new InputAction[6];
             for (var i = 0; i < Slots.Length; i++) Slots[i] = player.AddAction("Slot" + (i + 1), InputActionType.Button, "<Keyboard>/" + (i + 1));
             pause = player.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
+            close = new InputAction("CloseScreen", InputActionType.Button);
+            close.AddBinding("<Keyboard>/e");
+            close.AddBinding("<Keyboard>/escape");
         }
 
-        void OnDestroy() => player.Dispose();
+        /// <summary>Ферма живёт: идёт игра или открыт магазин.</summary>
+        public bool Running => State == PlayState.Playing || State == PlayState.Browsing;
+
+        void OnDestroy() { player.Dispose(); close.Dispose(); }
+
+        public void OpenScreen()
+        {
+            if (State != PlayState.Playing) return;
+            // клавиши не сбрасываются: окно в фокусе, а сброшенная и всё ещё нажатая E сразу закрыла бы экран
+            StopInput();
+            close.Enable();
+            Set(PlayState.Browsing);
+        }
+
+        /// <summary>Закрыть экран и вернуться в игру. Если браузер не отдаст курсор, откроется меню паузы.</summary>
+        public void CloseScreen() { if (State == PlayState.Browsing) StartRequest(); }
 
         /// <summary>Вызывать только из обработчика клика.</summary>
         public void RequestPlay()
         {
-            if (State != PlayState.Paused) return;
+            if (State == PlayState.Paused) StartRequest();
+        }
+
+        void StartRequest()
+        {
+            close.Disable();
             LockFailed = false;
             requestedAt = Time.unscaledTime;
             CursorLock.Request();
@@ -67,11 +91,17 @@ namespace Strigal.Gameplay
         public void Pause()
         {
             if (State == PlayState.Paused) return;
-            player.Disable();
+            close.Disable();
+            StopInput();
             // отпускание клавиши вне окна до игры не дойдёт, поэтому сбрасываем устройства
             if (Keyboard.current != null) InputSystem.ResetDevice(Keyboard.current);
-            CursorLock.Release();
             Set(PlayState.Paused);
+        }
+
+        void StopInput()
+        {
+            player.Disable();
+            CursorLock.Release();
         }
 
         void Set(PlayState s) { State = s; Changed?.Invoke(); }
@@ -88,6 +118,7 @@ namespace Strigal.Gameplay
                 }
                 else if (Time.unscaledTime - requestedAt > RequestTimeout) { LockFailed = true; Pause(); }
             }
+            else if (State == PlayState.Browsing) { if (close.WasPressedThisFrame()) CloseScreen(); }
             else if (State == PlayState.Playing && (pause.WasPressedThisFrame() || !CursorLock.IsLocked)) Pause();
         }
 

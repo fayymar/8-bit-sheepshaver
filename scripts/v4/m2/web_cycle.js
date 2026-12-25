@@ -109,6 +109,25 @@ async function main() {
       await use(0, 0.8, 7.1, 'table_manual_1');
       check('sheep is on the table ' + x, await until(() => s.table === x && s.aim !== '-', 5000));
     };
+    /** Экран магазина: E у прилавка, клик по карточке и по кнопке, E — обратно в игру. */
+    const click = async name => {
+      const at = Object.fromEntries((s.ui || '').split(',').map(x => { const [n, x1, y1] = x.split(':'); return [n, [+x1, +y1]]; }))[name];
+      if (!at) throw new Error('no button ' + name);
+      const [w, h] = await js('[innerWidth, innerHeight]');
+      mx = Math.round(at[0] * w); my = Math.round(at[1] * h);
+      await mouse('mouseMoved'); await sleep(200); await press(true); await sleep(150); await press(false); await sleep(200);
+    };
+    const buy = async id => {
+      await use(7.5, 1, -3, 'shop_main');
+      check('E opens the shop and frees the cursor', await until(async () => s.state === 'Browsing' && s.ui && !await js('!!document.pointerLockElement')));
+      await click(id);
+      check('card is selected: ' + id, await until(() => s.shop === id), `block=${s.block}`);
+      await click('buy');
+      await until(() => s.block !== 'None');
+      await shot('shop');
+      await tap('e');
+      check('E returns to the game with the cursor captured', await until(async () => s.state === 'Playing' && await js('!!document.pointerLockElement')), s.state);
+    };
     /** Стричь, пока stop не вернёт true. */
     const shear = async stop => {
       const t = Date.now();
@@ -207,7 +226,7 @@ async function main() {
     check('second E pays nothing', s.coins === '50' && s.fact === '5000');
     await shot('delivery');
     await walk(5.4, -3);
-    await use(7.5, 1, -3, 'shop_main');
+    await buy('shear_speed');
     check('purchase', await until(() => s.sharp === 'True' && s.coins === '10'), `coins=${s.coins}`);
     await walk(0, -3); await walk(0, 5.8); await look(0, 1.2, 7.1);
     check('progress waited for the player', s.shorn === part, s.shorn);

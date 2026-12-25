@@ -91,7 +91,7 @@ namespace Strigal.Tests.EditMode
                 var r = stroke.Advance(f, eye, d, Vector3.Normalize(Vector3.Cross(Vector3.UnitY, d)), 1 / 60.0);
                 cut += r.Grams;
                 Assert.AreEqual(cut, f.State.BagGrams + f.State.FactGrams);
-                Assert.LessOrEqual(f.State.BagGrams, f.Balance.BagCapacityGrams);
+                Assert.LessOrEqual(f.State.BagGrams, f.BagCapacityGrams);
                 if (f.BagRoom == 0) f.Deliver();
             }
             Assert.AreEqual(2000, cut);
@@ -149,8 +149,8 @@ namespace Strigal.Tests.EditMode
             var f = OnTable(0);
             var before = f.Balance.Tools.Select(t => { f.TrySelect(t); return (f.ShearUnitsPerSecond, f.Zone.HalfWidth); }).ToArray();
             f.State.Coins = 100;
-            Assert.IsTrue(f.TryBuy(ShopLine.Speed));
-            Assert.IsTrue(f.TryBuy(ShopLine.Width));
+            Assert.AreEqual(ShopBlock.None, f.Shop.TryBuy(UpgradeIds.ShearSpeed));
+            Assert.AreEqual(ShopBlock.None, f.Shop.TryBuy(UpgradeIds.ShearWidth));
             for (var round = 0; round < 2; round++)
                 for (var t = 0; t < 6; t++)
                 {
@@ -160,29 +160,38 @@ namespace Strigal.Tests.EditMode
                 }
         }
 
-        [Test] public void Shop_SellsInOrderAndRefusesWithoutChanges([Values] ShopLine line)
+        /// <summary>Каждый ряд работающих улучшений продаётся по порядку, без денег и повторно не продаётся.</summary>
+        [Test] public void Shop_SellsInOrderAndRefusesWithoutChanges()
         {
-            var f = new Farm(new SaveData { Coins = 1_000_000 }, Balance());
-            long spent = 0;
-            var bought = 0;
-            while (!f.Next(line).SoldOut)
+            foreach (var node in Balance().Catalog.Nodes.Where(n => n.Available))
             {
-                var cost = f.Next(line).Cost;
-                f.State.Coins = cost - 1;
-                var before = SaveCodec.Encode(f.State);
-                Assert.IsFalse(f.TryBuy(line));
-                Assert.AreEqual(before, SaveCodec.Encode(f.State));
-                f.State.Coins = cost;
-                Assert.IsTrue(f.TryBuy(line));
-                Assert.AreEqual(0, f.State.Coins);
-                Assert.IsFalse(f.TryBuy(line), "double purchase");
-                spent += cost;
-                bought++;
+                var f = new Farm(new SaveData { PlansCompleted = 6, CreditedGrams = 100_000_000_000 }, Balance());
+                foreach (var q in node.Requires) f.State.Tools.Add(q.Id);
+                foreach (var level in node.Levels)
+                {
+                    f.State.Coins = level.CostCoins - 1;
+                    var before = SaveCodec.Encode(f.State);
+                    Assert.AreEqual(ShopBlock.Coins, f.Shop.TryBuy(node.Id), node.Id);
+                    Assert.AreEqual(before, SaveCodec.Encode(f.State));
+                    f.State.Coins = level.CostCoins;
+                    Assert.AreEqual(ShopBlock.None, f.Shop.TryBuy(node.Id), node.Id);
+                    Assert.AreEqual((0L, level.Value), (f.State.Coins, f.Shop.Value(node.Id)));
+                    Assert.AreNotEqual(ShopBlock.None, f.Shop.TryBuy(node.Id), "double purchase");
+                }
+                f.State.Coins = 1_000_000_000;
+                Assert.AreEqual(ShopBlock.SoldOut, f.Shop.TryBuy(node.Id));
+                Assert.AreEqual(1_000_000_000, f.State.Coins);
             }
-            Assert.AreEqual(line == ShopLine.Tool ? 5 : 3, bought);
-            f.State.Coins = spent;
-            Assert.IsFalse(f.TryBuy(line), "nothing is left to buy");
-            Assert.AreEqual(spent, f.State.Coins);
+        }
+
+        [Test] public void CharacterUpgrades_ChangeTheFarm()
+        {
+            var f = new Farm(new SaveData { Coins = 10_000 }, BalanceConfig.Parse(File.ReadAllText("Assets/Strigal/Data/Resources/balance.json")));
+            Assert.AreEqual((5000L, 0L), (f.BagCapacityGrams, f.WalkBonusPercent));
+            foreach (var id in new[] { UpgradeIds.Bag, UpgradeIds.WalkSpeed, UpgradeIds.LeadSpeed }) Assert.AreEqual(ShopBlock.None, f.Shop.TryBuy(id));
+            Assert.AreEqual((10_000L, 10_000L, 10L), (f.BagCapacityGrams, f.BagRoom, f.WalkBonusPercent));
+            f.TryTake(f.State.Sheep[0]);
+            Assert.AreEqual(15, f.WalkBonusPercent, "the lead bonus replaces the boots while a sheep is led");
         }
 
         [Test] public void TestConfig_KeepsToolNumbers()

@@ -32,6 +32,7 @@ namespace Strigal.Tests.PlayMode
         Herd herd;
         ShearController shear;
         Hud hud;
+        ShopScreen shop;
         FarmBot bot;
         string dir;
 
@@ -60,9 +61,9 @@ namespace Strigal.Tests.PlayMode
             bot?.Dispose();
             yield return SceneManager.LoadSceneAsync("Farm");
             T Find<T>() where T : UnityEngine.Object => UnityEngine.Object.FindFirstObjectByType<T>();
-            root = Find<GameRoot>(); session = Find<PlaySession>(); player = Find<PlayerController>(); herd = Find<Herd>(); shear = Find<ShearController>(); hud = Find<Hud>();
+            root = Find<GameRoot>(); session = Find<PlaySession>(); player = Find<PlayerController>(); herd = Find<Herd>(); shear = Find<ShearController>(); hud = Find<Hud>(); shop = Find<ShopScreen>();
             session.CursorLock = new FakeCursor();
-            bot = new FarmBot(root, session, player, Find<Interactor>(), herd, shear) { OnFrame = NotInsideAnything };
+            bot = new FarmBot(root, session, player, Find<Interactor>(), herd, shear, shop) { OnFrame = NotInsideAnything };
             yield return null;
         }
 
@@ -248,11 +249,11 @@ namespace Strigal.Tests.PlayMode
             yield return Play();
             yield return Do(bot.Press(Key.Digit2));
             Assert.AreEqual(ToolIds.Shears, root.Data.SelectedTool, "not bought yet");
-            yield return Do(bot.BuyLine(ShopLine.Tool));
-            yield return Do(bot.BuyLine(ShopLine.Width));
-            yield return Do(bot.BuyLine(ShopLine.Speed));
+            yield return Do(bot.Buy(ToolIds.Mechanical));
+            yield return Do(bot.Buy(UpgradeIds.ShearWidth));
+            yield return Do(bot.Buy(UpgradeIds.ShearSpeed));
             Assert.AreEqual(0, root.Data.Coins);
-            yield return Do(bot.Press(Key.E));
+            yield return Do(bot.Buy(UpgradeIds.ShearSpeed, expectRefusal: true));
             Assert.AreEqual((1L, 1L, 2), (root.Data.SpeedLevel, root.Data.WidthLevel, root.Data.Tools.Count), "bought without coins");
             yield return Do(bot.SelectTool(1));
             root.Save();
@@ -260,6 +261,79 @@ namespace Strigal.Tests.PlayMode
             Assert.AreEqual(ToolIds.Mechanical, root.Data.SelectedTool);
             Assert.AreEqual(ToolIds.Mechanical, shear.Tool.toolId);
             Assert.AreEqual((1L, 1L, 2), (root.Data.SpeedLevel, root.Data.WidthLevel, root.Data.Tools.Count));
+        }
+
+        [UnityTest, Timeout(600000)] public IEnumerator ShopScreen_FreesTheCursorStopsTheGameInputAndExplainsRefusals()
+        {
+            yield return Play();
+            yield return Do(bot.OpenShop());
+            Assert.IsFalse(session.CursorLock.IsLocked);
+            Assert.IsFalse(hud.MenuVisible);
+            var at = player.transform.position;
+            var yaw = player.Yaw;
+            yield return Do(bot.Press(Key.W));
+            yield return bot.Frames(20);
+            Assert.AreEqual(at, player.transform.position);
+            Assert.AreEqual(yaw, player.Yaw);
+            // ферма живёт, пока открыт магазин
+            root.Farm.State.Sheep[0].State = SheepState.Growing;
+            root.Farm.State.Sheep[0].RegrowMsLeft = 5000;
+            yield return bot.Frames(30);
+            Assert.Less(root.Farm.State.Sheep[0].RegrowMsLeft, 5000);
+            root.Farm.State.Sheep[0].Regrow(); // дальше сравнивается весь сейв, а время идёт
+            foreach (var (id, coins, plans, words) in new[]
+            {
+                (ToolIds.Mechanical, 0L, 0L, "Не хватает монет: 90"), (ToolIds.Electric, 5000L, 0L, "Сначала купите: Механическая машинка"),
+                (ToolIds.Industrial, 5000L, 0L, "Откроется с планом 3 «Бригадир»"), (UpgradeIds.AutoStations, 5000L, 5L, "ещё не готова"),
+            })
+            {
+                root.Data.Coins = coins;
+                root.Data.PlansCompleted = plans;
+                yield return Do(bot.Click(shop.CardOf(id)));
+                Assert.AreEqual(id, shop.Selected);
+                StringAssert.Contains(words, shop.ReasonText);
+                var before = SaveCodec.Encode(root.Data);
+                yield return Do(bot.Click(shop.BuyButton));
+                Assert.AreEqual(before, SaveCodec.Encode(root.Data), "refused purchase changed the farm");
+            }
+            root.Data.PlansCompleted = 0;
+            yield return Do(bot.CloseShop());
+            Assert.IsTrue(session.CursorLock.IsLocked);
+            yield return Do(bot.WalkTo(4, -3));
+            // потеря фокуса при открытом магазине ведёт в обычную паузу
+            yield return Do(bot.OpenShop());
+            session.SendMessage("OnApplicationFocus", false);
+            yield return null;
+            Assert.AreEqual((PlayState.Paused, false, true), (session.State, shop.Visible, hud.MenuVisible));
+        }
+
+        /// <summary>Все карточки внутри экрана, не перекрываются, и ни одна надпись не обрезана на обоих языках.</summary>
+        [UnityTest] public IEnumerator ShopScreen_ShowsEveryUpgradeWithoutCutText()
+        {
+            yield return Play();
+            session.OpenScreen();
+            foreach (var language in new[] { "ru", "en" })
+            {
+                if (root.Text.Language != language) root.ToggleLanguage();
+                var rects = new System.Collections.Generic.List<Rect>();
+                foreach (var node in root.Farm.Balance.Catalog.Nodes)
+                {
+                    yield return Do(bot.Click(shop.CardOf(node.Id)));
+                    Assert.AreEqual(node.Id, shop.Selected);
+                    var corners = new Vector3[4];
+                    shop.CardOf(node.Id).GetWorldCorners(corners);
+                    var r = Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+                    Assert.IsTrue(r.xMin >= 0 && r.yMin >= 0 && r.xMax <= Screen.width && r.yMax <= Screen.height, node.Id + " " + r);
+                    Assert.IsFalse(rects.Any(x => x.Overlaps(r)), node.Id + " overlaps");
+                    rects.Add(r);
+                    foreach (var text in shop.GetComponentsInChildren<UnityEngine.UI.Text>().Where(t => t.canvas.name == "ShopCanvas"))
+                    {
+                        StringAssert.DoesNotContain("[", text.text);
+                        Assert.LessOrEqual(text.preferredHeight, text.rectTransform.rect.height + 1, language + " " + node.Id + ": " + text.text);
+                    }
+                }
+            }
+            root.ToggleLanguage();
         }
 
         [UnityTest] public IEnumerator ToolTest_LeavesPlayerSaveAlone()

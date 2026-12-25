@@ -157,7 +157,13 @@ namespace Strigal.Tests.PlayMode
             yield return WalkTo(9, 4.8f);
             yield return UseAt(new Vector3(9, 1, 7), StationIds.Intake, "station.intake_ak45.used");
             yield return WalkTo(5.4f, -3);
-            yield return UseAt(new Vector3(7.5f, 1, -3), StationIds.Shop, "station.shop_main.used");
+            yield return LookAt(new Vector3(7.5f, 1, -3));
+            yield return Frames(2);
+            Assert.AreEqual(StationIds.Shop, interactor.Target.stationId);
+            yield return Tap();
+            Assert.AreEqual(PlayState.Browsing, session.State);
+            yield return Tap();
+            Assert.AreEqual(PlayState.Playing, session.State);
             yield return WalkTo(spawn.x, spawn.z);
             Assert.Greater(minY, -0.05f, "fell through the ground");
             CollectionAssert.AreEquivalent(StationIds.All, root.Data.StationsUsed);
@@ -297,7 +303,7 @@ namespace Strigal.Tests.PlayMode
             root = UnityEngine.Object.FindFirstObjectByType<GameRoot>();
             yield return null;
             Assert.AreEqual("save.Corrupt", root.SaveStatusKey);
-            root.Bus.Publish(new StationUsed(StationIds.Shop, "station.shop_main.used"));
+            root.Bus.Publish(new StationUsed(StationIds.Table, "station.table_manual_1.used"));
             Assert.AreEqual("{ broken", File.ReadAllText(saves.MainPath));
             root.SetAsideAndSave();
             Assert.AreEqual("save.Ok", root.SaveStatusKey);

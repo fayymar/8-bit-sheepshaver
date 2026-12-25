@@ -26,12 +26,13 @@ namespace Strigal.UI
         readonly Interactor interactor;
         readonly Herd herd;
         readonly ShearController shear;
+        readonly ShopScreen shop;
         readonly Keyboard keyboard;
         readonly Mouse mouse;
         readonly PenGate gate;
         Key held;
         bool button;
-        Vector2 delta;
+        Vector2 delta, pointer;
         float scroll;
 
         public string Error { get; private set; }
@@ -46,9 +47,9 @@ namespace Strigal.UI
         public float Clock { get; private set; }
         public Farm Farm => root.Farm;
 
-        public FarmBot(GameRoot root, PlaySession session, PlayerController player, Interactor interactor, Herd herd, ShearController shear)
+        public FarmBot(GameRoot root, PlaySession session, PlayerController player, Interactor interactor, Herd herd, ShearController shear, ShopScreen shop)
         {
-            this.root = root; this.session = session; this.player = player; this.interactor = interactor; this.herd = herd; this.shear = shear;
+            this.root = root; this.session = session; this.player = player; this.interactor = interactor; this.herd = herd; this.shear = shear; this.shop = shop;
             gate = UnityEngine.Object.FindFirstObjectByType<PenGate>();
             keyboard = InputSystem.AddDevice<Keyboard>("BotKeyboard");
             mouse = InputSystem.AddDevice<Mouse>("BotMouse");
@@ -68,10 +69,10 @@ namespace Strigal.UI
             if (KeepPlaying)
             {
                 InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-                while (session.State != PlayState.Playing) { session.RequestPlay(); yield return null; }
+                while (!session.Running) { session.RequestPlay(); yield return null; }
             }
             InputSystem.QueueStateEvent(keyboard, held == Key.None ? new KeyboardState() : new KeyboardState(held));
-            var state = new MouseState { delta = delta, scroll = new Vector2(0, scroll) };
+            var state = new MouseState { position = pointer, delta = delta, scroll = new Vector2(0, scroll) };
             InputSystem.QueueStateEvent(mouse, button ? state.WithButton(MouseButton.Left) : state);
             delta = Vector2.zero;
             scroll = 0;
@@ -192,22 +193,42 @@ namespace Strigal.UI
             yield return Use(new Vector3(9, 1, 7), StationIds.Intake);
         }
 
-        public IEnumerator Buy()
+        /// <summary>Открыть магазин у прилавка, купить один уровень мышью и вернуться в игру.</summary>
+        public IEnumerator Buy(string id, bool expectRefusal = false)
+        {
+            yield return OpenShop();
+            if (Error != null) yield break;
+            var level = Farm.Shop.Level(id);
+            yield return Click(shop.CardOf(id));
+            if (shop.Selected != id) { Fail("card " + id + " was not selected"); yield break; }
+            yield return Click(shop.BuyButton);
+            if (Farm.Shop.Level(id) - level != (expectRefusal ? 0 : 1)) Fail("purchase of " + id + ": " + Farm.Shop.Check(id));
+            yield return Snap("shop_" + id);
+            yield return CloseShop();
+        }
+
+        public IEnumerator OpenShop()
         {
             yield return WalkTo(5.4f, -3);
             yield return Use(new Vector3(7.5f, 1, -3), StationIds.Shop);
+            if (Error == null && (session.State != PlayState.Browsing || !shop.Visible)) Fail("shop did not open");
         }
 
-        /// <summary>Долистать прилавок до нужного ряда и купить следующее.</summary>
-        public IEnumerator BuyLine(ShopLine line)
+        public IEnumerator CloseShop()
         {
-            yield return WalkTo(5.4f, -3);
-            yield return LookAt(new Vector3(7.5f, 1, -3));
-            yield return Frames(3);
-            var shop = interactor.Target as ShopCounter;
-            for (var i = 0; i < 3 && shop != null && shop.Line != line; i++) yield return Press(Key.X);
-            if (shop == null || shop.Line != line) { Fail("shop line " + line + " not reached"); yield break; }
             yield return Press(Key.E);
+            yield return Frames(3);
+            if (session.State != PlayState.Playing || shop.Visible) Fail("shop did not close");
+        }
+
+        public IEnumerator Click(RectTransform target)
+        {
+            pointer = target.position;
+            yield return Frames(3);
+            button = true;
+            yield return Frames(2);
+            button = false;
+            yield return Frames(2);
         }
 
         public void HoldShear(bool down) => button = down;
@@ -285,8 +306,9 @@ namespace Strigal.UI
             yield return Snap("tool_5_motor");
             player.Teleport(new Vector3(5.6f, 0.05f, -3), 90, 8);
             yield return Frames(10);
-            yield return Press(Key.X);
+            yield return Press(Key.E);
             yield return Snap("tool_shop");
+            yield return CloseShop();
         }
 
         static string Sec(float s) => s.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
@@ -321,7 +343,7 @@ namespace Strigal.UI
             yield return Deliver();
             if (Error == null && (Farm.State.BagGrams != 0 || Farm.State.Coins != 50 || Farm.State.FactGrams != 5000)) Fail("delivery: coins " + Farm.State.Coins);
             yield return Snap("cycle_delivery");
-            yield return Buy();
+            yield return Buy(UpgradeIds.ShearSpeed);
             if (Error == null && Farm.State.SpeedLevel != 1) Fail("nothing bought");
             Log.Add("first_purchase_s=" + Sec(Clock - start) + " coins_left=" + Farm.State.Coins);
             yield return Snap("cycle_shop");

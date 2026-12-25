@@ -110,7 +110,8 @@ namespace Strigal.World
         /// <returns>true, когда путь пройден.</returns>
         bool Walk(float dt, float keepAway)
         {
-            var left = WalkSpeed * dt;
+            // овца не отстаёт от игрока ни с каким улучшением
+            var left = WalkSpeed * dt * (1 + System.Math.Max(Farm.Shop.Value(UpgradeIds.WalkSpeed), Farm.Shop.Value(UpgradeIds.LeadSpeed)) / 100f);
             while (path.Count > 0 && left > 0)
             {
                 if (keepAway > 0 && Flat(transform.position, herd.player.transform.position) < keepAway) return false;

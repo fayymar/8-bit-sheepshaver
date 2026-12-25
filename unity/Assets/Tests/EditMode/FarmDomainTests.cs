@@ -142,11 +142,11 @@ namespace Strigal.Tests.EditMode
         {
             var cost = Balance().SpeedLevels[0].CostCoins;
             var f = new Farm(new SaveData { Coins = cost - 1 }, Balance());
-            Assert.IsFalse(f.TryBuy(ShopLine.Speed));
+            Assert.AreEqual(ShopBlock.Coins, f.Shop.TryBuy(UpgradeIds.ShearSpeed));
             var had = f.State.Coins = cost + Balance().SpeedLevels[1].CostCoins - 1;
             var before = f.ShearUnitsPerSecond;
-            Assert.IsTrue(f.TryBuy(ShopLine.Speed));
-            Assert.IsFalse(f.TryBuy(ShopLine.Speed), "the next level costs more than is left");
+            Assert.AreEqual(ShopBlock.None, f.Shop.TryBuy(UpgradeIds.ShearSpeed));
+            Assert.AreEqual(ShopBlock.Coins, f.Shop.TryBuy(UpgradeIds.ShearSpeed), "the next level costs more than is left");
             Assert.AreEqual(had - cost, f.State.Coins);
             Assert.AreEqual(before * 125 / 100, f.ShearUnitsPerSecond);
         }
@@ -169,12 +169,12 @@ namespace Strigal.Tests.EditMode
                     case 3: f.Tick(rnd.Next(20000)); break;
                     case 4: f.Deliver(); break;
                     case 5: if (rnd.Next(20) == 0) f.TryRelease(s); break;
-                    case 6: var line = (ShopLine)rnd.Next(3); var cost = f.Next(line).Cost; if (f.TryBuy(line)) spent += cost; f.TrySelect(b.Tools[rnd.Next(6)]); break;
+                    case 6: var node = b.Catalog.Nodes[rnd.Next(b.Catalog.Nodes.Count)]; var level = f.Shop.Level(node.Id); if (f.Shop.TryBuy(node.Id) == ShopBlock.None) spent += node.Levels[(int)level].CostCoins; f.TrySelect(b.Tools[rnd.Next(6)]); break;
                     case 7: if (rnd.Next(5) == 0) f = new Farm(SaveCodec.Decode(SaveCodec.Encode(f.State)), b); break;
                     default: cut += f.Cut(All.Where(_ => rnd.Next(3) == 0).ToArray(), rnd.Next(9000)).Grams; break;
                 }
                 Assert.AreEqual(cut, f.State.BagGrams + f.State.FactGrams, "mass at step " + step);
-                Assert.LessOrEqual(f.State.BagGrams, b.BagCapacityGrams);
+                Assert.LessOrEqual(f.State.BagGrams, f.BagCapacityGrams);
                 Assert.AreEqual(f.State.FactGrams * b.PriceCoinsPerKg, (f.State.Coins + spent) * 1000 + f.State.CoinRemainderMilli, "money at step " + step);
                 Assert.AreEqual(5, f.State.Sheep.Count);
                 Assert.LessOrEqual(f.Count(SheepState.OnStation), 1);

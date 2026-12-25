@@ -1,5 +1,5 @@
 {
-  "balanceVersion": "m4-candidate-1",
+  "balanceVersion": "m5-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
@@ -172,7 +172,7 @@
       "category": "character",
       "unit": "grams",
       "baseValue": 5000,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {
@@ -202,7 +202,7 @@
       "category": "character",
       "unit": "percent",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {
@@ -227,7 +227,7 @@
       "category": "character",
       "unit": "percent",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {
@@ -342,7 +342,7 @@
       "category": "equipment",
       "unit": "percent",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {
@@ -362,7 +362,7 @@
       "category": "equipment",
       "unit": "owned",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {

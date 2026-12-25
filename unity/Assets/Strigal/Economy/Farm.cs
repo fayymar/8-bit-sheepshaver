@@ -5,21 +5,6 @@ using Strigal.Core;
 
 namespace Strigal.Economy
 {
-    /// <summary>Три ряда временного магазина. Внутри ряда покупки идут по порядку.</summary>
-    public enum ShopLine { Speed, Width, Tool }
-
-    /// <summary>Следующая покупка в ряду.</summary>
-    public readonly struct Offer
-    {
-        public readonly ShopLine Line;
-        /// <summary>Всё в ряду куплено.</summary>
-        public readonly bool SoldOut;
-        public readonly long Cost, BonusNow, BonusNext;
-        public readonly ToolConfig Tool;
-        public Offer(ShopLine line, bool soldOut, long cost, long bonusNow, long bonusNext, ToolConfig tool)
-        { Line = line; SoldOut = soldOut; Cost = cost; BonusNow = bonusNow; BonusNext = bonusNext; Tool = tool; }
-    }
-
     public readonly struct CutResult
     {
         public readonly long Grams;
@@ -45,6 +30,7 @@ namespace Strigal.Economy
         const long FullWool = SheepRecord.WoolSegments * (long)SheepRecord.FullSegment;
         public readonly SaveData State;
         public readonly BalanceConfig Balance;
+        public readonly Shop Shop;
         readonly Ledger ledger;
 
         public Farm(SaveData state, BalanceConfig balance)
@@ -52,6 +38,7 @@ namespace Strigal.Economy
             State = state;
             Balance = balance;
             ledger = new Ledger(state);
+            Shop = new Shop(state, balance);
             state.BalanceVersion = balance.Version;
             for (var n = 1; state.Sheep.Count < balance.SheepCount; n++)
             {
@@ -73,7 +60,8 @@ namespace Strigal.Economy
         public SheepRecord Led => State.Sheep.FirstOrDefault(s => s.Owner == PlayerOwner);
         public SheepRecord OnTable => State.Sheep.FirstOrDefault(s => s.Owner == StationIds.Table);
         public int Count(SheepState state) => State.Sheep.Count(s => s.State == state);
-        public long BagRoom => Math.Max(0, Balance.BagCapacityGrams - State.BagGrams);
+        public long BagCapacityGrams => Shop.Level(UpgradeIds.Bag) == 0 ? Balance.BagCapacityGrams : Math.Max(Balance.BagCapacityGrams, Shop.Value(UpgradeIds.Bag));
+        public long BagRoom => Math.Max(0, BagCapacityGrams - State.BagGrams);
         public ToolConfig Tool => Balance.Tools.First(t => t.Id == State.SelectedTool);
         public bool Owns(ToolConfig tool) => State.Tools.Contains(tool.Id);
         static long Bonus(IReadOnlyList<UpgradeLevel> levels, long level) => level == 0 ? 0 : levels[(int)Math.Min(level, levels.Count) - 1].BonusPercent;
@@ -93,6 +81,9 @@ namespace Strigal.Economy
         /// <summary>Действующий план; после последнего — последний.</summary>
         public ProductionPlan Plan => Balance.Plans.Plans[(int)Math.Min(State.PlansCompleted, Balance.Plans.Plans.Count - 1)];
         public bool AllPlansDone => State.PlansCompleted >= Balance.Plans.Plans.Count;
+
+        /// <summary>С овцой на поводке действует улучшение поводка, без неё — обуви.</summary>
+        public long WalkBonusPercent => Shop.Value(Led != null ? UpgradeIds.LeadSpeed : UpgradeIds.WalkSpeed);
 
         public bool TrySelect(ToolConfig tool)
         {
@@ -204,31 +195,6 @@ namespace Strigal.Economy
             ledger.Deliver(grams, Balance.PriceCoinsPerKg, Balance.Plans);
             State.BagGrams = 0;
             return new Delivery(grams, State.Coins - before, State.CreditedGrams - credited, plans, State.PlansCompleted);
-        }
-
-        public Offer Next(ShopLine line)
-        {
-            if (line == ShopLine.Tool)
-            {
-                var tool = Balance.Tools.FirstOrDefault(t => !Owns(t));
-                return new Offer(line, tool == null, tool?.CostCoins ?? 0, 0, 0, tool);
-            }
-            var levels = line == ShopLine.Speed ? Balance.SpeedLevels : Balance.WidthLevels;
-            var level = line == ShopLine.Speed ? State.SpeedLevel : State.WidthLevel;
-            var soldOut = level >= levels.Count;
-            var next = soldOut ? default : levels[(int)level];
-            return new Offer(line, soldOut, next.CostCoins, Bonus(levels, level), next.BonusPercent, null);
-        }
-
-        /// <summary>Купить следующее в ряду. При отказе ничего не меняется.</summary>
-        public bool TryBuy(ShopLine line)
-        {
-            var offer = Next(line);
-            if (offer.SoldOut || !ledger.TrySpend(offer.Cost)) return false;
-            if (line == ShopLine.Speed) State.SpeedLevel++;
-            else if (line == ShopLine.Width) State.WidthLevel++;
-            else State.Tools.Add(offer.Tool.Id);
-            return true;
         }
     }
 }
