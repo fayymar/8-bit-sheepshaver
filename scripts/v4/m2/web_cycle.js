@@ -80,7 +80,7 @@ async function main() {
       await look(x, eye(), z);
       await key('keyDown', 'w');
       const t = Date.now();
-      while (far(x, z) > 0.35 && Date.now() - t < 60000) { if (far(x, z) > 1) await turn(...angles(x, eye(), z), 10, 1.5); else await sleep(20); }
+      while (far(x, z) > 0.35 && Date.now() - t < 60000) { if (far(x, z) > 1) await turn(...angles(x, eye(), z), 10, 1.5); await sleep(15); }
       await key('keyUp', 'w');
       await sleep(400);
       if (far(x, z) > 0.9) throw new Error(`cannot walk to ${x},${z}: ${JSON.stringify(s)}`);
