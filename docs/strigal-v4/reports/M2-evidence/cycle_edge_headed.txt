@@ -1,0 +1,5 @@
+browser=edge mode=headed
+PASS load
+FAIL click captures the pointer
+FAIL stopped at: click captures the pointer
+RESULT FAIL

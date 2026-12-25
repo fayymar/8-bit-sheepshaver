@@ -4,7 +4,8 @@
 - Редактор: Unity 6000.3.30f1, URP 17.3.0. В 6000.6 не открывать.
 - `Strigal.Core` и `Strigal.Economy` не ссылаются на UnityEngine (`noEngineReferences`).
 - Сцену `Farm.unity` создаёт `Strigal.EditorTools.FarmBuilder.Build`. Ручные правки сцены он затрёт: менять построитель.
-- Сборки и тесты: `scripts/v4/m1/`.
+- Сборки и тесты: `scripts/v4/m1/`, цикл стрижки в Web: `scripts/v4/m2/`.
+- Числа баланса только в `Data/Resources/balance.json`. Сцену проверяет `FarmBot`: он играет через настоящий ввод.
 - Новые пакеты и всё, что несовместимо с WebGL, согласовывать с владельцем.
 
 # STRIGAL V4 — правила разработки

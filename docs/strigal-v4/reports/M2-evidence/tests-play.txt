@@ -1,0 +1,21 @@
+total=15 passed=15 failed=0 skipped=0 start=2026-12-25 07:55:10Z
+Passed CycleTests.FullCycle_ThreeSheepDeliveryPurchaseAndFaster
+Passed CycleTests.NoShearingInThePen
+Passed CycleTests.OldSaveM1_OpensWithAHerd
+Passed CycleTests.PauseAndFocusLossStopTheCut_ReloadKeepsIt
+Passed CycleTests.ReleaseReturnsTheSheepWithItsWool
+Passed CycleTests.SheepReturnsByItselfAndRegrows
+Passed FarmTests.CorruptSave_IsNotTouchedUntilPlayerDecides
+Passed FarmTests.CursorDenied_ReturnsToMenuWithHint
+Passed FarmTests.CursorLostOutsideGame_Pauses
+Passed FarmTests.Esc_PausesReleasesAndNeverResumes
+Passed FarmTests.FocusLoss_PausesAndKeysDoNotStick
+Passed FarmTests.Gate_DoesNotCloseOnThePlayer
+Passed FarmTests.Obstacles_StopThePlayer
+Passed FarmTests.Route_SpawnPenTableIntakeShopAndBack
+Passed FarmTests.Start_WaitsForClickAndIgnoresInput
+BOT_TIME first_purchase_s=138.8 coins_left=10
+BOT_TIME sheep1_shear_s=40.9 sheep1_cycle_s=53.2
+BOT_TIME sheep2_shear_s=40.4 sheep2_cycle_s=48.1
+BOT_TIME sheep4_shear_s=33.6 after_purchase_ratio=1.22
+BOT_TIME total_s=206.2 fact_g=8000 coins=40
