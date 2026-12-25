@@ -18,7 +18,7 @@ namespace Strigal.Simulation
         public const double IntakeTripS = 4.7, ShopTripS = 5.0;
         public const double ReturnS = 6;                   // овца возвращается в загон сама
         public const double ApprenticeShearS = 24;         // подмастерье, овца без улучшений
-        public const double SelfFetchS = 16, SelfDeliverS = 16; // пока нет погонщика и грузчика, подмастерье ходит сам
+        public const double SelfFetchS = 12, SelfDeliverS = 3; // замер M8: 1,64 овцы в минуту в одиночку, 2,50 с погонщиком, 2,56 ещё и с грузчиком; пока нет погонщика и грузчика, подмастерье ходит сам
         public const double DroverTripS = 13;              // погонщик: одна овца за рейс
         public const double LoaderTripS = 20;
         public const double AutoShearS = 6;                // автостанция без улучшений

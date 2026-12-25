@@ -1,0 +1,5 @@
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.8.0-m8 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_BOT dog_delivery_s=2.1
+SMOKE_BOT gold_sheep_s=28.4 grams=20000 coins=200
+SMOKE_GOLD PASS
+SMOKE_OK frames=2497
