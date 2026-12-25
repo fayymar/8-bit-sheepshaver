@@ -1,7 +1,7 @@
 # Сборка и проверка одной платформы: build.ps1 -Target win|web. Каждый запуск создаёт новую папку, ничего не удаляет.
 param(
     [Parameter(Mandatory)][ValidateSet('win', 'web')][string]$Target,
-    [string]$BuildRoot = 'D:\games\sheep_shaver\builds\m2'
+    [string]$BuildRoot = 'D:\games\sheep_shaver\builds\m3'
 )
 $ErrorActionPreference = 'Stop'
 $version = '6000.3.30f1'
@@ -22,7 +22,7 @@ Get-Content "$dir\evidence\build_$Target.txt"
 
 $files = @(Get-ChildItem "$dir\$Target" -Recurse -File -ErrorAction SilentlyContinue)
 $changes = @(git -C $repo status --porcelain --untracked-files=all)
-@("target=$Target", "unity=$version", "urp=17.3.0", "balance=$(( Get-Content "$repo\unity\Assets\Strigal\Data\Resources\balance.json" -Raw | ConvertFrom-Json).balanceVersion)", "schema=2", "commit=$(git -C $repo rev-parse HEAD)", "uncommitted_files=$($changes.Count)",
+@("target=$Target", "unity=$version", "urp=17.3.0", "balance=$(( Get-Content "$repo\unity\Assets\Strigal\Data\Resources\balance.json" -Raw | ConvertFrom-Json).balanceVersion)", "schema=3", "commit=$(git -C $repo rev-parse HEAD)", "uncommitted_files=$($changes.Count)",
     "build_exit=$code", "build_seconds=$seconds", "files=$($files.Count)", "bytes=$(($files | Measure-Object Length -Sum).Sum)", '') +
     ($files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Length)  $($_.FullName.Substring($dir.Length + 1))" }) |
     Set-Content "$dir\manifest.txt" -Encoding utf8
@@ -42,6 +42,15 @@ if ($Target -eq 'win') {
         if ($text -notmatch "SMOKE_VIEW $($v.Key) .*target=$($v.Value)") { $ok = $false; Write-Host "FAIL view $($v.Key)" }
     }
     foreach ($s in 'start', 'entry', 'pen', 'table', 'intake', 'shop') { if (-not (Test-Path "$dir\evidence\$s.png")) { $ok = $false; Write-Host "FAIL no $s.png" } }
+    # второй запуск: тестовый режим с шестью инструментами, снимки каждого во время среза и время одной овцы
+    $p = Start-Process "$dir\win\Strigal.exe" -PassThru -ArgumentList @('-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720', '-strigalTools',
+        '-strigalSmoke', "`"$dir\evidence`"", '-logFile', "`"$dir\logs\run_win_tools.log`"")
+    $null = $p.Handle
+    if (-not $p.WaitForExit(900000)) { $p.Kill(); Write-Host 'TOOLS FAIL: timeout'; exit 1 }
+    Select-String -Path "$dir\logs\run_win_tools.log" -Pattern $pattern | ForEach-Object { $_.Line } | Set-Content "$dir\evidence\run_win_tools.txt" -Encoding utf8
+    $text = Get-Content "$dir\evidence\run_win_tools.txt" -Raw
+    $text
+    if ($p.ExitCode -ne 0 -or $text -notmatch 'SMOKE_TOOLS PASS' -or $text -match 'Exception:') { $ok = $false; Write-Host 'FAIL tools' }
     if (-not $ok) { Write-Host "RUN FAIL: $dir"; exit 1 }
 }
 Write-Host "PASS: $dir"

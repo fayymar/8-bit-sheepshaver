@@ -29,7 +29,7 @@ async function main() {
       await sleep(250);
       try {
         port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
-        page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+        page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page' && t.url === 'about:blank');
       } catch {}
     }
     if (!page) throw new Error('DevTools not available');

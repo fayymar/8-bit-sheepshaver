@@ -1,0 +1,206 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Numerics;
+using NUnit.Framework;
+using Strigal.Core;
+using Strigal.Economy;
+
+namespace Strigal.Tests.EditMode
+{
+    public class ToolTests
+    {
+        static readonly string Json = File.ReadAllText("Assets/Strigal/Data/Resources/balance.json");
+        static readonly int[] All = Enumerable.Range(0, SheepRecord.WoolSegments).ToArray();
+        static BalanceConfig Balance(string bag = "5000000") => BalanceConfig.Parse(Json.Replace("\"bagCapacityGrams\": 5000", "\"bagCapacityGrams\": " + bag));
+
+        static Farm OnTable(int tool, long speed = 0, long width = 0, string bag = "5000000")
+        {
+            var state = new SaveData { SpeedLevel = speed, WidthLevel = width };
+            foreach (var id in ToolIds.All) state.Tools.Add(id);
+            state.SelectedTool = ToolIds.All[tool];
+            var f = new Farm(state, Balance(bag));
+            f.TryTake(state.Sheep[0]); f.TryLead(state.Sheep[0]); f.TryPlace();
+            return f;
+        }
+
+        static readonly Vector3 Eye = new Vector3(1.05f, 0.45f, 0);
+        static Vector3 Aim(float y, float z) => Vector3.Normalize(new Vector3(0.3f, y, z) - Eye);
+
+        [Test] public void NewGame_HasOnlyShears()
+        {
+            var f = new Farm(new SaveData(), Balance());
+            CollectionAssert.AreEqual(new[] { true, false, false, false, false, false }, f.Balance.Tools.Select(f.Owns));
+            Assert.AreEqual(ToolIds.Shears, f.Tool.Id);
+            Assert.IsFalse(f.TrySelect(f.Balance.Tools[1]));
+            Assert.AreEqual(ToolIds.Shears, f.Tool.Id);
+        }
+
+        /// <summary>Быстрое ведение с поворотом кисти: одна и та же траектория при разной частоте кадров.</summary>
+        [Test] public void Cut_DoesNotDependOnFrameRate([Range(0, 5)] int tool)
+        {
+            const double seconds = 1.5;
+            int[] Run(double fps, out long grams)
+            {
+                var f = OnTable(tool);
+                var stroke = new ShearStroke();
+                for (var i = 0; i <= fps * seconds; i++)
+                {
+                    var t = i / fps;
+                    // полный проход вдоль овцы за полсекунды; ломаная, а не синус: между кадрами 15 к/с путь тот же
+                    var z = (float)(0.45 * (Math.Abs((t * 2) % 2 - 1) * 2 - 1));
+                    stroke.Advance(f, Eye, Aim(0.1f, z), Vector3.UnitZ, i == 0 ? 0 : 1 / fps);
+                    if (f.OnTable == null) break;
+                }
+                grams = f.State.BagGrams;
+                return f.State.Sheep[0].Wool;
+            }
+            Run(120, out var want);
+            Assert.Greater(want, 50);
+            foreach (var fps in new[] { 15.0, 30, 60, 144, 240, 1000 })
+            {
+                Run(fps, out var got);
+                Assert.AreEqual(want, got, want * 0.03 + 5, fps + " fps");
+            }
+        }
+
+        [Test] public void FastSweep_LeavesNoGaps([Values(15, 60, 240)] int fps)
+        {
+            var f = OnTable(5);
+            var stroke = new ShearStroke();
+            stroke.Advance(f, Eye, Aim(0.1f, 0), Vector3.UnitZ, 0.25); // раскрутка мотора
+            var row = All.Where(i => Math.Abs(Fleece.Position(i).Y - 0.13f) < 0.03f && Fleece.Position(i).X > 0.2f && Math.Abs(Fleece.Position(i).Z) < 0.4f).ToArray();
+            Assert.GreaterOrEqual(row.Length, 3);
+            for (var i = 0; i <= fps / 5; i++) stroke.Advance(f, Eye, Aim(0.1f, -0.45f + 0.9f * i / (fps / 5f)), Vector3.UnitZ, 1.0 / fps);
+            foreach (var i in row) Assert.Less(f.State.Sheep[0].Wool[i], 1000, "segment " + i + " was skipped");
+        }
+
+        [Test] public void MassIsExact_WithAnyToolAndMaxUpgrades([Range(0, 5)] int tool, [Values("5000000", "1950", "700")] string bag)
+        {
+            var f = OnTable(tool, 3, 3, bag);
+            var stroke = new ShearStroke();
+            long cut = 0;
+            for (var i = 0; f.OnTable != null; i++)
+            {
+                Assert.Less(i, 20000, "never finished");
+                var a = i * 0.05f; // обходим овцу кругом, взгляд гуляет вдоль неё
+                var eye = new Vector3((float)Math.Cos(a) * 1.05f, 0.45f, (float)Math.Sin(a) * 1.05f);
+                var look = new Vector3(0, 0.25f * (float)Math.Sin(i * 0.031), 0.4f * (float)Math.Sin(i * 0.017));
+                var d = Vector3.Normalize(look - eye);
+                var r = stroke.Advance(f, eye, d, Vector3.Normalize(Vector3.Cross(Vector3.UnitY, d)), 1 / 60.0);
+                cut += r.Grams;
+                Assert.AreEqual(cut, f.State.BagGrams + f.State.FactGrams);
+                Assert.LessOrEqual(f.State.BagGrams, f.Balance.BagCapacityGrams);
+                if (f.BagRoom == 0) f.Deliver();
+            }
+            Assert.AreEqual(2000, cut);
+        }
+
+        [Test] public void SwitchingMidSheep_KeepsWoolAndMass()
+        {
+            var f = OnTable(0);
+            var rnd = new Random(3);
+            var stroke = new ShearStroke();
+            for (var i = 0; f.OnTable != null; i++)
+            {
+                Assert.Less(i, 20000);
+                var wool = f.OnTable.Wool.ToArray();
+                var bag = f.State.BagGrams;
+                f.TrySelect(f.Balance.Tools[rnd.Next(6)]);
+                stroke.Stop();
+                CollectionAssert.AreEqual(wool, f.OnTable.Wool);
+                Assert.AreEqual(bag, f.State.BagGrams);
+                f.Cut(All, rnd.Next(4000));
+            }
+            Assert.AreEqual(2000, f.State.BagGrams);
+        }
+
+        [Test] public void WideZone_NeverCutsTheHiddenSide([Range(0, 5)] int tool)
+        {
+            var f = OnTable(tool, 3, 3);
+            var stroke = new ShearStroke();
+            for (var i = 0; i < 3000 && f.OnTable != null; i++) stroke.Advance(f, Eye, Aim(0.35f * (float)Math.Sin(i * 0.013), 0.5f * (float)Math.Sin(i * 0.007)), Vector3.UnitZ, 1 / 60.0);
+            Assert.IsNotNull(f.OnTable, "sheep finished from one side");
+            for (var i = 0; i < All.Length; i++)
+                if (Vector3.Dot(Fleece.Normal(i), Eye - Fleece.Position(i)) <= 0) Assert.AreEqual(1000, f.OnTable.Wool[i], "hidden segment " + i);
+        }
+
+        [Test] public void Zones_GrowWithTierAndAreShapedDifferently()
+        {
+            var touched = new List<int>();
+            var full = Enumerable.Repeat(1000, All.Length).ToArray();
+            var counts = new List<int>();
+            for (var t = 0; t < 6; t++)
+            {
+                Fleece.Touch(Eye, Aim(0.1f, 0), Vector3.UnitZ, OnTable(t).Zone, full, touched, out _, out _);
+                counts.Add(touched.Count);
+            }
+            Assert.Greater(counts[5], counts[0] * 2, string.Join(",", counts));
+            CollectionAssert.IsOrdered(counts.Skip(1));
+            // узкая глубина не достаёт до того, что широкая гребёнка берёт на скруглении
+            var shallow = new ShearZone(true, 0.34f, 0.23f, 0.05f);
+            Fleece.Touch(Eye, Aim(0.1f, 0), Vector3.UnitZ, shallow, full, touched, out _, out _);
+            Assert.Less(touched.Count, counts[5]);
+        }
+
+        [Test] public void GlobalUpgrades_ApplyToEveryToolAndSurviveSwitching()
+        {
+            var f = OnTable(0);
+            var before = f.Balance.Tools.Select(t => { f.TrySelect(t); return (f.ShearUnitsPerSecond, f.Zone.HalfWidth); }).ToArray();
+            f.State.Coins = 100;
+            Assert.IsTrue(f.TryBuy(ShopLine.Speed));
+            Assert.IsTrue(f.TryBuy(ShopLine.Width));
+            for (var round = 0; round < 2; round++)
+                for (var t = 0; t < 6; t++)
+                {
+                    f.TrySelect(f.Balance.Tools[t]);
+                    Assert.AreEqual(before[t].Item1 * 125 / 100, f.ShearUnitsPerSecond);
+                    Assert.AreEqual(before[t].Item2 * 1.15f, f.Zone.HalfWidth, 1e-4f);
+                }
+        }
+
+        [Test] public void Shop_SellsInOrderAndRefusesWithoutChanges([Values] ShopLine line)
+        {
+            var f = new Farm(new SaveData { Coins = 1_000_000 }, Balance());
+            long spent = 0;
+            var bought = 0;
+            while (!f.Next(line).SoldOut)
+            {
+                var cost = f.Next(line).Cost;
+                f.State.Coins = cost - 1;
+                var before = SaveCodec.Encode(f.State);
+                Assert.IsFalse(f.TryBuy(line));
+                Assert.AreEqual(before, SaveCodec.Encode(f.State));
+                f.State.Coins = cost;
+                Assert.IsTrue(f.TryBuy(line));
+                Assert.AreEqual(0, f.State.Coins);
+                Assert.IsFalse(f.TryBuy(line), "double purchase");
+                spent += cost;
+                bought++;
+            }
+            Assert.AreEqual(line == ShopLine.Tool ? 5 : 3, bought);
+            f.State.Coins = spent;
+            Assert.IsFalse(f.TryBuy(line), "nothing is left to buy");
+            Assert.AreEqual(spent, f.State.Coins);
+        }
+
+        [Test] public void TestConfig_KeepsToolNumbers()
+        {
+            var t = BalanceConfig.Parse(Json, true);
+            StringAssert.EndsWith("-test", t.Version);
+            CollectionAssert.AreEqual(Balance().Tools.Select(x => x.UnitsPerSecond), t.Tools.Select(x => x.UnitsPerSecond));
+        }
+
+        [TestCase("\"unitsPerSecond\": 1700", "\"unitsPerSecond\": 0")]
+        [TestCase("\"zone\": \"ellipse\"", "\"zone\": \"star\"")]
+        [TestCase("\"clipper_pro\"", "\"clipper_gold\"")]
+        [TestCase("\"halfWidthMm\"", "\"halfWidthCm\"")]
+        [TestCase("\"costCoins\": 120", "\"costCoins\": 0")]
+        public void Balance_RejectsBadTools(string from, string to)
+        {
+            StringAssert.Contains(from, Json);
+            Assert.Throws<FormatException>(() => BalanceConfig.Parse(Json.Replace(from, to)));
+        }
+    }
+}

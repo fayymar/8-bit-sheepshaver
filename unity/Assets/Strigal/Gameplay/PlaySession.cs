@@ -28,6 +28,8 @@ namespace Strigal.Gameplay
         public InputAction Rotate { get; private set; }
         public InputAction RotateStep { get; private set; }
         public InputAction Release { get; private set; }
+        /// <summary>Клавиши 1–6.</summary>
+        public InputAction[] Slots { get; private set; }
         InputActionMap player;
         InputAction pause;
         float requestedAt;
@@ -45,6 +47,8 @@ namespace Strigal.Gameplay
             Rotate = player.AddAction("Rotate", InputActionType.Value);
             Rotate.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/z").With("Positive", "<Keyboard>/x");
             Release = player.AddAction("Release", InputActionType.Button, "<Keyboard>/q");
+            Slots = new InputAction[6];
+            for (var i = 0; i < Slots.Length; i++) Slots[i] = player.AddAction("Slot" + (i + 1), InputActionType.Button, "<Keyboard>/" + (i + 1));
             pause = player.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
         }
 

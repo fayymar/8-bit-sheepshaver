@@ -175,7 +175,7 @@ namespace Strigal.UI
                 {
                     scroll = 1;
                     yield return Frame();
-                    yield return Frames(8);
+                    for (var t = Clock; Clock - t < 0.1f;) yield return Frame();
                 }
                 yield return Frame();
                 idle = shear.Cutting ? 0 : idle + Time.deltaTime;
@@ -196,6 +196,97 @@ namespace Strigal.UI
         {
             yield return WalkTo(5.4f, -3);
             yield return Use(new Vector3(7.5f, 1, -3), StationIds.Shop);
+        }
+
+        /// <summary>Долистать прилавок до нужного ряда и купить следующее.</summary>
+        public IEnumerator BuyLine(ShopLine line)
+        {
+            yield return WalkTo(5.4f, -3);
+            yield return LookAt(new Vector3(7.5f, 1, -3));
+            yield return Frames(3);
+            var shop = interactor.Target as ShopCounter;
+            for (var i = 0; i < 3 && shop != null && shop.Line != line; i++) yield return Press(Key.X);
+            if (shop == null || shop.Line != line) { Fail("shop line " + line + " not reached"); yield break; }
+            yield return Press(Key.E);
+        }
+
+        public void HoldShear(bool down) => button = down;
+
+        /// <summary>Готовая овца сразу на столе, без ходьбы: одинаковые условия для замера инструментов.</summary>
+        public IEnumerator PutSheepOnTable()
+        {
+            for (var t = Clock; Farm.OnTable != null || Farm.Count(SheepState.ReadyNormal) == 0;) { if (Clock - t > 60) { Fail("no ready sheep"); yield break; } yield return Frame(); }
+            var s = Farm.State.Sheep.First(x => x.State == SheepState.ReadyNormal);
+            if (!Farm.TryTake(s) || !Farm.TryLead(s) || !Farm.TryPlace()) { Fail("cannot place the sheep"); yield break; }
+            for (var t = Clock; Clock - t < 0.6f;) yield return Frame();
+        }
+
+        public IEnumerator SelectTool(int slot)
+        {
+            yield return Press(Key.Digit1 + slot);
+            if (Farm.State.SelectedTool != ToolIds.All[slot]) Fail("tool " + (slot + 1) + " was not selected");
+        }
+
+        IEnumerator StandAtTable()
+        {
+            player.Teleport(new Vector3(0, 0.1f, 5.85f), 0, 20);
+            yield return Frames(5);
+        }
+
+        /// <summary>Время одной овцы каждым инструментом: без улучшений или со всеми.</summary>
+        public IEnumerator Calibrate(bool upgraded, Action<int, float> result = null)
+        {
+            yield return StandAtTable();
+            Farm.State.SpeedLevel = upgraded ? Farm.Balance.SpeedLevels.Count : 0;
+            Farm.State.WidthLevel = upgraded ? Farm.Balance.WidthLevels.Count : 0;
+            if (Farm.OnTable != null) yield return Shear(); // недостриженная овца от прошлой проверки
+            for (var i = 0; i < 6 && Error == null; i++)
+            {
+                yield return SelectTool(i);
+                yield return PutSheepOnTable();
+                if (Error != null) yield break;
+                yield return LookAt(new Vector3(0, 1.25f, 7.1f));
+                long fleece = Farm.State.BagGrams;
+                var t = Clock;
+                yield return Shear();
+                if (Error != null) yield break;
+                if (Farm.State.BagGrams - fleece != Farm.Balance.SheepYieldGrams) Fail("tool " + (i + 1) + " gave " + (Farm.State.BagGrams - fleece));
+                var seconds = Clock - t - Time.deltaTime * 3;
+                result?.Invoke(i, seconds);
+                Log.Add("tool" + (i + 1) + "=" + ToolIds.All[i] + " upgrades=" + (upgraded ? "max" : "none") + " sheep_s=" + Sec(seconds));
+            }
+        }
+
+        /// <summary>Снимки: каждый инструмент во время среза, мотор пятой ступени, магазин.</summary>
+        IEnumerator Gallery(int slot)
+        {
+            yield return SelectTool(slot);
+            if (Farm.OnTable == null) yield return PutSheepOnTable();
+            if (Error != null) yield break;
+            yield return LookAt(new Vector3(0, 1.28f, 6.8f));
+            button = true;
+            // короткий срез по боку, чтобы кадр застал инструмент в работе
+            for (var t = Clock; Clock - t < 0.55f && Farm.OnTable != null;) { if (shear.NextAim(out var p)) Turn(p, 25, 1); yield return Frame(); }
+            if (!shear.Cutting && Farm.OnTable != null) Fail("tool " + (slot + 1) + " is not cutting");
+            if (shear.MotorRunning != (slot > 0) && Farm.OnTable != null) Fail("motor state of tool " + (slot + 1));
+            yield return Snap("tool_" + (slot + 1));
+            button = false;
+            yield return Frames(3);
+            if (shear.MotorRunning) Fail("motor keeps running");
+        }
+
+        public IEnumerator Gallery()
+        {
+            yield return StandAtTable();
+            for (var i = 0; i < 6 && Error == null; i++) yield return Gallery(i);
+            yield return SelectTool(4);
+            player.Teleport(new Vector3(0.3f, 0.1f, 4.6f), 60, -4);
+            yield return Frames(20);
+            yield return Snap("tool_5_motor");
+            player.Teleport(new Vector3(5.6f, 0.05f, -3), 90, 8);
+            yield return Frames(10);
+            yield return Press(Key.X);
+            yield return Snap("tool_shop");
         }
 
         static string Sec(float s) => s.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
@@ -231,7 +322,7 @@ namespace Strigal.UI
             if (Error == null && (Farm.State.BagGrams != 0 || Farm.State.Coins != 50 || Farm.State.FactGrams != 5000)) Fail("delivery: coins " + Farm.State.Coins);
             yield return Snap("cycle_delivery");
             yield return Buy();
-            if (Error == null && !Farm.SharpShears) Fail("nothing bought");
+            if (Error == null && Farm.State.SpeedLevel != 1) Fail("nothing bought");
             Log.Add("first_purchase_s=" + Sec(Clock - start) + " coins_left=" + Farm.State.Coins);
             yield return Snap("cycle_shop");
             yield return WalkTo(0, -3);

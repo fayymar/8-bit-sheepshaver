@@ -36,12 +36,14 @@ namespace Strigal.Core
     }
 
     /// <summary>
-    /// Схема 1 (M1): деньги, масса, точки. Схема 2 (M2): добавлены мешок, улучшения и стадо;
+    /// Схема 1 (M1): деньги, масса, точки. Схема 2 (M2): добавлены мешок, стадо и список улучшений.
+    /// Схема 3 (M3): вместо списка — уровни общих улучшений, купленные и выбранный инструмент; «Острые ножницы» стали первым уровнем скорости.
+    /// Недостающее заполняется:
     /// при чтении схемы 1 они пустые, стадо создаёт Farm.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 2;
+        public const int CurrentSchema = 3;
 
         public string BalanceVersion = "none";
         public long Coins;
@@ -52,7 +54,9 @@ namespace Strigal.Core
         /// <summary>ID точек, которыми игрок уже пользовался. Неизвестные ID сохраняются как есть.</summary>
         public readonly SortedSet<string> StationsUsed = new SortedSet<string>(StringComparer.Ordinal);
         public long BagGrams;
-        public readonly SortedSet<string> Upgrades = new SortedSet<string>(StringComparer.Ordinal);
+        public long SpeedLevel, WidthLevel;
+        public readonly SortedSet<string> Tools = new SortedSet<string>(StringComparer.Ordinal) { ToolIds.Shears };
+        public string SelectedTool = ToolIds.Shears;
         public readonly List<SheepRecord> Sheep = new List<SheepRecord>();
     }
 
@@ -76,7 +80,10 @@ namespace Strigal.Core
                 ["creditedGrams"] = d.CreditedGrams,
                 ["stationsUsed"] = d.StationsUsed.Cast<object>().ToList(),
                 ["bagGrams"] = d.BagGrams,
-                ["upgrades"] = d.Upgrades.Cast<object>().ToList(),
+                ["speedLevel"] = d.SpeedLevel,
+                ["widthLevel"] = d.WidthLevel,
+                ["tools"] = d.Tools.Cast<object>().ToList(),
+                ["selectedTool"] = d.SelectedTool,
                 ["sheep"] = d.Sheep.Select(s => (object)new Dictionary<string, object>
                 {
                     ["id"] = s.Id,
@@ -110,9 +117,22 @@ namespace Strigal.Core
             if (schema >= 2)
             {
                 d.BagGrams = Get<long>(map, "bagGrams");
-                AddIds(map, "upgrades", d.Upgrades);
+                if (schema == 2)
+                {
+                    var old = new SortedSet<string>(StringComparer.Ordinal);
+                    AddIds(map, "upgrades", old);
+                    if (old.Remove("sharp_shears_1")) d.SpeedLevel = 1;
+                    if (old.Count > 0) throw new FormatException("save: unknown upgrade");
+                }
                 foreach (var item in Get<List<object>>(map, "sheep"))
                     d.Sheep.Add(DecodeSheep(item as Dictionary<string, object> ?? throw new FormatException("save: bad sheep")));
+            }
+            if (schema >= 3)
+            {
+                d.SpeedLevel = Get<long>(map, "speedLevel");
+                d.WidthLevel = Get<long>(map, "widthLevel");
+                AddIds(map, "tools", d.Tools);
+                d.SelectedTool = Get<string>(map, "selectedTool");
             }
             Validate(d);
             return d;
@@ -146,6 +166,8 @@ namespace Strigal.Core
         {
             if (string.IsNullOrEmpty(d.BalanceVersion)) throw new FormatException("save: empty balanceVersion");
             if (d.Coins < 0 || d.FactGrams < 0 || d.CreditedGrams < 0) throw new FormatException("save: negative amount");
+            if (d.SpeedLevel < 0 || d.WidthLevel < 0) throw new FormatException("save: bad upgrade level");
+            if (d.Tools.Any(t => !ToolIds.All.Contains(t)) || !d.Tools.Contains(d.SelectedTool)) throw new FormatException("save: bad tools");
             if (d.BagGrams < 0 || d.Sheep.Any(s => s.GramsTaken < 0 || s.RegrowMsLeft < 0 || s.Id == "")) throw new FormatException("save: bad farm amount");
             if (d.Sheep.Select(s => s.Id).Distinct().Count() != d.Sheep.Count) throw new FormatException("save: duplicate sheep");
             if (d.Sheep.Any(s => (s.Owner != "") != (s.State == SheepState.Reserved || s.State == SheepState.InTransit || s.State == SheepState.OnStation)))

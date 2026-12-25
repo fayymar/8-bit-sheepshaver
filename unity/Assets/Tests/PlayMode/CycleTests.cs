@@ -50,6 +50,7 @@ namespace Strigal.Tests.PlayMode
             bot.Dispose();
             yield return SceneManager.LoadSceneAsync("Farm");
             GameRoot.SaveDirectoryOverride = null;
+            GameRoot.ToolTestOverride = null;
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             input.TearDown();
         }
@@ -146,7 +147,7 @@ namespace Strigal.Tests.PlayMode
             Assert.IsFalse(shear.Cutting);
 
             yield return Load();
-            Assert.AreEqual(2, SaveData.CurrentSchema);
+            Assert.AreEqual(3, SaveData.CurrentSchema);
             CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool, "wool after reload");
             Assert.AreEqual(bag, root.Data.BagGrams);
             yield return Play();
@@ -182,6 +183,101 @@ namespace Strigal.Tests.PlayMode
             Assert.AreEqual(100_000_000_000, root.Data.FactGrams);
             Assert.AreEqual(5, root.Farm.Count(SheepState.ReadyNormal));
             Assert.AreEqual(5, herd.actors.Length);
+        }
+
+        IEnumerator ToolTest()
+        {
+            GameRoot.ToolTestOverride = true;
+            yield return Load();
+            yield return Play();
+        }
+
+        [UnityTest, Timeout(900000)] public IEnumerator Calibration_EveryToolIsInItsRange()
+        {
+            yield return ToolTest();
+            var plain = new float[6];
+            var best = new float[6];
+            yield return Do(bot.Calibrate(false, (i, s) => plain[i] = s));
+            yield return Do(bot.Calibrate(true, (i, s) => best[i] = s));
+            foreach (var line in bot.Log) Debug.Log("BOT_TIME " + line);
+            for (var i = 0; i < 6; i++)
+            {
+                var tool = root.Farm.Balance.Tools[i];
+                Assert.That(plain[i], Is.InRange((float)tool.TargetSecondsMin, (float)tool.TargetSecondsMax), tool.Id);
+                Assert.Less(best[i], plain[i], tool.Id + " with upgrades");
+            }
+        }
+
+        [UnityTest, Timeout(600000)] public IEnumerator SwitchingMidCut_StopsUntilNextPressAndKeepsProgress()
+        {
+            yield return ToolTest();
+            player.Teleport(new Vector3(0, 0.1f, 5.85f), 0, 20);
+            yield return Do(bot.PutSheepOnTable());
+            yield return Do(bot.SelectTool(2));
+            yield return Do(bot.LookAt(new Vector3(0, 1.25f, 7.1f)));
+            bot.HoldShear(true);
+            yield return bot.Frames(40);
+            Assert.IsTrue(shear.Cutting);
+            Assert.IsTrue(shear.MotorRunning);
+            yield return Do(bot.SelectTool(3));
+            var wool = root.Farm.OnTable.Wool.ToArray();
+            var bag = root.Data.BagGrams;
+            Assert.Greater(bag, 0);
+            Assert.AreEqual(ToolIds.Pro, shear.Tool.toolId);
+            yield return bot.Frames(30); // ЛКМ всё ещё зажата
+            Assert.IsFalse(shear.Cutting);
+            Assert.IsFalse(shear.MotorRunning);
+            CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool);
+            Assert.AreEqual(bag, root.Data.BagGrams);
+            bot.HoldShear(false);
+            yield return bot.Frames(3);
+            bot.HoldShear(true);
+            yield return bot.Frames(30);
+            Assert.IsTrue(shear.Cutting);
+            Assert.Greater(root.Data.BagGrams, bag);
+            session.SendMessage("OnApplicationFocus", false);
+            yield return bot.Frames(3);
+            Assert.IsFalse(shear.MotorRunning, "motor runs without focus");
+            Assert.IsFalse(shear.GetComponents<AudioSource>().Any(a => a.loop && a.isPlaying), "motor is heard on pause");
+            bot.HoldShear(false);
+        }
+
+        [UnityTest, Timeout(600000)] public IEnumerator Shop_SellsToolToBot_HotbarAndReloadKeepIt()
+        {
+            root.Data.Coins = 220; // 120 машинка + 60 ширина + 40 скорость
+            yield return Play();
+            yield return Do(bot.Press(Key.Digit2));
+            Assert.AreEqual(ToolIds.Shears, root.Data.SelectedTool, "not bought yet");
+            yield return Do(bot.BuyLine(ShopLine.Tool));
+            yield return Do(bot.BuyLine(ShopLine.Width));
+            yield return Do(bot.BuyLine(ShopLine.Speed));
+            Assert.AreEqual(0, root.Data.Coins);
+            yield return Do(bot.Press(Key.E));
+            Assert.AreEqual((1L, 1L, 2), (root.Data.SpeedLevel, root.Data.WidthLevel, root.Data.Tools.Count), "bought without coins");
+            yield return Do(bot.SelectTool(1));
+            root.Save();
+            yield return Load();
+            Assert.AreEqual(ToolIds.Mechanical, root.Data.SelectedTool);
+            Assert.AreEqual(ToolIds.Mechanical, shear.Tool.toolId);
+            Assert.AreEqual((1L, 1L, 2), (root.Data.SpeedLevel, root.Data.WidthLevel, root.Data.Tools.Count));
+        }
+
+        [UnityTest] public IEnumerator ToolTest_LeavesPlayerSaveAlone()
+        {
+            root.Data.Coins = 77;
+            root.Save();
+            string Files() => string.Join("|", Directory.GetFiles(dir).OrderBy(f => f).Select(f => Path.GetFileName(f) + File.ReadAllText(f)));
+            var before = Files();
+            yield return ToolTest();
+            Assert.AreEqual(6, root.Data.Tools.Count);
+            root.Save();
+            root.SetAsideAndSave();
+            yield return bot.Frames(200);
+            Assert.AreEqual(before, Files());
+            GameRoot.ToolTestOverride = false;
+            yield return Load();
+            Assert.AreEqual(77, root.Data.Coins);
+            Assert.AreEqual(1, root.Data.Tools.Count);
         }
     }
 }

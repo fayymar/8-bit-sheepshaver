@@ -57,7 +57,8 @@ namespace Strigal.UI
                     if (c > ' ' && !hud.font.HasCharacter(c) && missing.IndexOf(c) < 0) missing += c;
             Debug.Log("SMOKE_FONT " + hud.font.name + " missing=" + missing.Length);
             yield return new WaitForSecondsRealtime(1f);
-            if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
+            if (!web && root.ToolTest) yield return Tools(dir);
+            else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
             if (!web) Application.Quit(0);
         }
@@ -83,6 +84,21 @@ namespace Strigal.UI
             var frames = 0;
             while (Time.realtimeSinceStartup - t0 < 5f) { yield return null; frames++; worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
             Debug.Log("SMOKE_FPS avg=" + (frames / (Time.realtimeSinceStartup - t0)).ToString("F0") + " worst_ms=" + (worst * 1000).ToString("F1") + " size=" + Screen.width + "x" + Screen.height + " vsync=off view=" + viewpoints[0].name);
+        }
+
+        /// <summary>Все шесть инструментов: снимок во время среза и время одной овцы.</summary>
+        IEnumerator Tools(string dir)
+        {
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            yield return new WaitForSecondsRealtime(0.5f);
+            var bot = new FarmBot(root, session, player, interactor, herd, shear) { Shot = n => Capture(Path.Combine(dir, n + ".png")), KeepPlaying = true };
+            yield return bot.Gallery();
+            yield return bot.Calibrate(false);
+            yield return bot.Calibrate(true);
+            bot.Dispose();
+            foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
+            Debug.Log(bot.Error == null ? "SMOKE_TOOLS PASS" : "SMOKE_TOOLS FAIL " + bot.Error);
         }
 
         IEnumerator Cycle(string dir)
@@ -128,7 +144,8 @@ namespace Strigal.UI
             }
             return " led=" + (led != null ? led.State.ToString() : "-") + " table=" + (onTable != null ? onTable.Id : "-")
                 + " shorn=" + (onTable != null ? Farm.ShornPermille(onTable) : 0) + " aim=" + aim + " cutting=" + shear.Cutting
-                + " bag=" + farm.State.BagGrams + " coins=" + farm.State.Coins + " fact=" + farm.State.FactGrams + " sharp=" + farm.SharpShears
+                + " bag=" + farm.State.BagGrams + " coins=" + farm.State.Coins + " fact=" + farm.State.FactGrams + " sharp=" + (farm.State.SpeedLevel > 0) + " speed=" + farm.State.SpeedLevel + " width=" + farm.State.WidthLevel + " tool=" + farm.State.SelectedTool
+                + " tools=" + string.Join(",", farm.State.Tools) + " motor=" + shear.MotorRunning + " grams=" + (onTable != null ? onTable.GramsTaken : 0)
                 + " ready=" + farm.Count(SheepState.ReadyNormal) + " turn=" + herd.table.turntable.localEulerAngles.y.ToString("F0");
         }
 

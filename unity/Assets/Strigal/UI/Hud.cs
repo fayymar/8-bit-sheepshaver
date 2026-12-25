@@ -59,8 +59,13 @@ namespace Strigal.UI
         void Say(string key, object[] args) { toastKey = key; toastArgs = args; toastUntil = Time.unscaledTime + 3f; }
 
         string Kg(long grams) => Units.Kg(grams, root.Text.Language);
+        Text[] slotTexts;
+        Image[] slotBoxes;
+        Image testBox;
+        Text testLabel;
+
         string Words(string key, object[] args) =>
-            args == null ? root.Text[key] : root.Text.Format(key, args.Select(a => a is Grams g ? Kg(g.Value) : a).ToArray());
+            args == null ? root.Text[key] : root.Text.Format(key, args.Select(a => a is Grams g ? Kg(g.Value) : a is TextKey k ? root.Text[k.Value] : a).ToArray());
 
         void UpdateFarm()
         {
@@ -73,6 +78,15 @@ namespace Strigal.UI
             herd.text = root.Text.Format("hud.herd", ready, farm.State.Sheep.Count);
             if (ready == 0 && farm.Count(SheepState.Growing) > 0)
                 herd.text += "\n" + root.Text.Format("hud.next", (farm.State.Sheep.Where(s => s.State == SheepState.Growing).Min(s => s.RegrowMsLeft) + 999) / 1000);
+            for (var i = 0; i < slotBoxes.Length; i++)
+            {
+                var tool = farm.Balance.Tools[i];
+                slotBoxes[i].gameObject.SetActive(farm.Owns(tool));
+                slotBoxes[i].color = tool.Id == farm.State.SelectedTool ? Accent : new Color(0.16f, 0.13f, 0.10f, 0.82f);
+                slotTexts[i].text = (i + 1) + "\n" + root.Text["tool." + tool.Id + ".short"];
+            }
+            testBox.gameObject.SetActive(root.ToolTest);
+            testLabel.text = root.Text["hud.test"];
             var sheep = farm.OnTable;
             shornBox.SetActive(sheep != null);
             if (sheep == null) return;
@@ -152,8 +166,17 @@ namespace Strigal.UI
             shornFill = Rect("Fill", progress.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             shornFill.gameObject.AddComponent<Image>().color = Accent;
             shorn = Label(progress.transform, 20, TextAnchor.MiddleCenter, Cream);
+            slotBoxes = new Image[6];
+            slotTexts = new Text[6];
+            for (var i = 0; i < 6; i++)
+            {
+                slotBoxes[i] = Box("Slot" + (i + 1), playHud.transform, new Vector2(0.5f, 0), new Vector2(-262.5f + i * 105, 42), new Vector2(100, 56), Panel);
+                slotTexts[i] = Label(slotBoxes[i].transform, 14, TextAnchor.MiddleCenter, Cream);
+            }
+            testBox = Box("Test", playHud.transform, new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(480, 26), Panel);
+            testLabel = Label(testBox.transform, 15, TextAnchor.MiddleCenter, new Color(1f, 0.85f, 0.5f));
             (promptBox, prompt) = Bubble("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -90), 24);
-            (toastBox, toast) = Bubble("Toast", new Vector2(0.5f, 0f), new Vector2(0, 110), 22);
+            (toastBox, toast) = Bubble("Toast", new Vector2(0.5f, 0f), new Vector2(0, 116), 22);
 
             debugBox = Box("Debug", canvas, new Vector2(0, 1), new Vector2(200, -144), new Vector2(380, 148), Panel).gameObject;
             debug = Label(debugBox.transform, 17, TextAnchor.UpperLeft, Cream);

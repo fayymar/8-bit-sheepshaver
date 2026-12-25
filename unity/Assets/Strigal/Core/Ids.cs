@@ -2,6 +2,18 @@ using System.Collections.Generic;
 
 namespace Strigal.Core
 {
+    /// <summary>Инструменты по ступеням. Попадают в сейвы, поэтому не переименовываются.</summary>
+    public static class ToolIds
+    {
+        public const string Shears = "shears_spring";
+        public const string Mechanical = "clipper_mechanical";
+        public const string Electric = "clipper_electric";
+        public const string Pro = "clipper_pro";
+        public const string Industrial = "clipper_industrial";
+        public const string System = "shearing_system";
+        public static readonly IReadOnlyList<string> All = new[] { Shears, Mechanical, Electric, Pro, Industrial, System };
+    }
+
     /// <summary>Стабильные ID. Попадают в сейвы, поэтому не переименовываются.</summary>
     public static class StationIds
     {

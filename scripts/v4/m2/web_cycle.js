@@ -1,8 +1,10 @@
-// Ручной цикл M2 в Web-сборке настоящим вводом браузера (DevTools): node web_cycle.js <webDir> <outDir> [headless|headed] [chrome|edge]
+// Ручной цикл M2 в Web-сборке настоящим вводом браузера (DevTools): node web_cycle.js <webDir> <outDir> [headless|headed] [chrome|edge] [cycle|tools]
+// tools — тестовый режим M3 (?tools=1): панель 1–6, срез и мотор каждого инструмента, сейв игрока не тронут.
+// Вкладка ищется по адресу: Edge в чистом профиле первой открывает служебную страницу edge://sync-confirmation-dialog.
 // Игра с ?smoke=1 только сообщает своё состояние; ходьбу, мышь, колесо и кнопки подаёт этот скрипт. Ручную игру не заменяет.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const serve = require('../smoke/serve');
-const [dir, out, mode = 'headless', browserName = 'chrome'] = process.argv.slice(2);
+const [dir, out, mode = 'headless', browserName = 'chrome', scenario = 'cycle'] = process.argv.slice(2);
 const exe = { edge: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', chrome: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }[browserName];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -14,7 +16,7 @@ async function main() {
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1280,800', 'about:blank'];
   if (mode === 'headless') args.unshift('--headless=new', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist');
   const browser = spawn(exe, args, { stdio: 'ignore' });
-  const prefix = `cycle_${browserName}_${mode}`, lines = [`browser=${browserName} mode=${mode}`];
+  const prefix = `${scenario}_${browserName}_${mode}`, lines = [`browser=${browserName} mode=${mode}`];
   let failed = 0, finished = false;
   const say = l => { lines.push(l); console.log(l); };
   const check = (name, ok, detail = '') => { if (!ok) failed++; say(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`); if (!ok) throw new Error('stopped at: ' + name); };
@@ -24,7 +26,7 @@ async function main() {
       await sleep(250);
       try {
         port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
-        page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+        page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page' && t.url === 'about:blank');
       } catch {}
     }
     if (!page) throw new Error('DevTools not available');
@@ -59,7 +61,7 @@ async function main() {
     const mouse = (type, extra = {}) => send('Input.dispatchMouseEvent', { type, x: mx, y: my, buttons: left ? 1 : 0, ...extra });
     const move = async (dx, dy) => { mx += dx; my += dy; await mouse('mouseMoved', { button: left ? 'left' : 'none' }); };
     const press = async on => { if (on === left) return; left = on; await mouse(on ? 'mousePressed' : 'mouseReleased', { button: 'left', clickCount: 1 }); };
-    const key = (type, k) => send('Input.dispatchKeyEvent', { type, code: 'Key' + k.toUpperCase(), key: k, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) });
+    const key = (type, k) => send('Input.dispatchKeyEvent', { type, code: (k >= '0' && k <= '9' ? 'Digit' : 'Key') + k.toUpperCase(), key: k, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) });
     const tap = async k => { await key('keyDown', k); await sleep(150); await key('keyUp', k); await sleep(150); };
     const fresh = async () => { const v = version; await until(() => version > v, 400); };
     const wrap = a => ((a + 540) % 360) - 180;
@@ -92,7 +94,7 @@ async function main() {
       await mouse('mouseMoved'); await sleep(150); await press(true); await sleep(80); await press(false);
       return until(async () => s.state === 'Playing' && await js('!!document.pointerLockElement'));
     };
-    const load = async () => { const n = smokeOk; s = {}; await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?smoke=1` }); return await until(() => smokeOk > n, 180000) && until(() => s.state); };
+    const load = async (query = scenario === 'tools' ? '&tools=1' : '') => { const n = smokeOk; s = {}; await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?smoke=1${query}` }); return await until(() => smokeOk > n, 180000) && until(() => s.state); };
     let wheels = 0;
     const wheel = async () => { wheels++; await mouse('mouseWheel', { deltaX: 0, deltaY: 100 }); await sleep(400); };
     const fetchSheep = async (x, target, stand) => {
@@ -123,7 +125,44 @@ async function main() {
     await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('Page.bringToFront');
     await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__wheel = []; addEventListener('wheel', e => setTimeout(() => __wheel.push(e.defaultPrevented)), { passive: true });` });
     check('load', await load());
-    check('click captures the pointer', await play());
+    const doc = await js('({ focus: document.hasFocus(), visible: document.visibilityState })');
+    check('click captures the pointer', await play(), JSON.stringify(doc));
+    if (scenario === 'tools') {
+      check('six tools in the test mode', s.tools.split(',').length === 6 && s.save === 'save.test', s.tools);
+      await walk(-3.4, 4);
+      await use(-5, 0.9, 4, 'pen_main');
+      await sleep(700);
+      await fetchSheep('sheep_004', [-8.4, 0.7, 2.2], -8.4);
+      const ids = ['shears_spring', 'clipper_mechanical', 'clipper_electric', 'clipper_pro', 'clipper_industrial', 'shearing_system'];
+      const aim = async () => { for (let i = 0; i < 60; i++) { if (s.aim === '-') { await wheel(); continue; } if (await turn(...s.aim.split(',').map(Number), 10, 1.5)) return; } throw new Error('cannot aim'); };
+      for (let i = 0; i < 6; i++) {
+        await tap(String(i + 1));
+        check('key ' + (i + 1) + ' selects ' + ids[i], await until(() => s.tool === ids[i], 2000), s.tool);
+        await aim();
+        const g = num('grams');
+        await press(true);
+        const cut = await until(() => num('grams') > g || s.table === '-', 5000);
+        const motor = s.motor;
+        await shot('tool_' + (i + 1));
+        if (i === 2) { // смена с зажатой кнопкой
+          await tap('1');
+          const held = s.grams;
+          await sleep(700);
+          check('switching stops the cut until the next press', s.grams === held && s.motor === 'False' && s.tool === ids[0], `${held} -> ${s.grams}`);
+        }
+        await press(false);
+        check('tool ' + (i + 1) + ' cuts, motor ' + (i > 0), cut && motor === (i > 0 ? 'True' : 'False'));
+        check('motor stops on release', await until(() => s.motor === 'False', 1000));
+      }
+      if (s.table !== '-') await shear(() => s.table === '-');
+      check('sheep cut by six tools gives exactly 2000 g', s.bag === '2000', s.bag);
+      check('normal game after the test mode', await load(''));
+      check('player save is not touched', s.tools === ids[0] && s.coins === '0' && s.bag === '0', `tools=${s.tools} coins=${s.coins} bag=${s.bag}`);
+      check('no console errors', !critical.length, critical.slice(0, 5).join(' | '));
+      finished = true;
+      ws.close();
+      return;
+    }
     await walk(-3.4, 4);
     await use(-5, 0.9, 4, 'pen_main');
     await sleep(700);

@@ -1,15 +1,119 @@
 {
-  "balanceVersion": "m2-candidate-1",
+  "balanceVersion": "m3-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
   "regrowMs": 75000,
   "completionPermille": 960,
-  "shearUnitsPerSecond": 1800,
-  "shearRadiusMm": 150,
   "bagCapacityGrams": 5000,
   "priceCoinsPerKg": 10,
   "creditFactor": 1,
-  "sharpShearsCostCoins": 40,
-  "sharpShearsBonusPercent": 25
+  "tools": [
+    {
+      "id": "shears_spring",
+      "unitsPerSecond": 1700,
+      "zone": "ellipse",
+      "halfWidthMm": 150,
+      "halfLengthMm": 150,
+      "depthMm": 110,
+      "pulseMs": 170,
+      "spinUpMs": 1,
+      "costCoins": 0,
+      "targetSecondsMin": 40,
+      "targetSecondsMax": 50
+    },
+    {
+      "id": "clipper_mechanical",
+      "unitsPerSecond": 2750,
+      "zone": "rect",
+      "halfWidthMm": 150,
+      "halfLengthMm": 110,
+      "depthMm": 110,
+      "pulseMs": 90,
+      "spinUpMs": 1,
+      "costCoins": 120,
+      "targetSecondsMin": 25,
+      "targetSecondsMax": 30
+    },
+    {
+      "id": "clipper_electric",
+      "unitsPerSecond": 4250,
+      "zone": "rect",
+      "halfWidthMm": 170,
+      "halfLengthMm": 130,
+      "depthMm": 120,
+      "pulseMs": 1,
+      "spinUpMs": 60,
+      "costCoins": 400,
+      "targetSecondsMin": 15,
+      "targetSecondsMax": 20
+    },
+    {
+      "id": "clipper_pro",
+      "unitsPerSecond": 7100,
+      "zone": "rect",
+      "halfWidthMm": 220,
+      "halfLengthMm": 150,
+      "depthMm": 150,
+      "pulseMs": 1,
+      "spinUpMs": 60,
+      "costCoins": 1200,
+      "targetSecondsMin": 10,
+      "targetSecondsMax": 12
+    },
+    {
+      "id": "clipper_industrial",
+      "unitsPerSecond": 12000,
+      "zone": "rect",
+      "halfWidthMm": 270,
+      "halfLengthMm": 180,
+      "depthMm": 200,
+      "pulseMs": 1,
+      "spinUpMs": 250,
+      "costCoins": 4000,
+      "targetSecondsMin": 6,
+      "targetSecondsMax": 8
+    },
+    {
+      "id": "shearing_system",
+      "unitsPerSecond": 22000,
+      "zone": "rect",
+      "halfWidthMm": 340,
+      "halfLengthMm": 230,
+      "depthMm": 260,
+      "pulseMs": 1,
+      "spinUpMs": 150,
+      "costCoins": 12000,
+      "targetSecondsMin": 3,
+      "targetSecondsMax": 5
+    }
+  ],
+  "speedLevels": [
+    {
+      "costCoins": 40,
+      "bonusPercent": 25
+    },
+    {
+      "costCoins": 150,
+      "bonusPercent": 50
+    },
+    {
+      "costCoins": 600,
+      "bonusPercent": 75
+    }
+  ],
+  "widthLevels": [
+    {
+      "costCoins": 60,
+      "bonusPercent": 15
+    },
+    {
+      "costCoins": 200,
+      "bonusPercent": 30
+    },
+    {
+      "costCoins": 800,
+      "bonusPercent": 45
+    }
+  ]
 }

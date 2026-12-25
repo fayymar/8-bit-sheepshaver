@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Strigal.Core;
 using Strigal.Gameplay;
 using Strigal.UI;
@@ -25,6 +26,8 @@ namespace Strigal.EditorTools
         static GameRoot root;
         static Font font;
         static Herd herd;
+        static ShopCounter shop;
+        static Transform motorPost;
         static ShearingTable shearingTable;
         static readonly List<SheepActor> sheep = new List<SheepActor>();
 
@@ -62,7 +65,7 @@ namespace Strigal.EditorTools
             Player();
 
             foreach (var r in farm.GetComponentsInChildren<Renderer>())
-                if (r.GetComponentInParent<PenGate>() == null && r.GetComponentInParent<SheepActor>() == null && r.GetComponentInParent<ShearingTable>() == null) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
+                if (r.GetComponentInParent<PenGate>() == null && r.GetComponentInParent<SheepActor>() == null && r.GetComponentInParent<ShearingTable>() == null && !r.transform.IsChildOf(motorPost)) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
@@ -75,7 +78,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.2.0-m2";
+            PlayerSettings.bundleVersion = "0.3.0-m3";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -321,6 +324,7 @@ namespace Strigal.EditorTools
             var t = Group("ShearingPlace", farm, new Vector3(0, 0, 7));
             Box("Deck", t, new Vector3(0, 0.03f, 0), new Vector3(4.4f, 0.06f, 3.4f), wood);
             foreach (var x in new[] { -2f, 2f }) foreach (var z in new[] { -1.5f, 1.5f }) Box("Post", t, new Vector3(x, 1.35f, z), new Vector3(0.16f, 2.7f, 0.16f), darkWood);
+            motorPost = Group("MotorPlace", t, new Vector3(1.92f, 2.02f, -1.5f), -90); // на переднем правом столбе
             Box("Roof", t, new Vector3(0, 2.8f, 0), new Vector3(4.9f, 0.12f, 4.0f), roof, false).localRotation = Quaternion.Euler(-6, 0, 0);
             Sign(t, StationIds.Table, new Vector3(0, 2.35f, -1.62f), 0, new Vector2(2.2f, 0.42f));
 
@@ -386,7 +390,8 @@ namespace Strigal.EditorTools
             for (var i = 0; i < 6; i++)
                 Box("Awning", t, new Vector3(-1.25f + i * 0.5f, 2.13f, -1.85f), new Vector3(0.5f, 0.06f, 0.9f), i % 2 == 0 ? roof : cream, false).localRotation = Quaternion.Euler(-18, 0, 0);
             var counter = Group("Counter", t, new Vector3(0, 0, -1.85f));
-            StationOn<ShopCounter>(counter, StationIds.Shop).root = root;
+            shop = StationOn<ShopCounter>(counter, StationIds.Shop);
+            shop.root = root;
             Box("Body", counter, new Vector3(0, 0.45f, 0), new Vector3(2.8f, 0.9f, 0.5f), wood, false);
             Box("Top", counter, new Vector3(0, 0.95f, 0), new Vector3(3f, 0.1f, 0.7f), darkWood, false);
             Solid(counter, new Vector3(0, 1f, 0.05f), new Vector3(3f, 2f, 0.7f));
@@ -441,7 +446,7 @@ namespace Strigal.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = RenderSettings.fogColor;
             player.head = cam.transform;
-            var hand = Hand(cam.transform);
+            var tools = Tools(cam.transform);
             herd.session = session; herd.player = player;
             foreach (var gate in Object.FindObjectsByType<PenGate>(FindObjectsSortMode.None)) gate.visitor = player;
 
@@ -449,7 +454,9 @@ namespace Strigal.EditorTools
             interactor.root = root; interactor.session = session; interactor.player = player;
             var shear = go.AddComponent<ShearController>();
             shear.root = root; shear.session = session; shear.player = player; shear.interactor = interactor; shear.herd = herd;
-            shear.hand = hand; shear.tuftMesh = blob; shear.tuftMaterial = wool;
+            shear.tools = tools; shear.tuftMesh = blob; shear.tuftMaterial = wool;
+            shop.session = session; shop.interactor = interactor;
+            Motor(tools[4]);
             var hud = new GameObject("Hud").AddComponent<Hud>();
             hud.root = root; hud.session = session; hud.player = player; hud.interactor = interactor; hud.font = font;
 
@@ -470,23 +477,74 @@ namespace Strigal.EditorTools
             };
         }
 
-        /// <summary>Временная рука в перчатке с овечьими ножницами. Без коллайдеров и теней.</summary>
-        static Transform Hand(Transform head)
+        /// <summary>Модели из art-src/TOOLS/build_tools.py: материалы связываются с палитрой по имени.</summary>
+        static GameObject ImportTool(string name)
         {
-            var t = Group("HandPlaceholder", head, new Vector3(0.25f, -0.25f, 0.5f));
-            t.localScale = Vector3.one * 0.72f;
-            t.localRotation = Quaternion.Euler(-8, -14, 0);
-            var arm = Box("Sleeve", t, new Vector3(0.03f, -0.05f, -0.24f), new Vector3(0.1f, 0.1f, 0.3f), sleeve, false);
-            arm.localRotation = Quaternion.Euler(-10, -8, 0);
-            Shape("Glove", blob, t, new Vector3(0, -0.01f, -0.04f), new Vector3(0.11f, 0.1f, 0.15f), skin);
-            Shape("Thumb", blob, t, new Vector3(-0.05f, 0.025f, 0f), new Vector3(0.04f, 0.045f, 0.09f), skin);
-            foreach (var s in new[] { -1, 1 })
+            var path = "Assets/Strigal/Art/TOOLS/" + name + ".fbx";
+            var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+            importer.bakeAxisConversion = true;
+            importer.importAnimation = false;
+            importer.importCameras = importer.importLights = false;
+            foreach (var (material, rgb) in new[]
             {
-                Box("Grip", t, new Vector3(0.022f * s, 0.03f, 0.07f), new Vector3(0.012f, 0.022f, 0.16f), dark, false).localRotation = Quaternion.Euler(0, 6 * s, 0);
-                Box("Blade", t, new Vector3(0.014f * s, 0.03f, 0.22f), new Vector3(0.006f, 0.034f, 0.18f), metal, false).localRotation = Quaternion.Euler(0, -7 * s, 0);
+                ("red", 0xC4261E), ("blue", 0x2A5DB0), ("grey", 0xA9AFB2), ("dark", 0x3A3A40), ("black", 0x1C1C20), ("metal", 0xC2C8CB),
+                ("wood", 0x9A6A3C), ("glove", 0xB48A62), ("sleeve", 0x4B6B8A), ("motor", 0x26406E),
+            }) importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), material), Mat("Tool_" + material, rgb));
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<GameObject>(path);
+        }
+
+        static ToolView[] Tools(Transform head)
+        {
+            ToolView Tool(string id, string model, Vector3 tip, float hum, float rattle, float shakeMm)
+            {
+                var t = Group("Tool " + id, head, Vector3.zero);
+                var view = t.gameObject.AddComponent<ToolView>();
+                view.toolId = id; view.tip = tip; view.hum = hum; view.rattle = rattle; view.shakeMm = shakeMm;
+                var body = ((GameObject)PrefabUtility.InstantiatePrefab(ImportTool(model))).transform;
+                body.SetParent(t, false);
+                body.localRotation = Quaternion.Euler(0, 180, 0); // импорт FBX разворачивает модель лицом назад
+                view.blades = hum > 0 ? new[] { body.Find("cutter") } : new Transform[0];
+                return view;
             }
-            foreach (var r in t.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
-            return t;
+            var list = new[]
+            {
+                Tool(ToolIds.Shears, "HAND-SHEARS", new Vector3(0, 0, 0.31f), 0, 0, 0),
+                Tool(ToolIds.Mechanical, "TOOL-02", new Vector3(0, -0.008f, 0.185f), 24, 0.85f, 0.4f),
+                Tool(ToolIds.Electric, "TOOL-03", new Vector3(0, -0.011f, 0.225f), 100, 0.25f, 0.7f),
+                Tool(ToolIds.Pro, "TOOL-04", new Vector3(0, -0.012f, 0.232f), 150, 0.18f, 0.5f),
+                Tool(ToolIds.Industrial, "TOOL-05", new Vector3(0, -0.013f, 0.212f), 75, 0.35f, 0.9f),
+                Tool(ToolIds.System, "TOOL-06", new Vector3(0, -0.013f, 0.226f), 210, 0.12f, 0.4f),
+            };
+            // нынешние ножницы: половины расходятся от пружины позади кисти
+            var shears = list[0];
+            shears.snips = true;
+            shears.blades = new Transform[2];
+            Box("Spring", shears.transform, new Vector3(0, 0, -0.06f), new Vector3(0.05f, 0.022f, 0.014f), metal, false);
+            for (var i = 0; i < 2; i++)
+            {
+                var s = i == 0 ? -1 : 1;
+                var half = shears.blades[i] = Group("Half", shears.transform, new Vector3(0.016f * s, 0, -0.055f));
+                Box("Grip", half, new Vector3(0, 0, 0.09f), new Vector3(0.012f, 0.022f, 0.18f), dark, false);
+                Box("Blade", half, new Vector3(-0.004f * s, 0.004f * s, 0.265f), new Vector3(0.006f, 0.034f, 0.19f), metal, false).localRotation = Quaternion.Euler(0, -5 * s, 0);
+            }
+            list[4].hosePort = Group("HosePort", list[4].transform, new Vector3(0, 0, -0.112f));
+            foreach (var r in list.SelectMany(t => t.GetComponentsInChildren<Renderer>())) r.shadowCastingMode = ShadowCastingMode.Off;
+            return list;
+        }
+
+        static void Motor(ToolView tool)
+        {
+            var motor = Group("Motor", motorPost, Vector3.zero);
+            var model = ((GameObject)PrefabUtility.InstantiatePrefab(ImportTool("MOTOR-05"))).transform;
+            model.SetParent(motor, false);
+            model.localRotation = Quaternion.Euler(0, 180, 0);
+            var hose = new GameObject("DriveHose", typeof(MeshFilter), typeof(MeshRenderer)).AddComponent<DriveHose>();
+            hose.GetComponent<MeshRenderer>().sharedMaterial = Mat("Hose", 0x4E9A3E);
+            hose.root = root;
+            hose.motor = motor.gameObject;
+            hose.motorPort = Group("Port", motorPost, new Vector3(0, -0.112f, 0.15f));
+            hose.tool = tool;
         }
     }
 }

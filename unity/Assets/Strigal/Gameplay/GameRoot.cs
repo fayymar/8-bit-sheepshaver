@@ -17,6 +17,13 @@ namespace Strigal.Gameplay
         /// <summary>Папка сейва для тестов; null — обычная.</summary>
         public static string SaveDirectoryOverride;
 
+        /// <summary>
+        /// Проверка инструментов: все шесть сразу, быстрое отрастание, большой мешок. Включается только аргументом -strigalTools
+        /// или ?tools=1 в адресе. Начинается с чистого листа и ничего не сохраняет: сейв игрока не читается и не меняется.
+        /// </summary>
+        public static bool? ToolTestOverride;
+        public bool ToolTest { get; private set; }
+
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
         public SaveData Data { get; private set; }
@@ -35,10 +42,19 @@ namespace Strigal.Gameplay
             Bus = new EventBus();
             Text = new Localizer(lang => Resources.Load<TextAsset>("Localization/" + lang).text, PlayerPrefs.GetString(LanguageKey, "ru"));
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), MinSensitivity, MaxSensitivity);
+            ToolTest = ToolTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalTools") >= 0
+                || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("tools=1")));
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
-            Load();
-            Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text));
+            if (ToolTest) StartToolTest(); else Load();
+            Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text, ToolTest));
             Bus.Subscribe<StationUsed>(e => { if (StationIds.All.Contains(e.StationId) && Data.StationsUsed.Add(e.StationId)) Save(); });
+        }
+
+        void StartToolTest()
+        {
+            Data = new SaveData { Coins = 100_000 };
+            foreach (var id in ToolIds.All) Data.Tools.Add(id);
+            SetStatus("save.test");
         }
 
         void Load()
@@ -70,7 +86,7 @@ namespace Strigal.Gameplay
         {
             saveWanted = false;
             lastSave = Time.unscaledTime;
-            if (SaveProtected) return;
+            if (SaveProtected || ToolTest) return;
             try
             {
                 if (!saves.Save(Data)) { SaveProtected = true; SetStatus("save." + saves.Load().State); return; }
@@ -88,6 +104,7 @@ namespace Strigal.Gameplay
         /// <summary>Решение игрока: нечитаемый файл переименовать и снова разрешить запись.</summary>
         public void SetAsideAndSave()
         {
+            if (ToolTest) return;
             try { saves.SetAside(); }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { SetStatus("save.failed"); return; }
             SaveProtected = false;

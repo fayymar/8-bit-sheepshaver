@@ -7,6 +7,13 @@ namespace Strigal.Core
         public Grams(long value) { Value = value; }
     }
 
+    /// <summary>Строка таблицы как подстановка в другую строку.</summary>
+    public readonly struct TextKey
+    {
+        public readonly string Value;
+        public TextKey(string value) { Value = value; }
+    }
+
     /// <summary>Числа для экрана. Масса усекается, а не округляется: «100 кг» не появится раньше времени.</summary>
     public static class Units
     {

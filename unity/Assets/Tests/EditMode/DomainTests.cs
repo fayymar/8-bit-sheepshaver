@@ -75,7 +75,7 @@ namespace Strigal.Tests.EditMode
 
         void WriteMain(string text) { Directory.CreateDirectory(dir); File.WriteAllText(saves.MainPath, text); }
         static SaveData Coins(long n) => new SaveData { Coins = n };
-        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 3");
+        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 4");
 
         [Test] public void RoundTrip_LargeNumbersAreExact()
         {
@@ -106,14 +106,36 @@ namespace Strigal.Tests.EditMode
             CollectionAssert.AreEqual(d.StationsUsed, again.StationsUsed);
         }
 
-        [Test] public void FixtureV2_LoadsAndReencodesIdentically()
+        [Test] public void FixtureV2_MigratesPurchaseToSpeedLevel()
         {
             var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v2.json").Replace("\r\n", "\n");
             var d = SaveCodec.Decode(text);
             Assert.AreEqual(3210, d.BagGrams);
             Assert.AreEqual(5, d.Sheep.Count);
             Assert.AreEqual(1210, d.Sheep[1].GramsTaken);
+            Assert.AreEqual(650, d.Sheep[1].Wool[42]);
+            Assert.AreEqual((1L, 0L, ToolIds.Shears), (d.SpeedLevel, d.WidthLevel, d.SelectedTool));
+            CollectionAssert.AreEqual(new[] { ToolIds.Shears }, d.Tools);
+            Assert.AreEqual(SaveCodec.Encode(d), SaveCodec.Encode(SaveCodec.Decode(SaveCodec.Encode(d))));
+        }
+
+        [Test] public void FixtureV3_LoadsAndReencodesIdentically()
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v3.json").Replace("\r\n", "\n");
+            var d = SaveCodec.Decode(text);
+            Assert.AreEqual((2L, 1L, ToolIds.Electric), (d.SpeedLevel, d.WidthLevel, d.SelectedTool));
+            Assert.AreEqual(3, d.Tools.Count);
             Assert.AreEqual(text, SaveCodec.Encode(d));
+        }
+
+        [TestCase("\"selectedTool\": \"clipper_electric\"", "\"selectedTool\": \"clipper_pro\"", TestName = "CorruptV3_SelectedNotOwned")]
+        [TestCase("\"clipper_mechanical\"", "\"laser\"", TestName = "CorruptV3_UnknownTool")]
+        [TestCase("\"widthLevel\": 1", "\"widthLevel\": -1", TestName = "CorruptV3_Level")]
+        public void CorruptV3_IsRejected(string from, string to)
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v3.json");
+            StringAssert.Contains(from, text);
+            Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)));
         }
 
         [TestCase("\"state\": \"OnStation\"", "\"state\": \"Flying\"", TestName = "CorruptV2_State")]

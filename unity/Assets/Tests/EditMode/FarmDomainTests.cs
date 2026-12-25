@@ -140,13 +140,13 @@ namespace Strigal.Tests.EditMode
 
         [Test] public void Purchase_NeedsMoneyAndHappensOnce()
         {
-            var cost = Balance().SharpShearsCostCoins;
+            var cost = Balance().SpeedLevels[0].CostCoins;
             var f = new Farm(new SaveData { Coins = cost - 1 }, Balance());
-            Assert.IsFalse(f.TryBuySharpShears());
+            Assert.IsFalse(f.TryBuy(ShopLine.Speed));
             f.State.Coins = 120;
             var before = f.ShearUnitsPerSecond;
-            Assert.IsTrue(f.TryBuySharpShears());
-            Assert.IsFalse(f.TryBuySharpShears());
+            Assert.IsTrue(f.TryBuy(ShopLine.Speed));
+            Assert.IsFalse(f.TryBuy(ShopLine.Speed), "the next level costs more than is left");
             Assert.AreEqual(120 - cost, f.State.Coins);
             Assert.AreEqual(before * 125 / 100, f.ShearUnitsPerSecond);
         }
@@ -169,7 +169,7 @@ namespace Strigal.Tests.EditMode
                     case 3: f.Tick(rnd.Next(20000)); break;
                     case 4: f.Deliver(); break;
                     case 5: if (rnd.Next(20) == 0) f.TryRelease(s); break;
-                    case 6: if (f.TryBuySharpShears()) spent += b.SharpShearsCostCoins; break;
+                    case 6: var line = (ShopLine)rnd.Next(3); var cost = f.Next(line).Cost; if (f.TryBuy(line)) spent += cost; f.TrySelect(b.Tools[rnd.Next(6)]); break;
                     case 7: if (rnd.Next(5) == 0) f = new Farm(SaveCodec.Decode(SaveCodec.Encode(f.State)), b); break;
                     default: cut += f.Cut(All.Where(_ => rnd.Next(3) == 0).ToArray(), rnd.Next(9000)).Grams; break;
                 }
@@ -295,7 +295,7 @@ namespace Strigal.Tests.EditMode
                 {
                     var t = i / fps;
                     var aim = new Vector3(0.3f, 0.15f, (float)(0.4 * Math.Sin(t * 1.5)));
-                    stroke.Advance(f, eye, Vector3.Normalize(aim - eye), 1 / fps);
+                    stroke.Advance(f, eye, Vector3.Normalize(aim - eye), Vector3.UnitZ, 1 / fps);
                 }
                 return f.State.BagGrams;
             }
@@ -321,6 +321,7 @@ namespace Strigal.Tests.EditMode
 
     public class FleeceTests
     {
+        static readonly ShearZone Shears = new ShearZone(false, 0.15f, 0.15f, 0.11f);
         static readonly int[] Full = Enumerable.Repeat(1000, SheepRecord.WoolSegments).ToArray();
 
         static HashSet<int> Reachable(Vector3 eye)
@@ -331,7 +332,7 @@ namespace Strigal.Tests.EditMode
                 for (var y = -0.5f; y <= 0.6f; y += 0.04f)
                     for (var z = -0.7f; z <= 0.7f; z += 0.04f)
                     {
-                        Fleece.Touch(eye, Vector3.Normalize(new Vector3(x, y, z) - eye), 0.15f, Full, touched, out _, out _);
+                        Fleece.Touch(eye, Vector3.Normalize(new Vector3(x, y, z) - eye), Vector3.UnitZ, Shears, Full, touched, out _, out _);
                         seen.UnionWith(touched);
                     }
             return seen;
@@ -363,7 +364,7 @@ namespace Strigal.Tests.EditMode
         [Test] public void MissDoesNothing()
         {
             var touched = new List<int>();
-            Fleece.Touch(new Vector3(1, 0.4f, 0), Vector3.UnitY, 0.15f, Full, touched, out var contact, out _);
+            Fleece.Touch(new Vector3(1, 0.4f, 0), Vector3.UnitY, Vector3.UnitZ, Shears, Full, touched, out var contact, out _);
             Assert.IsFalse(contact);
             Assert.IsEmpty(touched);
         }

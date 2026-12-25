@@ -11,34 +11,41 @@ namespace Strigal.World
     [DefaultExecutionOrder(10)]
     public sealed class ShearController : MonoBehaviour
     {
-        const float LongCutSave = 5f, SnipEvery = 0.17f, TuftLife = 0.9f;
+        const float LongCutSave = 5f, TuftEvery = 0.17f, TuftLife = 0.9f;
 
         public GameRoot root;
         public PlaySession session;
         public PlayerController player;
         public Interactor interactor;
         public Herd herd;
-        public Transform hand;
+        [Tooltip("По порядку клавиш 1–6")] public ToolView[] tools;
         public Mesh tuftMesh;
         public Material tuftMaterial;
 
         /// <summary>Идёт срез: кнопка зажата и инструмент касается овцы.</summary>
         public bool Cutting { get; private set; }
+        /// <summary>Мотор включён: зажата ЛКМ у стола с овцой, инструмент не ножницы.</summary>
+        public bool MotorRunning { get; private set; }
+        public ToolView Tool { get; private set; }
         readonly ShearStroke stroke = new ShearStroke();
         readonly List<(Transform t, Vector3 v, float born)> tufts = new List<(Transform, Vector3, float)>();
         AudioSource sound;
         AudioClip snip;
         bool armed, bagFullShown;
-        float nextSnip, cutSince;
-        int nextTuft;
-        Quaternion handRest;
+        float nextTuft, cutSince, reach, power;
+        int tuft;
+        Vector3 workTip = new Vector3(0, -0.012f, 0.7f);
+        AudioSource motor;
+        AudioClip[] hums;
 
         void Awake()
         {
-            handRest = hand.localRotation;
             sound = gameObject.AddComponent<AudioSource>();
             sound.volume = 0.25f;
             snip = Snip();
+            motor = gameObject.AddComponent<AudioSource>();
+            motor.loop = true;
+            hums = tools.Select(t => t.snips ? null : t.BuildHum()).ToArray();
             for (var i = 0; i < 14; i++)
             {
                 var go = new GameObject("Tuft", typeof(MeshFilter), typeof(MeshRenderer));
@@ -49,7 +56,17 @@ namespace Strigal.World
                 tufts.Add((go.transform, Vector3.zero, 0));
             }
         }
-        void OnDestroy() => Destroy(snip);
+        void OnDestroy() { Destroy(snip); foreach (var h in hums) if (h != null) Destroy(h); }
+
+        void Start() => ShowTool();
+
+        void ShowTool()
+        {
+            foreach (var t in tools) { t.gameObject.SetActive(t.toolId == root.Data.SelectedTool); if (t.gameObject.activeSelf) Tool = t; }
+            motor.Stop();
+            motor.clip = hums[System.Array.IndexOf(tools, Tool)];
+            power = 0;
+        }
 
         /// <summary>Два коротких щелчка лезвий с металлическим призвуком.</summary>
         static AudioClip Snip()
@@ -81,8 +98,19 @@ namespace Strigal.World
         void Update()
         {
             FlyTufts();
+            pulses = 0;
+            Work();
+            Pose(Time.deltaTime);
+        }
+
+        int pulses;
+
+        void Work()
+        {
             if (session.State != PlayState.Playing) { armed = false; StopCut(); return; }
             var dt = Time.deltaTime;
+            for (var i = 0; i < session.Slots.Length; i++)
+                if (session.Slots[i].WasPressedThisFrame()) Select(i);
             var atTable = interactor.Target is ShearingTable;
             var scroll = atTable ? session.RotateStep.ReadValue<float>() : 0;
             herd.table.Turn(scroll > 0.01f ? 1 : scroll < -0.01f ? -1 : 0, atTable ? session.Rotate.ReadValue<float>() : 0, dt);
@@ -97,9 +125,12 @@ namespace Strigal.World
             var sheep = Sheep;
             if (!armed || sheep == null) { StopCut(); return; }
 
+            MotorRunning = !Tool.snips;
             var body = sheep.fleece.transform;
             var r = stroke.Advance(root.Farm, FleeceView.ToDomain(body.InverseTransformPoint(player.head.position)),
-                FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)), dt);
+                FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.right)), dt);
+            pulses = stroke.Pulses;
+            if (stroke.Contact) workTip.z = stroke.Distance - 0.03f;
             if (r.Finished)
             {
                 Puff(sheep.fleece.transform.position + Vector3.up * 0.2f, 6);
@@ -118,20 +149,53 @@ namespace Strigal.World
             }
             if (!Cutting && stroke.Contact) { Cutting = true; cutSince = Time.time; }
             if (Cutting && Time.time - cutSince > LongCutSave) { cutSince = Time.time; root.SaveSoon(); }
-            if (r.Grams > 0 && Time.time >= nextSnip)
+            if (Tool.snips && pulses > 0)
             {
-                nextSnip = Time.time + SnipEvery;
                 sound.pitch = Random.Range(0.92f, 1.08f);
                 sound.PlayOneShot(snip);
-                Puff(player.head.position + player.head.forward * stroke.Distance, 1);
             }
-            hand.localRotation = handRest * Quaternion.Euler(0, 0, stroke.Contact ? Mathf.Sin(Time.time * 37f) * 5f : 0);
+            if (r.Grams > 0 && Time.time >= nextTuft)
+            {
+                nextTuft = Time.time + TuftEvery;
+                Puff(player.head.position + player.head.forward * stroke.Distance, r.Grams > 6 ? 2 : 1);
+            }
+        }
+
+        /// <summary>Выбор инструмента. Срез прерывается, продолжить можно только новым нажатием ЛКМ.</summary>
+        void Select(int slot)
+        {
+            var tool = root.Farm.Balance.Tools[slot];
+            if (!root.Farm.TrySelect(tool)) return;
+            armed = false;
+            StopCut();
+            ShowTool();
+            root.SaveSoon();
+        }
+
+        /// <summary>Рука: в покое сбоку, при срезе тянется так, что кромка инструмента лежит в точке касания.</summary>
+        void Pose(float dt)
+        {
+            reach = Mathf.MoveTowards(reach, stroke.Contact ? 1 : 0, dt * 7);
+            power = Mathf.MoveTowards(power, MotorRunning ? 1 : 0, dt * 6);
+            var k = Mathf.SmoothStep(0, 1, reach);
+            var shake = MotorRunning ? Tool.shakeMm * 0.001f : 0;
+            var tip = Vector3.Lerp(new Vector3(0.13f, -0.19f, 0.64f), workTip, k) + new Vector3(Mathf.Sin(Time.time * 211), Mathf.Sin(Time.time * 173), 0) * shake;
+            var forward = Vector3.Slerp(new Vector3(-0.30f, 0.22f, 1).normalized, new Vector3(-0.62f, 0.52f, 0.58f).normalized, k);
+            var up = Vector3.Slerp(new Vector3(-0.15f, 1, -0.25f).normalized, new Vector3(-0.2f, 0.45f, -0.87f).normalized, k);
+            var rotation = Quaternion.LookRotation(forward, up);
+            Tool.transform.localRotation = rotation;
+            Tool.transform.localPosition = tip - rotation * Tool.tip;
+            Tool.Animate(Tool.snips ? (Cutting ? 1 : 0) : power, pulses, dt);
+            if (MotorRunning && !motor.isPlaying) motor.Play();
+            if (!MotorRunning && motor.isPlaying) motor.Stop();
+            motor.volume = 0.16f * power;
+            motor.pitch = Mathf.Lerp(0.6f, stroke.Contact ? 0.94f : 1f, power); // под нагрузкой обороты чуть падают
         }
 
         void StopCut()
         {
             stroke.Stop();
-            hand.localRotation = handRest;
+            MotorRunning = false;
             if (!Cutting) return;
             Cutting = false;
             root.SaveSoon();
@@ -142,12 +206,13 @@ namespace Strigal.World
             for (; count > 0; count--)
             {
                 var v = (Random.insideUnitSphere * 0.7f - player.head.forward * 0.5f + Vector3.up * 0.8f);
-                var t = tufts[nextTuft].t;
+                var t = tufts[tuft].t;
                 t.gameObject.SetActive(true);
                 t.position = at;
                 t.rotation = Random.rotation;
-                tufts[nextTuft] = (t, v, Time.time);
-                nextTuft = (nextTuft + 1) % tufts.Count;
+                t.localScale = Vector3.one * 0.07f; // иначе первый кадр клочок метровый
+                tufts[tuft] = (t, v, Time.time);
+                tuft = (tuft + 1) % tufts.Count;
             }
         }
 

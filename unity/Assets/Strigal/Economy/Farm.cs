@@ -5,7 +5,20 @@ using Strigal.Core;
 
 namespace Strigal.Economy
 {
-    public static class UpgradeIds { public const string SharpShears = "sharp_shears_1"; }
+    /// <summary>Три ряда временного магазина. Внутри ряда покупки идут по порядку.</summary>
+    public enum ShopLine { Speed, Width, Tool }
+
+    /// <summary>Следующая покупка в ряду.</summary>
+    public readonly struct Offer
+    {
+        public readonly ShopLine Line;
+        /// <summary>Всё в ряду куплено.</summary>
+        public readonly bool SoldOut;
+        public readonly long Cost, BonusNow, BonusNext;
+        public readonly ToolConfig Tool;
+        public Offer(ShopLine line, bool soldOut, long cost, long bonusNow, long bonusNext, ToolConfig tool)
+        { Line = line; SoldOut = soldOut; Cost = cost; BonusNow = bonusNow; BonusNext = bonusNext; Tool = tool; }
+    }
 
     public readonly struct CutResult
     {
@@ -56,8 +69,28 @@ namespace Strigal.Economy
         public SheepRecord OnTable => State.Sheep.FirstOrDefault(s => s.Owner == StationIds.Table);
         public int Count(SheepState state) => State.Sheep.Count(s => s.State == state);
         public long BagRoom => Math.Max(0, Balance.BagCapacityGrams - State.BagGrams);
-        public bool SharpShears => State.Upgrades.Contains(UpgradeIds.SharpShears);
-        public long ShearUnitsPerSecond => Balance.ShearUnitsPerSecond * (100 + (SharpShears ? Balance.SharpShearsBonusPercent : 0)) / 100;
+        public ToolConfig Tool => Balance.Tools.First(t => t.Id == State.SelectedTool);
+        public bool Owns(ToolConfig tool) => State.Tools.Contains(tool.Id);
+        static long Bonus(IReadOnlyList<UpgradeLevel> levels, long level) => level == 0 ? 0 : levels[(int)Math.Min(level, levels.Count) - 1].BonusPercent;
+        /// <summary>Общие улучшения: действуют на любой инструмент.</summary>
+        public long SpeedBonusPercent => Bonus(Balance.SpeedLevels, State.SpeedLevel);
+        public long WidthBonusPercent => Bonus(Balance.WidthLevels, State.WidthLevel);
+        public long ShearUnitsPerSecond => Tool.UnitsPerSecond * (100 + SpeedBonusPercent) / 100;
+        public ShearZone Zone
+        {
+            get
+            {
+                var k = (100 + WidthBonusPercent) / 100_000f;
+                return new ShearZone(Tool.Comb, Tool.HalfWidthMm * k, Tool.HalfLengthMm * k, Tool.DepthMm / 1000f);
+            }
+        }
+
+        public bool TrySelect(ToolConfig tool)
+        {
+            if (!Owns(tool) || State.SelectedTool == tool.Id) return false;
+            State.SelectedTool = tool.Id;
+            return true;
+        }
 
         /// <summary>Доля снятой шерсти, 0…1000.</summary>
         public static long ShornPermille(SheepRecord s) => (FullWool - s.Wool.Sum()) * 1000 / FullWool;
@@ -164,10 +197,28 @@ namespace Strigal.Economy
             return new Delivery(grams, State.Coins - before);
         }
 
-        public bool TryBuySharpShears()
+        public Offer Next(ShopLine line)
         {
-            if (SharpShears || !ledger.TrySpend(Balance.SharpShearsCostCoins)) return false;
-            State.Upgrades.Add(UpgradeIds.SharpShears);
+            if (line == ShopLine.Tool)
+            {
+                var tool = Balance.Tools.FirstOrDefault(t => !Owns(t));
+                return new Offer(line, tool == null, tool?.CostCoins ?? 0, 0, 0, tool);
+            }
+            var levels = line == ShopLine.Speed ? Balance.SpeedLevels : Balance.WidthLevels;
+            var level = line == ShopLine.Speed ? State.SpeedLevel : State.WidthLevel;
+            var soldOut = level >= levels.Count;
+            var next = soldOut ? default : levels[(int)level];
+            return new Offer(line, soldOut, next.CostCoins, Bonus(levels, level), next.BonusPercent, null);
+        }
+
+        /// <summary>Купить следующее в ряду. При отказе ничего не меняется.</summary>
+        public bool TryBuy(ShopLine line)
+        {
+            var offer = Next(line);
+            if (offer.SoldOut || !ledger.TrySpend(offer.Cost)) return false;
+            if (line == ShopLine.Speed) State.SpeedLevel++;
+            else if (line == ShopLine.Width) State.WidthLevel++;
+            else State.Tools.Add(offer.Tool.Id);
             return true;
         }
     }

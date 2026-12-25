@@ -5,6 +5,14 @@ using Strigal.Core;
 
 namespace Strigal.Economy
 {
+    /// <summary>Зона среза в метрах.</summary>
+    public readonly struct ShearZone
+    {
+        public readonly bool Comb;
+        public readonly float HalfWidth, HalfLength, Depth;
+        public ShearZone(bool comb, float halfWidth, float halfLength, float depth) { Comb = comb; HalfWidth = halfWidth; HalfLength = halfLength; Depth = depth; }
+    }
+
     /// <summary>
     /// Руно: сегменты на эллипсоиде туловища. Координаты овцы: X вбок, Y вверх, Z к голове, начало в центре туловища, метры.
     /// Живот и торцы у головы и хвоста без шерсти.
@@ -51,15 +59,27 @@ namespace Strigal.Economy
             return disc >= 0 && c > 0 ? (-b - (float)Math.Sqrt(disc)) / a : -1;
         }
 
-        /// <summary>Сегменты с шерстью под инструментом: рядом с точкой касания и повёрнутые к игроку.</summary>
-        public static void Touch(Vector3 origin, Vector3 direction, float radius, int[] wool, List<int> result, out bool contact, out float distance)
+        /// <summary>
+        /// Сегменты с шерстью под инструментом. Зона лежит на поверхности в точке касания: ширина вдоль right, длина поперёк.
+        /// Не берёт то, что отвёрнуто от игрока или уходит от точки касания глубже гребёнки.
+        /// </summary>
+        public static void Touch(Vector3 origin, Vector3 direction, Vector3 right, ShearZone zone, int[] wool, List<int> result, out bool contact, out float distance)
         {
             result.Clear();
             contact = Hit(origin, direction, out distance);
             if (!contact) return;
             var point = origin + direction * distance;
+            var normal = Vector3.Normalize(point / (Radii * Radii));
+            var across = Vector3.Normalize(right - normal * Vector3.Dot(right, normal));
+            var along = Vector3.Cross(normal, across);
             for (var i = 0; i < positions.Length; i++)
-                if (wool[i] > 0 && Vector3.Distance(positions[i], point) <= radius && Vector3.Dot(normals[i], origin - positions[i]) > 0) result.Add(i);
+            {
+                if (wool[i] <= 0 || Vector3.Dot(normals[i], origin - positions[i]) <= 0) continue;
+                var v = positions[i] - point;
+                if (-Vector3.Dot(v, normal) > zone.Depth) continue;
+                float x = Math.Abs(Vector3.Dot(v, across)) / zone.HalfWidth, y = Math.Abs(Vector3.Dot(v, along)) / zone.HalfLength;
+                if (zone.Comb ? x <= 1 && y <= 1 : x * x + y * y <= 1) result.Add(i);
+            }
         }
     }
 }
