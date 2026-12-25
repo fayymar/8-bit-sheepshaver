@@ -1,0 +1,6 @@
+1024x768.log:SMOKE_FPS avg=695 worst_ms=18.4 size=1024x768 vsync=off view=entry
+1024x768.log:SMOKE_CYCLE PASS
+1920x1080.log:SMOKE_FPS avg=585 worst_ms=10.9 size=1920x1080 vsync=off view=entry
+1920x1080.log:SMOKE_CYCLE PASS
+960x540.log:SMOKE_FPS avg=579 worst_ms=15.9 size=960x540 vsync=off view=entry
+960x540.log:SMOKE_CYCLE PASS

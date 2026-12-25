@@ -1,0 +1,23 @@
+browser=chrome mode=headless
+INFO 01:41:32 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 01:41:38 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+INFO 01:41:39 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS sheep follows sheep_004
+PASS sheep is on the table sheep_004
+INFO 01:43:19 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS progress is saved to IndexedDB: shorn=458 bag=917
+INFO 01:44:10 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS reload in the middle of shearing
+PASS wool, bag and sheep are the same after reload: {"shorn":"458","bag":"917","table":"sheep_004"} -> {"shorn":"458","bag":"917","table":"sheep_004"}
+INFO 01:44:15 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer again
+INFO 01:44:15 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO 01:44:46 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS first sheep gives exactly 2000 g: 2000
+PASS sheep follows sheep_005
+PASS sheep is on the table sheep_005
+INFO 01:47:09 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+FAIL shearing takes too long: {"state":"Playing","menu":"False","lockFailed":"False","x":"0.1","y":"0.1","z":"5.8","yaw":"4.0","pitch":"22.9","target":"table_manual_1","shop":"-","save":"save.Ok","used":"pen_main,table_manual_1","led":"-","table":"sheep_005","shorn":"498","aim":"2.1,31.0","cutting":"True","bag":"2997","coins":"0","fact":"0","credited":"0","plans":"0","sharp":"False","speed":"0","width":"0","tool":"shears_spring","tools":"shears_spring","motor":"False","grams":"997","ready":"4","turn":"30","screen":"1264x705"}
+RESULT FAIL
