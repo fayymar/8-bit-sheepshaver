@@ -1,0 +1,16 @@
+browser=edge mode=headed
+INFO 00:03:16 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 00:03:20 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+INFO 00:03:21 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS sheep follows sheep_004
+PASS sheep is on the table sheep_004
+INFO 00:03:34 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO 00:03:46 INPUT_EVENT blur hasFocus=false visible=visible locked=false
+INFO 00:03:46 INPUT_EVENT pointerlockchange hasFocus=false visible=visible locked=false
+INFO 00:05:42 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+INFO 00:06:01 INPUT_EVENT blur hasFocus=false visible=visible locked=false
+INFO 00:07:19 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+FAIL shearing takes too long: {"state":"Paused","menu":"True","lockFailed":"False","x":"-0.1","y":"0.1","z":"5.8","yaw":"345.4","pitch":"13.1","target":"-","save":"save.Ok","used":"pen_main,table_manual_1","led":"-","table":"sheep_004","shorn":"250","aim":"-15.0,13.3","cutting":"False","bag":"501","coins":"0","fact":"0","sharp":"False","speed":"0","width":"0","tool":"shears_spring","tools":"shears_spring","motor":"False","grams":"501","ready":"4","turn":"0","screen":"1256x708"}
+RESULT FAIL

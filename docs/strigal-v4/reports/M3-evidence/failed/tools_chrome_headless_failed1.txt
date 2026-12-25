@@ -1,0 +1,16 @@
+browser=chrome mode=headless
+INFO 23:43:26 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 23:43:33 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+PASS six tools in the test mode: clipper_electric,clipper_industrial,clipper_mechanical,clipper_pro,shearing_system,shears_spring
+INFO 23:43:37 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS sheep follows sheep_004
+PASS sheep is on the table sheep_004
+PASS key 1 selects shears_spring: shears_spring
+INFO 23:46:17 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS tool 1 cuts, motor false
+PASS motor stops on release
+FAIL key 2 selects clipper_mechanical: shears_spring
+FAIL stopped at: key 2 selects clipper_mechanical
+RESULT FAIL

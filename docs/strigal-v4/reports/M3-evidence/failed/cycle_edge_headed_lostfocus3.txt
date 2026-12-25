@@ -1,0 +1,11 @@
+browser=edge mode=headed
+INFO 00:14:32 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 00:14:36 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+INFO 00:14:37 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO 00:14:40 INPUT_EVENT blur hasFocus=false visible=visible locked=false
+INFO 00:14:40 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+INFO 00:14:40 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=false
+FAIL cannot walk to -3.4,4: {"state":"Paused","menu":"True","lockFailed":"False","x":"-3.1","y":"0.0","z":"2.9","yaw":"347.6","pitch":"0.0","target":"-","save":"save.Ok","used":"","led":"-","table":"-","shorn":"0","aim":"-","cutting":"False","bag":"0","coins":"0","fact":"0","sharp":"False","speed":"0","width":"0","tool":"shears_spring","tools":"shears_spring","motor":"False","grams":"0","ready":"5","turn":"0","screen":"1256x708"}
+RESULT FAIL

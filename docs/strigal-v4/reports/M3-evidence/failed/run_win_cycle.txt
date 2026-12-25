@@ -1,0 +1,10 @@
+﻿SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.3.0-m3 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_FONT LiberationSans missing=0
+SMOKE_VIEW entry pos=(0.00, 0.00, -10.00) target=-
+SMOKE_VIEW pen pos=(-3.00, 0.00, 4.00) target=-
+SMOKE_VIEW table pos=(0.00, 0.10, 5.30) target=-
+SMOKE_VIEW intake pos=(9.00, 0.05, 5.00) target=-
+SMOKE_VIEW shop pos=(5.60, 0.05, -3.00) target=-
+SMOKE_FPS avg=1067 worst_ms=5.4 size=1280x720 vsync=off view=entry
+SMOKE_CYCLE FAIL cannot look at (-3.40, 1.70, 4.00) at (0.00, 0.00, -10.00) target -
+SMOKE_OK frames=8284

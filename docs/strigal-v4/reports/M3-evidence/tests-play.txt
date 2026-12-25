@@ -1,4 +1,4 @@
-total=19 passed=19 failed=0 skipped=0 start=2026-12-25 10:02:34Z
+total=19 passed=19 failed=0 skipped=0 start=2026-12-25 18:09:39Z
 Passed CycleTests.Calibration_EveryToolIsInItsRange
 Passed CycleTests.FullCycle_ThreeSheepDeliveryPurchaseAndFaster
 Passed CycleTests.NoShearingInThePen
@@ -18,3 +18,21 @@ Passed FarmTests.Gate_DoesNotCloseOnThePlayer
 Passed FarmTests.Obstacles_StopThePlayer
 Passed FarmTests.Route_SpawnPenTableIntakeShopAndBack
 Passed FarmTests.Start_WaitsForClickAndIgnoresInput
+
+BOT_TIME tool1=shears_spring upgrades=none sheep_s=44.6
+BOT_TIME tool2=clipper_mechanical upgrades=none sheep_s=26.6
+BOT_TIME tool3=clipper_electric upgrades=none sheep_s=17.7
+BOT_TIME tool4=clipper_pro upgrades=none sheep_s=11.6
+BOT_TIME tool5=clipper_industrial upgrades=none sheep_s=7.5
+BOT_TIME tool6=shearing_system upgrades=none sheep_s=4.0
+BOT_TIME tool1=shears_spring upgrades=max sheep_s=25.5
+BOT_TIME tool2=clipper_mechanical upgrades=max sheep_s=14.7
+BOT_TIME tool3=clipper_electric upgrades=max sheep_s=11.1
+BOT_TIME tool4=clipper_pro upgrades=max sheep_s=6.4
+BOT_TIME tool5=clipper_industrial upgrades=max sheep_s=5.1
+BOT_TIME tool6=shearing_system upgrades=max sheep_s=2.9
+BOT_TIME sheep1_shear_s=44.0 sheep1_cycle_s=56.3
+BOT_TIME sheep2_shear_s=44.4 sheep2_cycle_s=52.0
+BOT_TIME first_purchase_s=148.2 coins_left=10
+BOT_TIME sheep4_shear_s=34.6 after_purchase_ratio=1.27
+BOT_TIME total_s=217.1 fact_g=8000 coins=40

@@ -1,0 +1,13 @@
+browser=edge mode=headed
+INFO 23:48:37 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 23:48:42 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+PASS six tools in the test mode: clipper_electric,clipper_industrial,clipper_mechanical,clipper_pro,shearing_system,shears_spring
+INFO 23:48:42 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS sheep follows sheep_004
+INFO 23:48:56 INPUT_EVENT blur hasFocus=false visible=visible locked=false
+INFO 23:48:56 INPUT_EVENT pointerlockchange hasFocus=false visible=visible locked=false
+FAIL sheep is on the table sheep_004
+FAIL stopped at: sheep is on the table sheep_004
+RESULT FAIL

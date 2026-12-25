@@ -112,12 +112,16 @@ async function main() {
     /** Стричь, пока stop не вернёт true. */
     const shear = async stop => {
       const t = Date.now();
+      let grams = s.grams, cutAt = t;
       while (!stop()) {
+        if (s.grams !== grams) { grams = s.grams; cutAt = Date.now(); }
+        // прицел в пределах допуска, но срез не идёт: навестись точнее
+        const tolerance = Date.now() - cutAt > 3000 ? 0.3 : 1.5;
         if (Date.now() - t > 400000) throw new Error('shearing takes too long: ' + JSON.stringify(s));
         await press(true);
         if (s.aim === '-') { await wheel(); continue; }
         const [yaw, pitch] = s.aim.split(',').map(Number);
-        if (await turn(yaw, pitch, 6, 1.5)) await sleep(60);
+        if (await turn(yaw, pitch, 6, tolerance)) await sleep(60);
       }
       await press(false);
       return ((Date.now() - t) / 1000).toFixed(0);

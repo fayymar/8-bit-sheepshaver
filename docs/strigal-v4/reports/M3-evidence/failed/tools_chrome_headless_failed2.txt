@@ -1,0 +1,37 @@
+browser=chrome mode=headless
+INFO 00:20:37 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 00:20:42 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+PASS six tools in the test mode: clipper_electric,clipper_industrial,clipper_mechanical,clipper_pro,shearing_system,shears_spring
+INFO 00:20:45 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS sheep follows sheep_004
+PASS sheep is on the table sheep_004
+PASS key 1 selects shears_spring: shears_spring
+INFO 00:21:37 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS tool 1 cuts, motor false
+PASS motor stops on release
+PASS key 2 selects clipper_mechanical: clipper_mechanical
+INFO 00:21:41 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS tool 2 cuts, motor true
+PASS motor stops on release
+PASS key 3 selects clipper_electric: clipper_electric
+INFO 00:21:47 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS switching stops the cut until the next press: 171 -> 171
+PASS tool 3 cuts, motor true
+PASS motor stops on release
+PASS key 4 selects clipper_pro: clipper_pro
+INFO 00:21:52 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS tool 4 cuts, motor true
+PASS motor stops on release
+PASS key 5 selects clipper_industrial: clipper_industrial
+INFO 00:21:57 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS tool 5 cuts, motor true
+PASS motor stops on release
+PASS key 6 selects shearing_system: shearing_system
+INFO 00:22:01 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS tool 6 cuts, motor true
+PASS motor stops on release
+INFO 00:22:04 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+FAIL shearing takes too long: {"state":"Playing","menu":"False","lockFailed":"False","x":"-0.2","y":"0.1","z":"5.7","yaw":"353.2","pitch":"15.5","target":"table_manual_1","save":"save.test","used":"pen_main,table_manual_1","led":"-","table":"sheep_004","shorn":"600","aim":"-7.9,14.5","cutting":"True","bag":"1200","coins":"100000","fact":"0","sharp":"False","speed":"0","width":"0","tool":"shearing_system","tools":"clipper_electric,clipper_industrial,clipper_mechanical,clipper_pro,shearing_system,shears_spring","motor":"True","grams":"1200","ready":"4","turn":"300","screen":"1264x705"}
+RESULT FAIL

@@ -1,1 +1,1 @@
-﻿BUILD_RESULT WebGL Succeeded size=56480590 errors=0 warnings=0 time=00:06:07.5766340
+﻿BUILD_RESULT WebGL Succeeded size=56500905 errors=0 warnings=0 time=00:04:25.4501274

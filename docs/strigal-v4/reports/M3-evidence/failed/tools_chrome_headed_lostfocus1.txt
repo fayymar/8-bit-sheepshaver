@@ -1,0 +1,12 @@
+browser=chrome mode=headed
+INFO 23:46:42 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+PASS load
+INFO 23:46:50 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+PASS click captures the pointer: {"focus":true,"visible":"visible"}
+PASS six tools in the test mode: clipper_electric,clipper_industrial,clipper_mechanical,clipper_pro,shearing_system,shears_spring
+INFO 23:46:50 INPUT_EVENT pointerlockchange hasFocus=true visible=visible locked=true
+INFO 23:46:58 INPUT_EVENT blur hasFocus=false visible=visible locked=true
+INFO 23:46:58 INPUT_EVENT pointerlockchange hasFocus=false visible=visible locked=false
+INFO 23:47:57 INPUT_EVENT focus hasFocus=true visible=visible locked=false
+FAIL cannot walk to -7.4,4: {"state":"Paused","menu":"True","lockFailed":"False","x":"-6.2","y":"0.0","z":"4.0","yaw":"270.3","pitch":"0.0","target":"-","save":"save.test","used":"pen_main","led":"-","table":"-","shorn":"0","aim":"-","cutting":"False","bag":"0","coins":"100000","fact":"0","sharp":"False","speed":"0","width":"0","tool":"shears_spring","tools":"clipper_electric,clipper_industrial,clipper_mechanical,clipper_pro,shearing_system,shears_spring","motor":"False","grams":"0","ready":"5","turn":"0","screen":"1264x705"}
+RESULT FAIL
