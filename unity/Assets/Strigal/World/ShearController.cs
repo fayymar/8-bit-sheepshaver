@@ -240,20 +240,10 @@ namespace Strigal.World
             var sheep = herd.Of(root.Farm.OnTable);
             if (sheep == null || !sheep.Settled) return false;
             var body = sheep.fleece.transform;
-            var eye = body.InverseTransformPoint(player.head.position);
-            var looking = body.InverseTransformDirection(player.head.forward);
-            var best = float.MaxValue;
-            for (var i = 0; i < SheepRecord.WoolSegments; i++)
-            {
-                if (sheep.Record.Wool[i] == 0) continue;
-                Vector3 p = FleeceView.ToUnity(Fleece.Position(i)), n = FleeceView.ToUnity(Fleece.Normal(i));
-                if (Vector3.Dot(n, (eye - p).normalized) < 0.25f || !Fleece.Hit(FleeceView.ToDomain(eye), FleeceView.ToDomain((p - eye).normalized), out _)) continue;
-                var angle = Vector3.Angle(looking, p - eye);
-                if (angle >= best) continue;
-                best = angle;
-                point = body.TransformPoint(p);
-            }
-            return best < float.MaxValue;
+            if (!Fleece.NextAim(FleeceView.ToDomain(body.InverseTransformPoint(player.head.position)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)),
+                sheep.Record.Wool, root.Farm.Zone, out var p)) return false;
+            point = body.TransformPoint(FleeceView.ToUnity(p));
+            return true;
         }
     }
 }

@@ -202,5 +202,40 @@ namespace Strigal.Tests.EditMode
             StringAssert.Contains(from, Json);
             Assert.Throws<FormatException>(() => BalanceConfig.Parse(Json.Replace(from, to)));
         }
+
+        /// <summary>
+        /// Подсказка прицела для автопроверок: последний оставшийся участок под ней действительно срезается, даже если прицел сбит на 1,5 градуса.
+        /// И каждый участок достижим хотя бы при одном повороте стола.
+        /// </summary>
+        [Test] public void NextAim_AlwaysPointsAtWoolTheToolCanCut([Range(0, 5)] int tool)
+        {
+            var zone = OnTable(tool).Zone;
+            var wool = new int[All.Length];
+            var touched = new List<int>();
+            var missed = new List<string>();
+            foreach (var i in All)
+            {
+                Array.Clear(wool, 0, wool.Length);
+                wool[i] = 500;
+                var reachable = false;
+                for (var a = 0; a < 360; a += 10)
+                {
+                    var r = a * Math.PI / 180;
+                    var eye = new Vector3((float)Math.Cos(r) * 1.2f, 0.5f, (float)Math.Sin(r) * 1.2f);
+                    if (!Fleece.NextAim(eye, Vector3.Normalize(-eye), wool, zone, out var point)) continue;
+                    reachable = true;
+                    var dir = Vector3.Normalize(point - eye);
+                    var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, dir));
+                    var up = Vector3.Cross(dir, right);
+                    foreach (var (x, y) in new[] { (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1) })
+                    {
+                        Fleece.Touch(eye, Vector3.Normalize(dir + (right * x + up * y) * 0.026f), right, zone, wool, touched, out _, out _);
+                        if (touched.Count == 0) { missed.Add(i + "@" + a); break; }
+                    }
+                }
+                Assert.IsTrue(reachable, "segment " + i + " is never offered");
+            }
+            Assert.IsEmpty(missed, missed.Count + " dead aims: " + string.Join(" ", missed.Take(12)));
+        }
     }
 }

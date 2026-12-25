@@ -41,6 +41,7 @@ async function main() {
         const line = p.args.map(a => a.value ?? a.description).join(' ');
         if (line.startsWith('SMOKE_STATE ')) { s = Object.fromEntries(line.trim().split('\n')[0].split(' ').slice(1).map(kv => kv.split('='))); version++; }
         if (line.startsWith('SMOKE_OK')) smokeOk++;
+        if (line.startsWith('INPUT_EVENT')) say(`INFO ${new Date().toTimeString().slice(0, 8)} ${line}`);
         if (p.type === 'error' || p.type === 'assert' || /Exception:/.test(line)) critical.push(line.split('\n')[0]);
       }
       if (d.method === 'Runtime.exceptionThrown') critical.push((p.exceptionDetails.exception?.description || p.exceptionDetails.text).split('\n')[0]);
@@ -63,7 +64,7 @@ async function main() {
     const press = async on => { if (on === left) return; left = on; await mouse(on ? 'mousePressed' : 'mouseReleased', { button: 'left', clickCount: 1 }); };
     const key = (type, k) => send('Input.dispatchKeyEvent', { type, code: (k >= '0' && k <= '9' ? 'Digit' : 'Key') + k.toUpperCase(), key: k, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) });
     const tap = async k => { await key('keyDown', k); await sleep(150); await key('keyUp', k); await sleep(150); };
-    const fresh = async () => { const v = version; await until(() => version > v, 400); };
+    const fresh = async () => { const v = version; await until(() => version > v, mode === 'headless' ? 1500 : 400); };
     const wrap = a => ((a + 540) % 360) - 180;
     /** Один шаг мыши к углам; 0,1 градуса на пиксель. */
     const turn = async (yaw, pitch, max, tolerance) => {
@@ -123,7 +124,9 @@ async function main() {
     };
 
     await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('Page.bringToFront');
-    await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__wheel = []; addEventListener('wheel', e => setTimeout(() => __wheel.push(e.defaultPrevented)), { passive: true });` });
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `const seen = n => () => console.log('INPUT_EVENT ' + n + ' hasFocus=' + document.hasFocus() + ' visible=' + document.visibilityState + ' locked=' + !!document.pointerLockElement);
+      for (const n of ['blur', 'focus']) addEventListener(n, seen(n)); for (const n of ['pointerlockchange', 'visibilitychange']) document.addEventListener(n, seen(n));
+      window.__wheel = []; addEventListener('wheel', e => setTimeout(() => __wheel.push(e.defaultPrevented)), { passive: true });` });
     check('load', await load());
     const doc = await js('({ focus: document.hasFocus(), visible: document.visibilityState })');
     check('click captures the pointer', await play(), JSON.stringify(doc));

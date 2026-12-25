@@ -59,6 +59,72 @@ namespace Strigal.Economy
             return disc >= 0 && c > 0 ? (-b - (float)Math.Sqrt(disc)) / a : -1;
         }
 
+        const float AimSlack = 0.027f; // около 1,5 градуса
+        static readonly (int x, int y)[] AimOffsets = { (0, 0), (1, 0), (-1, 0), (0, 1), (0, -1) };
+
+        /// <summary>
+        /// Для проверок: куда смотреть, чтобы стричь дальше с этого места. false — отсюда шерсти не достать.
+        /// Предлагает только то, что инструмент действительно срежет, даже если прицел немного сбит.
+        /// </summary>
+        public static bool NextAim(Vector3 eye, Vector3 looking, int[] wool, ShearZone zone, out Vector3 point)
+        {
+            // сначала прямо в участок; если мешает голова или край — в соседний, лишь бы нужный попал в зону
+            return Aim(eye, looking, wool, zone, false, out point) || Aim(eye, looking, wool, zone, true, out point);
+        }
+
+        static bool Aim(Vector3 eye, Vector3 looking, int[] wool, ShearZone zone, bool beside, out Vector3 point)
+        {
+            point = default;
+            var best = -2f;
+            for (var at = 0; at < positions.Length; at++)
+            {
+                if (!beside && wool[at] == 0) continue;
+                var dir = Vector3.Normalize(positions[at] - eye);
+                var close = Vector3.Dot(looking, dir);
+                if (close <= best || Vector3.Dot(normals[at], -dir) < 0.25f) continue;
+                var found = !beside && Cuts(at, eye, dir, zone);
+                for (var i = 0; beside && !found && i < positions.Length; i++) found = wool[i] > 0 && Cuts(i, eye, dir, zone);
+                if (!found) continue;
+                best = close;
+                point = positions[at];
+            }
+            return best > -2f;
+        }
+
+        static bool Cuts(int segment, Vector3 eye, Vector3 dir, ShearZone zone)
+        {
+            var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, dir));
+            var up = Vector3.Cross(dir, right);
+            foreach (var (x, y) in AimOffsets)
+            {
+                var d = Vector3.Normalize(dir + (right * x + up * y) * AimSlack);
+                if (!Hit(eye, d, out var distance) || !new Contact(eye, d, right, distance).Reaches(segment, zone)) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Инструмент, приложенный к шерсти: точка и оси зоны на поверхности.</summary>
+        readonly struct Contact
+        {
+            readonly Vector3 origin, point, normal, across, along;
+            public Contact(Vector3 origin, Vector3 direction, Vector3 right, float distance)
+            {
+                this.origin = origin;
+                point = origin + direction * distance;
+                normal = Vector3.Normalize(point / (Radii * Radii));
+                across = Vector3.Normalize(right - normal * Vector3.Dot(right, normal));
+                along = Vector3.Cross(normal, across);
+            }
+            public bool Reaches(int i, ShearZone zone)
+            {
+                if (Vector3.Dot(normals[i], origin - positions[i]) <= 0) return false;
+                var v = positions[i] - point;
+                if (-Vector3.Dot(v, normal) > zone.Depth) return false;
+                float x = Math.Abs(Vector3.Dot(v, across)) / zone.HalfWidth, y = Math.Abs(Vector3.Dot(v, along)) / zone.HalfLength;
+                return zone.Comb ? x <= 1 && y <= 1 : x * x + y * y <= 1;
+            }
+        }
+
         /// <summary>
         /// Сегменты с шерстью под инструментом. Зона лежит на поверхности в точке касания: ширина вдоль right, длина поперёк.
         /// Не берёт то, что отвёрнуто от игрока или уходит от точки касания глубже гребёнки.
@@ -68,18 +134,8 @@ namespace Strigal.Economy
             result.Clear();
             contact = Hit(origin, direction, out distance);
             if (!contact) return;
-            var point = origin + direction * distance;
-            var normal = Vector3.Normalize(point / (Radii * Radii));
-            var across = Vector3.Normalize(right - normal * Vector3.Dot(right, normal));
-            var along = Vector3.Cross(normal, across);
-            for (var i = 0; i < positions.Length; i++)
-            {
-                if (wool[i] <= 0 || Vector3.Dot(normals[i], origin - positions[i]) <= 0) continue;
-                var v = positions[i] - point;
-                if (-Vector3.Dot(v, normal) > zone.Depth) continue;
-                float x = Math.Abs(Vector3.Dot(v, across)) / zone.HalfWidth, y = Math.Abs(Vector3.Dot(v, along)) / zone.HalfLength;
-                if (zone.Comb ? x <= 1 && y <= 1 : x * x + y * y <= 1) result.Add(i);
-            }
+            var tool = new Contact(origin, direction, right, distance);
+            for (var i = 0; i < positions.Length; i++) if (wool[i] > 0 && tool.Reaches(i, zone)) result.Add(i);
         }
     }
 }
