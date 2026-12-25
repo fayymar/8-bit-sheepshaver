@@ -1,0 +1,11 @@
+AUTO_RATE drovers only autos=2 sheep_per_min=16.0 shearing=620 feed=379 transport=0 herd=0 limit=Feed
+AUTO_RATE first belt autos=3 sheep_per_min=41.1 shearing=867 feed=132 transport=0 herd=0 limit=Shearing
+AUTO_RATE both belts autos=5 sheep_per_min=67.1 shearing=894 feed=105 transport=0 herd=0 limit=Shearing
+AUTO_RATE faster autos=10 sheep_per_min=174.2 shearing=934 feed=65 transport=0 herd=0 limit=Shearing
+AUTO_RATE full autos=16 sheep_per_min=374.7 shearing=936 feed=19 transport=0 herd=43 limit=Shearing
+AUTO minute=10 sheep=3291 perMinute=277 together=16 belt=45 gold=10 limit=Shearing shearing=908 feed=17 transport=0 herd=74
+AUTO minute=20 sheep=6598 perMinute=334 together=16 belt=47 gold=10 limit=Shearing shearing=918 feed=12 transport=0 herd=69
+AUTO minute=30 sheep=9891 perMinute=320 together=16 belt=47 gold=10 limit=Shearing shearing=915 feed=15 transport=0 herd=68
+AUTO minute=40 sheep=13203 perMinute=324 together=16 belt=47 gold=10 limit=Shearing shearing=915 feed=15 transport=0 herd=68
+AUTO_LOADERS loaders=1 kg_per_min=143.9 limit=Shearing transport=86
+AUTO_LOADERS loaders=3 kg_per_min=159.4 limit=Shearing transport=0
