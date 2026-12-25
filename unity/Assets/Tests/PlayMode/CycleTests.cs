@@ -152,7 +152,7 @@ namespace Strigal.Tests.PlayMode
             Assert.IsFalse(shear.Cutting);
 
             yield return Load();
-            Assert.AreEqual(6, SaveData.CurrentSchema);
+            Assert.AreEqual(7, SaveData.CurrentSchema);
             CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool, "wool after reload");
             Assert.AreEqual(bag, root.Data.BagGrams);
             yield return Play();
@@ -306,6 +306,158 @@ namespace Strigal.Tests.PlayMode
             foreach (var (less, more) in new[] { ("1+0+0", "1+1+0"), ("1+1+0", "1+1+1"), ("6+0+0", "6+1+0"), ("6+0+0", "6+0+1"), ("6+1+0", "6+1+1"), ("6+1+1", "6+2+1"), ("6+2+1", "6+4+3"), ("6+4+0 max", "6+4+1 max"), ("6+4+1 max", "6+4+3 max") })
                 Assert.Greater(rates[more], rates[less] * 0.95f, less + " -> " + more);
             Assert.Greater(rates["6+4+3 max"], rates["6+4+3"] * 1.3f);
+        }
+
+        /// <summary>Автоцех один, без людей и без игрока: сорок минут на сцене. Масса и монеты сходятся, золото не тронуто.</summary>
+        [UnityTest, Timeout(1800000)] public IEnumerator Auto_WholeChainRunsAlone()
+        {
+            GameRoot.CrewTestOverride = true;
+            GameRoot.CrewTestUpgrades = GameRoot.FullAuto();
+            yield return Load();
+            var d = root.Data;
+            d.Tools.Add(ToolIds.Mechanical);
+            d.Tools.Add(ToolIds.Electric);
+            yield return Play();
+            var before = d.Sheep.ToDictionary(s => s.Id, s => s.State);
+            int finished = 0, together = 0, riding = 0;
+            for (var minute = 1; minute <= 40; minute++)
+            {
+                for (var t = bot.Clock; bot.Clock - t < 60;)
+                {
+                    yield return bot.Frame();
+                    foreach (var s in d.Sheep)
+                    {
+                        if (before[s.Id] == SheepState.OnStation && s.State != SheepState.OnStation) finished++;
+                        before[s.Id] = s.State;
+                    }
+                }
+                var owners = d.Sheep.Where(s => s.Owner != "").Select(s => s.Owner).ToList();
+                Assert.AreEqual(owners.Count, owners.Distinct().Count());
+                together = Mathf.Max(together, owners.Count(CrewIds.IsStation));
+                riding = Mathf.Max(riding, root.Farm.OnBelt);
+                var begun = d.Sheep.Sum(s => s.State == SheepState.OnStation ? s.GramsTaken : 0);
+                Assert.AreEqual(finished * root.Farm.Balance.SheepYieldGrams + begun, d.FactGrams + d.Cargo.Values.Sum(), "minute " + minute);
+                Assert.AreEqual(d.FactGrams * root.Farm.Balance.PriceCoinsPerKg, d.Coins * 1000 + d.CoinRemainderMilli);
+                Assert.IsTrue(d.Sheep.Where(s => s.Golden).All(s => s.State == SheepState.ReadyNormal && s.GramsTaken == 0), "gold waits for the player");
+                if (minute % 10 == 0)
+                {
+                    var c = root.Farm.Crew;
+                    Debug.Log("AUTO minute=" + minute + " sheep=" + finished + " perMinute=" + c.SheepPerMinute + " together=" + together + " belt=" + riding + " gold=" + root.Farm.GoldenWaiting + " limit=" + c.Main
+                        + " shearing=" + c.Permille(Bottleneck.Shearing) + " feed=" + c.Permille(Bottleneck.Feed) + " transport=" + c.Permille(Bottleneck.Transport) + " herd=" + c.Permille(Bottleneck.Herd));
+                }
+            }
+            Assert.AreEqual(0, d.BagGrams);
+            Assert.AreEqual(250, d.Sheep.Select(s => s.Id).Distinct().Count());
+            Assert.Greater(finished, 40 * 100);
+            Assert.Greater(together, 8);
+        }
+
+        /// <summary>Выпуск автоцеха на разных ступенях покупок. Числа идут в отчёт и в модель экономики.</summary>
+        [UnityTest, Timeout(1800000)] public IEnumerator Auto_EveryStepGivesMore()
+        {
+            var last = 0f;
+            foreach (var (name, autos, speed, feed, wool, drovers, loaders, apprentices, skill, sheep, pasture) in new[]
+            {
+                ("drovers only", 2, 0, 0, 0, 2, 2, 3, 1, 65, 3), ("first belt", 3, 0, 1, 0, 2, 3, 4, 2, 105, 3), ("both belts", 5, 0, 2, 1, 3, 3, 6, 2, 165, 4),
+                ("faster", 10, 2, 2, 2, 4, 3, 6, 3, 205, 4), ("full", 16, 4, 4, 3, 4, 3, 6, 3, 245, 5),
+            })
+            {
+                GameRoot.CrewTestOverride = true;
+                GameRoot.CrewTestUpgrades = new System.Collections.Generic.Dictionary<string, long>
+                {
+                    [UpgradeIds.Sheep] = sheep, [UpgradeIds.Pen] = 6, [UpgradeIds.Pasture] = pasture, [UpgradeIds.Containers] = 2, [UpgradeIds.LoaderCapacity] = 2,
+                    [UpgradeIds.AutoStations] = autos, [UpgradeIds.AutoSpeed] = speed, [UpgradeIds.FeedConveyor] = feed, [UpgradeIds.WoolConveyor] = wool,
+                    [UpgradeIds.Drovers] = drovers, [UpgradeIds.Loaders] = loaders, [UpgradeIds.Apprentices] = apprentices, [UpgradeIds.ApprenticeSpeed] = skill, [UpgradeIds.DroverSpeed] = skill,
+                };
+                yield return Load();
+                yield return Play();
+                yield return bot.Frames(90 * 60);
+                var before = root.Data.FactGrams + root.Data.Cargo.Values.Sum();
+                yield return bot.Frames(4 * 60 * 60);
+                var rate = (root.Data.FactGrams + root.Data.Cargo.Values.Sum() - before) / (float)root.Farm.Balance.SheepYieldGrams / 4;
+                var c = root.Farm.Crew;
+                Debug.Log("AUTO_RATE " + name + " autos=" + autos + " sheep_per_min=" + rate.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)
+                    + " shearing=" + c.Permille(Bottleneck.Shearing) + " feed=" + c.Permille(Bottleneck.Feed) + " transport=" + c.Permille(Bottleneck.Transport) + " herd=" + c.Permille(Bottleneck.Herd) + " limit=" + c.Main);
+                Assert.Greater(rate, last, name);
+                last = rate;
+            }
+        }
+
+        /// <summary>Пока нет конвейера шерсти, автостанциям второй и третий грузчик уже прибавляют выпуск (у одних подмастерьев не прибавляли).</summary>
+        [UnityTest, Timeout(900000)] public IEnumerator Auto_LoadersMatterBeforeTheWoolBelt()
+        {
+            var rates = new float[2];
+            for (var run = 0; run < 2; run++)
+            {
+                GameRoot.CrewTestOverride = true;
+                GameRoot.CrewTestUpgrades = new System.Collections.Generic.Dictionary<string, long>
+                {
+                    [UpgradeIds.Sheep] = 165, [UpgradeIds.Pen] = 6, [UpgradeIds.Pasture] = 4, [UpgradeIds.Containers] = 1, [UpgradeIds.Apprentices] = 3, [UpgradeIds.Drovers] = 1,
+                    [UpgradeIds.AutoStations] = 6, [UpgradeIds.AutoSpeed] = 1, [UpgradeIds.FeedConveyor] = 2, [UpgradeIds.Loaders] = run * 2 + 1,
+                };
+                yield return Load();
+                yield return Play();
+                yield return bot.Frames(120 * 60);
+                var before = root.Data.FactGrams;
+                yield return bot.Frames(5 * 60 * 60);
+                rates[run] = (root.Data.FactGrams - before) / 5000f;
+                Debug.Log("AUTO_LOADERS loaders=" + (run * 2 + 1) + " kg_per_min=" + rates[run].ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " limit=" + root.Farm.Crew.Main + " transport=" + root.Farm.Crew.Permille(Bottleneck.Transport));
+            }
+            Assert.Greater(rates[1], rates[0] * 1.05f);
+        }
+
+        /// <summary>Грузчики и погонщики доходят до автостанций, пока лент нет, и не идут сквозь оборудование.</summary>
+        [UnityTest, Timeout(900000)] public IEnumerator Auto_CrewReachesTheHall()
+        {
+            GameRoot.CrewTestOverride = true;
+            GameRoot.CrewTestUpgrades = GameRoot.FullCrew();
+            GameRoot.CrewTestUpgrades[UpgradeIds.AutoStations] = 16;
+            yield return Load();
+            yield return Play();
+            var workers = herd.crew.GetComponentsInChildren<CrewWorker>();
+            var used = new System.Collections.Generic.HashSet<string>();
+            var carried = false;
+            for (var t = bot.Clock; bot.Clock - t < 300;)
+            {
+                yield return bot.Frame();
+                used.UnionWith(root.Data.Sheep.Where(s => CrewIds.IsAuto(s.Owner)).Select(s => s.Owner));
+                carried |= workers.Any(w => w.name.StartsWith("loader") && w.transform.position.z > 20);
+                foreach (var w in workers)
+                    foreach (var h in Physics.OverlapSphere(w.transform.position + Vector3.up * 0.7f, 0.12f, ~0, QueryTriggerInteraction.Ignore))
+                        if (h.GetComponentInParent<SheepActor>() == null && h.GetComponentInParent<PlayerController>() == null)
+                            Assert.Fail(w.name + " is inside " + h.transform.parent.name + "/" + h.name + " at " + w.transform.position);
+            }
+            Assert.GreaterOrEqual(used.Count, 4);
+            Assert.IsTrue(carried, "a loader works in the hall");
+            // игрок обходит цех ногами: по проходу до конца и вокруг снаружи
+            player.Teleport(new Vector3(-4.3f, 0.05f, 13), 0, 0);
+            foreach (var (x, z) in new[] { (-4.3f, 23.75f), (15.3f, 23.75f), (15.3f, 17f), (4f, 17.5f), (-4.3f, 17.5f), (-4.3f, 28.8f), (15.8f, 28.8f) })
+            {
+                yield return Do(bot.WalkTo(x, z));
+                Assert.That(player.transform.position.y, Is.InRange(-0.05f, 0.15f), "the player stands on the ground at " + x + ", " + z);
+            }
+        }
+
+        /// <summary>Строка о работниках и машинах помещается в рамку на обоих языках (в M8 её край обрезало).</summary>
+        [UnityTest, Timeout(300000)] public IEnumerator Hud_CrewLineFits()
+        {
+            GameRoot.CrewTestOverride = true;
+            GameRoot.CrewTestUpgrades = GameRoot.FullAuto();
+            yield return Load();
+            yield return Play();
+            var text = hud.GetComponentsInChildren<UnityEngine.UI.Text>().Single(t => t.transform.parent.name == "Crew");
+            foreach (var language in Localizer.Languages)
+            {
+                if (root.Text.Language != language) root.ToggleLanguage();
+                foreach (var limit in System.Enum.GetNames(typeof(Bottleneck)))
+                {
+                    text.text = root.Text["crew.limit." + limit];
+                    Assert.LessOrEqual(text.preferredWidth, text.rectTransform.rect.width, language + " " + limit);
+                }
+                text.text = root.Text.Format("hud.crew", 250, Units.Kg(500_000, language));
+                Assert.LessOrEqual(text.preferredWidth, text.rectTransform.rect.width, language);
+            }
+            if (root.Text.Language != "ru") root.ToggleLanguage();
         }
 
         /// <summary>Один подмастерье без погонщика и грузчика всё делает сам, перезагрузка посреди работы ничего не теряет и не удваивает.</summary>
@@ -470,7 +622,7 @@ namespace Strigal.Tests.PlayMode
             foreach (var (id, coins, plans, words) in new[]
             {
                 (ToolIds.Mechanical, 0L, 0L, "Не хватает монет: 90"), (ToolIds.Electric, 5000L, 0L, "Сначала купите: Механическая машинка"),
-                (ToolIds.Industrial, 5000L, 0L, "Откроется с планом 3 «Бригадир»"), (UpgradeIds.AutoStations, 5000L, 5L, "ещё не готова"),
+                (ToolIds.Industrial, 5000L, 0L, "Откроется с планом 3 «Бригадир»"), (UpgradeIds.AutoStations, 5000L, 5L, "Сначала купите: Подмастерья, уровень 3"),
             })
             {
                 root.Data.Coins = coins;

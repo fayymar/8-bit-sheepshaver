@@ -15,7 +15,7 @@ namespace Strigal.Economy
     public sealed partial class Farm
     {
         const int CutAtOnce = 6;
-        readonly long[] shearRest = new long[10];
+        readonly long[] shearRest = new long[CrewIds.MaxStations];
         readonly List<int> next = new List<int>(CutAtOnce);
 
         public int Apprentices => (int)Shop.Value(UpgradeIds.Apprentices);
@@ -32,16 +32,17 @@ namespace Strigal.Economy
         /// <summary>В контейнер поместится ещё одна целая овца. Пока нет, новую на станцию не ведут.</summary>
         public bool HasRoom(int station) => ContainerGrams - Cargo(CrewIds.Station(station)) >= Balance.SheepYieldGrams;
 
-        /// <summary>Подмастерье стрижёт стоящую овцу ms миллисекунд. Полный контейнер останавливает стрижку, шерсть не теряется.</summary>
-        public CutResult HelperShear(int station, long ms)
+        /// <summary>Подмастерье или автостанция стрижёт стоящую овцу ms миллисекунд. Полный контейнер останавливает стрижку, шерсть не теряется.</summary>
+        public CutResult StationShear(int station, long ms)
         {
             if (ms < 0) throw new ArgumentOutOfRangeException(nameof(ms));
             var id = CrewIds.Station(station);
             var s = On(id);
-            if (station >= Apprentices || s == null) { shearRest[station] = 0; return default; }
+            if (!StationOpen(station) || s == null) { shearRest[station] = 0; return default; }
             // доли единицы переносятся, поэтому итог не зависит от частоты кадров
-            var work = FullWool * ms * (100 + Shop.Value(UpgradeIds.ApprenticeSpeed)) + shearRest[station];
-            var per = Balance.ApprenticeShearMs * 100;
+            var auto = IsAuto(station);
+            var work = FullWool * ms * (100 + Shop.Value(auto ? UpgradeIds.AutoSpeed : UpgradeIds.ApprenticeSpeed)) + shearRest[station];
+            var per = (auto ? Balance.AutoShearMs : Balance.ApprenticeShearMs) * 100;
             var units = work / per;
             shearRest[station] = work % per;
             long total = 0;
@@ -68,7 +69,7 @@ namespace Strigal.Economy
             var id = CrewIds.Station(station);
             if (!CrewIds.IsWorker(worker) || Cargo(worker) > 0) return 0;
             // без грузчиков подмастерье уносит весь свой контейнер
-            var take = Math.Min(Cargo(id), worker == CrewIds.Apprentice(station) ? ContainerGrams : LoaderGrams);
+            var take = Math.Min(Cargo(id), !IsAuto(station) && worker == CrewIds.Apprentice(station) ? ContainerGrams : LoaderGrams);
             if (take <= 0) return 0;
             SetCargo(id, Cargo(id) - take);
             SetCargo(worker, take);
@@ -93,8 +94,9 @@ namespace Strigal.Economy
         {
             Crew.Advance(ms);
             var ready = AnyReady();
-            for (var i = 0; i < Apprentices; i++)
+            for (var i = 0; i < CrewIds.MaxStations; i++)
             {
+                if (!StationOpen(i)) continue;
                 var busy = On(CrewIds.Station(i)) != null;
                 if (!HasRoom(i) && (!busy || ContainerGrams == Cargo(CrewIds.Station(i)))) Crew.Add(Bottleneck.Transport, ms);
                 else if (busy) Crew.Add(Bottleneck.Shearing, ms);

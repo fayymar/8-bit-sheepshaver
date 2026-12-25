@@ -34,6 +34,12 @@ namespace Strigal.Gameplay
         public static bool? CrewTestOverride;
         public static System.Collections.Generic.Dictionary<string, long> CrewTestUpgrades = FullCrew();
         public bool CrewTest { get; private set; }
+        /// <summary>Проверка автоматики: полный цех, ленты и 250 овец без людей. Аргумент -strigalAuto или ?auto=1.</summary>
+        public static System.Collections.Generic.Dictionary<string, long> FullAuto() => new System.Collections.Generic.Dictionary<string, long>
+        {
+            [UpgradeIds.Sheep] = 245, [UpgradeIds.Pen] = 6, [UpgradeIds.Pasture] = 5, [UpgradeIds.Containers] = 3,
+            [UpgradeIds.AutoStations] = 16, [UpgradeIds.AutoSpeed] = 4, [UpgradeIds.FeedConveyor] = 4, [UpgradeIds.WoolConveyor] = 3,
+        };
         public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest;
 
         public EventBus Bus { get; private set; }
@@ -60,6 +66,11 @@ namespace Strigal.Gameplay
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("gold=1")));
             CrewTest = CrewTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalCrew") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("crew=1")));
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalAuto") >= 0 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("auto=1")))
+            {
+                CrewTest = true;
+                CrewTestUpgrades = FullAuto();
+            }
             HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
             if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else Load();

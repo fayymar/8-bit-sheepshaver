@@ -57,7 +57,7 @@ namespace Strigal.World
             switch (Record.State)
             {
                 case SheepState.Reserved:
-                case SheepState.InTransit: Follow(dt); break;
+                case SheepState.InTransit: if (Farm.BeltTarget(Record) >= 0) Ride(dt); else Follow(dt); break;
                 case SheepState.OnStation: StandOnTable(dt); break;
                 case SheepState.Returning: if (Walk(dt, 0)) { Rotation = homeRotation; Farm.Arrive(Record); herd.root.SaveSoon(); } break;
             }
@@ -67,6 +67,7 @@ namespace Strigal.World
         {
             if (Record.State == SheepState.OnStation) { hop = 0; hopFrom = Position; Settled = false; on = herd.PlaceOf(Record.Owner); }
             if (Stands) Walked = 0;
+            if (Record.State == SheepState.InTransit && Farm.BeltTarget(Record) >= 0) { path.Clear(); path.AddRange(herd.crew.hall.WayIn(home)); riding = false; }
             if (Record.State != SheepState.Returning) return;
             Settled = false;
             path.Clear();
@@ -85,6 +86,32 @@ namespace Strigal.World
             }
             trail.Clear();
             path.Add(home);
+        }
+
+        bool riding;
+
+        /// <summary>По проходу до ленты, по ней наверх и в цех. У станции ждёт, пока та освободится.</summary>
+        void Ride(float dt)
+        {
+            var left = Farm.Balance.FeedBeltMmPerSecond / 1000f * dt;
+            var end = herd.crew.hall.Above(herd.crew.posts[Farm.BeltTarget(Record)], Farm.BeltAhead(Record));
+            while (left > 0)
+            {
+                var to = path.Count > 0 ? path[0] : end;
+                var d = to - Position;
+                if (path.Count == 0 && d.magnitude < 0.02f) break;
+                riding = Position.y > 0.05f || to.y > 0.05f;
+                var step = Mathf.Min(left, d.magnitude);
+                if (step > 0) Position += d.normalized * step;
+                if (!riding) Walked += step;
+                left -= step;
+                d.y = 0;
+                if (d.sqrMagnitude > 1e-4f) Rotation = Quaternion.RotateTowards(Rotation, Quaternion.LookRotation(d), TurnSpeed * dt);
+                if (step < d.magnitude - 1e-4f) break;
+                if (path.Count == 0) break;
+                if ((to - Position).sqrMagnitude < 1e-6f) path.RemoveAt(0);
+            }
+            if (path.Count == 0 && (end - Position).sqrMagnitude < 0.01f) Farm.TryLeaveBelt(Record);
         }
 
         void Follow(float dt)
@@ -132,6 +159,6 @@ namespace Strigal.World
             Settled = hop >= 1;
         }
 
-        public float Bob => IsWalking ? Mathf.Abs(Mathf.Sin(Walked * 5f)) * 0.05f : 0;
+        public float Bob => IsWalking && !(riding && Record.State == SheepState.InTransit) ? Mathf.Abs(Mathf.Sin(Walked * 5f)) * 0.05f : 0;
     }
 }

@@ -207,6 +207,7 @@ namespace Strigal.Economy
             if (s == null || s.State != SheepState.InTransit || On(station) != null) return false;
             // работники возят только на свои станции, игрок и собака — только на ручные
             if (CrewIds.IsStation(station) != CrewIds.IsWorker(owner)) return false;
+            if (CrewIds.IsStation(station) && !HasStation(station)) return false;
             if (s.Golden != (station == StationIds.GoldTable) || s.Golden && !GoldOpen) return false;
             s.State = SheepState.OnStation;
             s.Owner = station;

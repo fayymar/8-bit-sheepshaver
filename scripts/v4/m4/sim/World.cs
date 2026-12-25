@@ -174,7 +174,9 @@ namespace Strigal.Simulation
                     // сначала пустые станции, потом запас в одну овцу для занятых
                     double delay;
                     long by = 0;
-                    if (rates.FeedConveyor > 0 && nextBelt <= now + 2) { nextBelt = Math.Max(now, nextBelt) + 60 / rates.FeedConveyor; delay = nextBelt - now + Assume.ConveyorTransitS; }
+                    // лента в игре идёт только к автостанциям, погонщики с ней остаются у подмастерьев
+                    if (st.Auto && rates.FeedConveyor > 0 && nextBelt <= now + 2) { nextBelt = Math.Max(now, nextBelt) + 60 / rates.FeedConveyor; delay = nextBelt - now + Assume.ConveyorTransitS; }
+                    else if (st.Auto && rates.FeedConveyor > 0) continue;
                     else if (busyDrovers < rates.Drovers) { busyDrovers++; by = 1; delay = rates.DroverS * rng.Spread(0.15); }
                     else if (!st.Auto && st.Sheep < 0) { st.Walking = true; by = 2; delay = Assume.SelfFetchS * rng.Spread(0.15); }
                     else continue;

@@ -76,7 +76,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.8.0-m8";
+            PlayerSettings.bundleVersion = "0.9.0-m9";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -251,6 +251,9 @@ namespace Strigal.EditorTools
             RenderSettings.fogEndDistance = 90;
         }
 
+        const float HallWest = -7.6f;
+        static Transform narrow, wide;
+
         static void Ground(Transform farm)
         {
             var t = Group("Ground", farm, Vector3.zero);
@@ -264,7 +267,16 @@ namespace Strigal.EditorTools
             Path("PathShop", 3.8f, -3, 6, 1.6f);
             // граница участка
             Vector3 sw = new Vector3(-29, 0, -13), se = new Vector3(17, 0, -13), ne = new Vector3(17, 0, 17), nw = new Vector3(-29, 0, 17);
-            Fence(t, sw, se, 3); Fence(t, se, ne, 3); Fence(t, ne, nw, 3); Fence(t, nw, sw, 3);
+            Fence(t, sw, se, 3); Fence(t, se, ne, 3); Fence(t, nw, sw, 3);
+            // северная сторона раздвигается, когда появляется автоцех
+            narrow = Group("NorthFence", t, Vector3.zero);
+            Fence(narrow, ne, nw, 3);
+            wide = Group("HallFence", t, Vector3.zero);
+            Vector3 w1 = new Vector3(HallWest, 0, 17), w2 = new Vector3(HallWest, 0, 30), w3 = new Vector3(17, 0, 30);
+            Fence(wide, ne, w3, 3); Fence(wide, w3, w2, 3); Fence(wide, w2, w1, 3); Fence(wide, w1, nw, 3);
+            // двор кончается на z = 19, под цехом нужна своя земля
+            Box("HallYard", wide, new Vector3((HallWest + 17) / 2, -0.5f, 24.75f), new Vector3(17 - HallWest + 1, 1, 11.5f), grass);
+            wide.gameObject.SetActive(false);
         }
 
         static void Pen(Transform farm)
@@ -357,7 +369,7 @@ namespace Strigal.EditorTools
                 new Vector3(3.6f, 0, 3.8f), new Vector3(3.6f, 0, -3), new Vector3(5.2f, 0, -7.5f), new Vector3(8, 0, 3.4f), new Vector3(11.5f, 0, 1), new Vector3(3.6f, 0, 9.5f),
                 new Vector3(0, 0, 11), new Vector3(-3.6f, 0, 9), new Vector3(12, 0, -7), new Vector3(-3.5f, 0, -9.5f), new Vector3(6.2f, 0, 1),
                 new Vector3(-3.4f, 0, 12.4f), new Vector3(3, 0, 12.4f), new Vector3(6, 0, 12.4f), new Vector3(9, 0, 12.4f), new Vector3(12.6f, 0, 12.4f), new Vector3(12.9f, 0, 6),
-            }.Concat(PostX.SelectMany(x => new[] { new Vector3(x - 1.25f, 0, 12.7f), new Vector3(x - 1.25f, 0, 15.6f) })).ToArray();
+            }.Concat(HallNodes).Concat(PostX.SelectMany(x => new[] { new Vector3(x - 1.25f, 0, 12.7f), new Vector3(x - 1.25f, 0, 15.6f) })).ToArray();
 
             var t = new GameObject("Dog").transform;
             t.position = new Vector3(1.5f, 0, -9);
@@ -416,10 +428,108 @@ namespace Strigal.EditorTools
                 Solid(p, new Vector3(0.35f, 0.7f, 0), new Vector3(2f, 1.4f, 0.8f));
                 p.gameObject.SetActive(false);
                 return post;
-            }).ToArray();
+            }).Concat(Hall(t, crew)).ToArray();
             crew.droverTemplate = Worker(t, "Drover", teal);
             crew.apprenticeTemplate = Worker(t, "Apprentice", roof);
             crew.loaderTemplate = Worker(t, "Loader", darkWood);
+        }
+
+        static readonly Vector3[] HallNodes = new[]
+        {
+            new Vector3(-4.3f, 0, 12.6f), new Vector3(-4.3f, 0, 16.4f), new Vector3(-4.3f, 0, 23.75f), new Vector3(15.3f, 0, 12.4f), new Vector3(15.3f, 0, 16.4f), new Vector3(15.3f, 0, 23.75f),
+        }.Concat(Enumerable.Range(0, 5).Select(i => new Vector3(-1.5f + i * 3.7f, 0, 23.75f))).ToArray();
+
+        /// <summary>Временный автоцех из примитивов: 16 станций в два ряда, лента с овцами над проходом, жёлоб с шерстью в приёмку.</summary>
+        static CrewPost[] Hall(Transform parent, CrewManager crew)
+        {
+            const float Center = 23.75f, BeltX = -5.75f, BeltY = 2.3f, East = 14.6f;
+            var t = Group("AutoHall", parent, Vector3.zero);
+            var hall = crew.hall = t.gameObject.AddComponent<AutoHall>();
+            hall.fence = narrow.gameObject; hall.wideFence = wide.gameObject;
+            hall.puff = blob; hall.woolMaterial = wool;
+            wool.enableInstancing = true;
+            hall.beltStart = new Vector3(BeltX, 0, 5); hall.beltTop = new Vector3(BeltX, BeltY, 9.4f); hall.beltCorner = new Vector3(BeltX, BeltY, Center);
+            hall.pipeline = new[] { new Vector3(-2, 4.1f, Center), new Vector3(9, 4.1f, Center), new Vector3(9, 4.1f, 9.8f), new Vector3(9, 3.1f, 9.8f) };
+
+            var b = Group("Building", t, Vector3.zero);
+            hall.building = b.gameObject;
+            Box("Floor", b, new Vector3(6, 0.01f, Center), new Vector3(19.4f, 0.02f, 8.6f), plaster, false);
+            Box("Path", b, new Vector3(-4.3f, 0.01f, 16.5f), new Vector3(1.2f, 0.02f, 14), dirt, false);
+            foreach (var side in new[] { -1, 1 })
+            {
+                foreach (var x in new[] { -3.4f, 3f, 9.4f, 15.4f }) Box("Column", b, new Vector3(x, 1.8f, Center + side * 4.1f), new Vector3(0.18f, 3.6f, 0.18f), teal);
+                Box("Roof", b, new Vector3(6, 3.75f, Center + side * 3f), new Vector3(19.6f, 0.12f, 3f), roof, false).localRotation = Quaternion.Euler(side * 9, 0, 0);
+                Box("Beam", b, new Vector3(6, 3.5f, Center + side * 1.6f), new Vector3(19.4f, 0.14f, 0.14f), teal, false);
+            }
+            foreach (var x in new[] { -3.4f, 3f, 9.4f, 15.4f }) Box("Cross", b, new Vector3(x, 3.5f, Center), new Vector3(0.12f, 0.12f, 8.2f), teal, false);
+            Sign(b, "auto_hall", new Vector3(-3.5f, 3f, Center - 3f), 90, new Vector2(2.2f, 0.5f));
+
+            var feed = Group("FeedBelt", t, Vector3.zero);
+            hall.belt = feed.gameObject;
+            var ramp = Box("Ramp", feed, (hall.beltStart + hall.beltTop) / 2 + Vector3.down * 0.06f, new Vector3(0.9f, 0.1f, Vector3.Distance(hall.beltStart, hall.beltTop)), darkWood);
+            ramp.localRotation = Quaternion.LookRotation(hall.beltTop - hall.beltStart);
+            Box("Belt", feed, new Vector3(BeltX, BeltY - 0.08f, (9.4f + Center + 0.9f) / 2), new Vector3(0.9f, 0.12f, Center + 0.9f - 9.4f), dark, false);
+            Box("Belt", feed, new Vector3((BeltX + East) / 2, BeltY - 0.08f, Center), new Vector3(East - BeltX, 0.12f, 1.8f), dark, false);
+            foreach (var s in new[] { -1, 1 })
+            {
+                Box("Rail", feed, new Vector3(BeltX + s * 0.48f, BeltY, (9.4f + Center) / 2), new Vector3(0.05f, 0.18f, Center - 9.4f - (s > 0 ? 1.8f : -1.8f)), metal, false);
+                Box("Rail", feed, new Vector3((BeltX + East) / 2, BeltY, Center + s * 0.92f), new Vector3(East - BeltX, 0.18f, 0.05f), metal, false);
+            }
+            foreach (var z in new[] { 9.6f, 13.5f, 16.5f, 20f }) Box("Leg", feed, new Vector3(BeltX, 1.1f, z), new Vector3(0.12f, 2.2f, 0.12f), metal, false);
+            foreach (var x in new[] { -5.7f, 15.2f }) Box("Leg", feed, new Vector3(Mathf.Min(x, East - 0.1f), 1.1f, Center + (x < 0 ? 0 : 1f)), new Vector3(0.12f, 2.2f, 0.12f), metal);
+
+            var pipe = Group("WoolPipe", t, Vector3.zero);
+            hall.pipe = pipe.gameObject;
+            void Trough(Vector3 at, Vector3 size) => Box("Trough", pipe, at, size, metal, false);
+            Trough(new Vector3(6, 3.85f, Center), new Vector3(17, 0.06f, 0.62f));
+            Trough(new Vector3(9, 3.85f, (Center + 9.8f) / 2), new Vector3(0.62f, 0.06f, Center - 9.8f));
+            foreach (var s in new[] { -0.31f, 0.31f })
+            {
+                Trough(new Vector3(6, 4f, Center + s), new Vector3(17, 0.3f, 0.04f));
+                Trough(new Vector3(9 + s, 4f, (Center + 9.8f) / 2 - 0.3f), new Vector3(0.04f, 0.3f, Center - 9.8f - 0.6f));
+            }
+            Box("Mouth", pipe, new Vector3(9, 3.5f, 9.8f), new Vector3(0.9f, 0.8f, 0.9f), teal, false);
+            foreach (var x in new[] { 8.4f, 9.6f }) Box("Leg", pipe, new Vector3(x, 1.95f, 17.5f), new Vector3(0.12f, 3.9f, 0.12f), metal);
+
+            var lamps = new[] { Lamp("LampWork", 0x6FCF5B), Lamp("LampWait", 0xF2C94C), Lamp("LampFull", 0xE0523B) };
+            var posts = Enumerable.Range(0, CrewIds.MaxAuto).Select(i =>
+            {
+                var side = i % 2 == 0 ? -1 : 1;
+                float x = -1.5f + i / 2 * 2.1f, z = Center + side * 2.45f;
+                var p = Group("Auto" + (i + 1), t, new Vector3(x, 0, z));
+                var post = StationOn<CrewPost>(p, CrewIds.Station(CrewIds.MaxHelpers + i));
+                post.root = root;
+                post.seat = Group("Seat", p, new Vector3(-0.25f, 0.35f, 0), 90);
+                post.work = post.standing = new Vector3(x - 0.3f, 0, Center + side * 0.95f);
+                post.loading = new Vector3(x + 0.6f, 0, Center + side * 0.95f);
+                post.wayOut = new[] { new Vector3(x - 0.3f, 0, Center + side * 0.8f), new Vector3(-4.3f, 0, Center + side * 0.4f), new Vector3(-4.3f, 0, 12.6f), new Vector3(-3.4f, 0, 11), new Vector3(-3.4f, 0, 4.4f), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4) };
+                Box("Bed", p, new Vector3(-0.2f, 0.17f, 0), new Vector3(1.35f, 0.34f, 0.8f), metal, false);
+                Box("Stripe", p, new Vector3(-0.2f, 0.25f, -side * 0.41f), new Vector3(1.35f, 0.08f, 0.02f), goldWool, false);
+                foreach (var s in new[] { -1, 1 }) Box("Upright", p, new Vector3(-0.2f, 0.95f, 0.5f * s), new Vector3(1.3f, 0.07f, 0.07f), teal, false);
+                foreach (var sx in new[] { -0.82f, 0.42f }) foreach (var s in new[] { -1, 1 }) Box("Post", p, new Vector3(sx, 0.8f, 0.5f * s), new Vector3(0.08f, 1.6f, 0.08f), teal, false);
+                post.arms = Group("Arms", p, new Vector3(-0.2f, 0, 0));
+                Box("Arch", post.arms, new Vector3(0, 1.45f, 0), new Vector3(0.14f, 0.1f, 1.1f), dark, false);
+                foreach (var s in new[] { -1, 1 }) Box("Comb", post.arms, new Vector3(0, 1.0f, 0.42f * s), new Vector3(0.1f, 0.8f, 0.05f), dark, false);
+                foreach (var s in new[] { -1, 1 }) Box("Side", p, new Vector3(0.78f + 0.24f * s, 0.38f, 0), new Vector3(0.05f, 0.7f, 0.7f), metal, false);
+                foreach (var s in new[] { -1, 1 }) Box("End", p, new Vector3(0.78f, 0.38f, 0.33f * s), new Vector3(0.48f, 0.7f, 0.05f), metal, false);
+                post.fill = Box("Wool", p, new Vector3(0.78f, 0.1f, 0), new Vector3(0.43f, 0.1f, 0.6f), wool, false);
+                post.lamp = Shape("Lamp", blob, p, new Vector3(0.42f, 1.7f, -side * 0.5f), Vector3.one * 0.18f, lamps[1]).GetComponent<Renderer>();
+                post.lampColors = lamps;
+                Solid(p, new Vector3(0.1f, 0.8f, 0), new Vector3(1.95f, 1.6f, 1.05f));
+                p.gameObject.SetActive(false);
+                return post;
+            }).ToArray();
+            foreach (var x in new[] { hall.building, hall.belt, hall.pipe }) x.SetActive(false);
+            return posts;
+        }
+
+        static Material Lamp(string name, int rgb)
+        {
+            var m = Mat(name, rgb);
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", m.color * 0.7f);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            return m;
         }
 
         static CrewWorker Worker(Transform parent, string name, Material clothes)
@@ -580,7 +690,9 @@ namespace Strigal.EditorTools
             }
             for (var i = 0; i < spots.Count; i++)
             {
-                var tree = Group("Tree", t, spots[i], i * 47);
+                // деревья на месте будущего цеха исчезают вместе со старым забором
+                var inHall = spots[i].x > HallWest - 1.5f && spots[i].x < 18.5f && spots[i].z > 15;
+                var tree = Group("Tree", inHall ? narrow : t, spots[i], i * 47);
                 var h = 0.9f + 0.35f * Mathf.Abs(Mathf.Sin(i * 1.9f));
                 tree.localScale = Vector3.one * h;
                 Box("Trunk", tree, new Vector3(0, 0.6f, 0), new Vector3(0.35f, 1.2f, 0.35f), darkWood, false);

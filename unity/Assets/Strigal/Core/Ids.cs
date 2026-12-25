@@ -49,18 +49,30 @@ namespace Strigal.Core
     /// <summary>Работники и их станции. Попадают в сейвы, поэтому не переименовываются. Номера с единицы.</summary>
     public static class CrewIds
     {
-        const string Helper = "helper_", Drovers = "drover_", Apprentices = "apprentice_", Loaders = "loader_";
-        /// <summary>Станция подмастерья: на ней стоит овца, рядом контейнер с шерстью.</summary>
-        public static string Station(int i) => Helper + (i + 1);
-        public static string Drover(int i) => Drovers + (i + 1);
-        public static string Apprentice(int i) => Apprentices + (i + 1);
-        public static string Loader(int i) => Loaders + (i + 1);
+        public const int MaxHelpers = 6, MaxAuto = 16, MaxStations = MaxHelpers + MaxAuto, BeltSlots = 64;
+        /// <summary>Шерсть на конвейере между контейнерами и приёмкой.</summary>
+        public const string WoolBelt = "wool_belt";
+        // имена нужны каждый кадр, поэтому составлены заранее
+        static readonly string[] helpers = Names("helper_", MaxHelpers), autos = Names("auto_", MaxAuto), belts = Names("belt_", BeltSlots),
+            drovers = Names("drover_", 9), apprentices = Names("apprentice_", 9), loaders = Names("loader_", 9);
+        static string[] Names(string prefix, int n) { var a = new string[n]; for (var i = 0; i < n; i++) a[i] = prefix + (i + 1); return a; }
 
-        static bool Is(string id, string prefix) => id.StartsWith(prefix, System.StringComparison.Ordinal) && id.Length == prefix.Length + 1 && id[prefix.Length] >= '1' && id[prefix.Length] <= '9';
-        public static bool IsStation(string id) => Is(id, Helper);
-        public static bool IsWorker(string id) => Is(id, Drovers) || Is(id, Apprentices) || Is(id, Loaders);
-        public static bool IsCrew(string id) => IsStation(id) || IsWorker(id);
-        /// <summary>У кого может лежать шерсть: контейнер, подмастерье или грузчик.</summary>
-        public static bool CanCarry(string id) => IsStation(id) || Is(id, Apprentices) || Is(id, Loaders);
+        /// <summary>Станция подмастерья (первые шесть) или автостанция: на ней стоит овца, рядом контейнер с шерстью.</summary>
+        public static string Station(int i) => i < MaxHelpers ? helpers[i] : autos[i - MaxHelpers];
+        public static string Drover(int i) => drovers[i];
+        public static string Apprentice(int i) => apprentices[i];
+        public static string Loader(int i) => loaders[i];
+        /// <summary>Место на ленте подачи: на каждом одна овца.</summary>
+        public static string Belt(int i) => belts[i];
+        /// <summary>Номер места на ленте или −1.</summary>
+        public static int BeltSlot(string id) => id.StartsWith("belt_", System.StringComparison.Ordinal) ? System.Array.IndexOf(belts, id) : -1;
+
+        static bool Is(string id, string[] names) => System.Array.IndexOf(names, id) >= 0;
+        public static bool IsAuto(string id) => Is(id, autos);
+        public static bool IsStation(string id) => Is(id, helpers) || Is(id, autos);
+        public static bool IsWorker(string id) => Is(id, drovers) || Is(id, apprentices) || Is(id, loaders);
+        public static bool IsCrew(string id) => id != "" && (IsStation(id) || IsWorker(id) || BeltSlot(id) >= 0);
+        /// <summary>У кого может лежать шерсть: контейнер, подмастерье, грузчик или конвейер.</summary>
+        public static bool CanCarry(string id) => IsStation(id) || Is(id, apprentices) || Is(id, loaders) || id == WoolBelt;
     }
 }

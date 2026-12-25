@@ -126,9 +126,16 @@ namespace Strigal.Simulation
             double chance = GoldChance, care = p.GoldCare;
             // работники: подмастерье сам ходит за овцой и к приёмке, если некому помочь
             var selfS = ApprenticeS + (Drovers > 0 || FeedConveyor > 0 ? 0 : Assume.SelfFetchS) + (Loaders > 0 || WoolConveyor > 0 ? 0 : Assume.SelfDeliverS * b.SheepYieldGrams / Container);
-            var stations = Apprentices * 60 / selfS + Autos * 60 / AutoS;
-            var walkers = Drovers > 0 && Autos == 0 ? Apprentices * 60 / (ApprenticeS + Assume.SelfFetchS) : 0;
-            var feed = FeedConveyor + Drovers * 60 / DroverS + (Drovers == 0 && FeedConveyor == 0 ? stations : walkers);
+            // подмастерье без свободного погонщика ходит сам, поэтому погонщики только ускоряют их
+            var alone = Apprentices * 60 / (ApprenticeS + Assume.SelfFetchS);
+            var helped = Apprentices * 60 / ApprenticeS;
+            var driven = Drovers * 60 / DroverS;
+            var autos = Autos * 60 / AutoS;
+            var forAutos = FeedConveyor > 0 ? FeedConveyor : driven;
+            var left = FeedConveyor > 0 ? driven : Math.Max(0, driven - autos);
+            var helpers = Math.Min(helped, alone + left * (1 - alone / Math.Max(1e-9, helped)));
+            var stations = (Loaders > 0 || WoolConveyor > 0 ? helpers : Apprentices * 60 / selfS) + autos;
+            var feed = helpers + Math.Min(autos, forAutos);
             var wool = WoolConveyor / kg + Loaders * 60 / Assume.LoaderTripS * Math.Min(LoaderCapacity, Container) / b.SheepYieldGrams;
             if (Loaders == 0 && WoolConveyor == 0) wool = stations;
             var auto = Math.Min(stations, Math.Min(feed, wool));

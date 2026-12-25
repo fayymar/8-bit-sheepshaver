@@ -34,7 +34,7 @@ namespace Strigal.Tests.EditMode
             var f = Open();
             var s = Put(f, 0, CrewIds.Apprentice(0));
             long grams = 0, ms = 0;
-            for (var done = false; !done; ms += 100) { var r = f.HelperShear(0, 100); grams += r.Grams; done = r.Finished; Assert.Less(ms, 30_000); }
+            for (var done = false; !done; ms += 100) { var r = f.StationShear(0, 100); grams += r.Grams; done = r.Finished; Assert.Less(ms, 30_000); }
             Assert.AreEqual((2000L, 2000L, SheepState.Returning), (grams, f.Cargo(CrewIds.Station(0)), s.State));
             Assert.That(ms, Is.InRange(23_000, 24_000), "96% of the fleece in 24 s");
             Assert.AreEqual((0L, 0L), (f.State.FactGrams, f.State.Coins), "wool is not income until the intake");
@@ -44,7 +44,7 @@ namespace Strigal.Tests.EditMode
         {
             var f = Open(1, 0, 0, 0, (UpgradeIds.ApprenticeSpeed, 1));
             Put(f, 0, CrewIds.Apprentice(0));
-            for (var ms = 0; ms < 8000; ms += step) f.HelperShear(0, Math.Min(step, 8000 - ms));
+            for (var ms = 0; ms < 8000; ms += step) f.StationShear(0, Math.Min(step, 8000 - ms));
             Assert.AreEqual(8000 * 1.25 / 24_000 * 2000, f.Cargo(CrewIds.Station(0)), 1);
         }
 
@@ -54,10 +54,10 @@ namespace Strigal.Tests.EditMode
             f.State.Cargo[CrewIds.Station(0)] = 9000;
             Assert.IsFalse(f.HasRoom(0));
             var s = Put(f, 0, CrewIds.Apprentice(0));
-            for (var i = 0; i < 400; i++) f.HelperShear(0, 100);
+            for (var i = 0; i < 400; i++) f.StationShear(0, 100);
             Assert.AreEqual((10_000L, SheepState.OnStation, 1000L), (f.Cargo(CrewIds.Station(0)), s.State, s.GramsTaken));
             Assert.AreEqual(10_000, f.TakeWool(0, CrewIds.Apprentice(0)));
-            for (var i = 0; i < 400 && s.State == SheepState.OnStation; i++) f.HelperShear(0, 100);
+            for (var i = 0; i < 400 && s.State == SheepState.OnStation; i++) f.StationShear(0, 100);
             Assert.AreEqual((1000L, SheepState.Returning), (f.Cargo(CrewIds.Station(0)), s.State));
             Assert.AreEqual(11_000, Total(f));
         }
@@ -108,7 +108,7 @@ namespace Strigal.Tests.EditMode
         {
             var f = Open(2, 1, 1);
             Put(f, 0, CrewIds.Drover(0));
-            for (var i = 0; i < 100; i++) f.HelperShear(0, 100);
+            for (var i = 0; i < 100; i++) f.StationShear(0, 100);
             f.State.Cargo[CrewIds.Loader(0)] = 4000;
             var road = f.State.Sheep.First(x => x.State == SheepState.ReadyNormal);
             f.TryTake(road, CrewIds.Drover(0));
@@ -154,7 +154,7 @@ namespace Strigal.Tests.EditMode
                 for (var i = 0; i < F.Apprentices; i++)
                 {
                     var me = CrewIds.Apprentice(i);
-                    if (F.On(CrewIds.Station(i)) != null) { if (F.HelperShear(i, ms).Finished) Shorn++; continue; }
+                    if (F.On(CrewIds.Station(i)) != null) { if (F.StationShear(i, ms).Finished) Shorn++; continue; }
                     if (Busy(me)) continue;
                     if (F.Loaders == 0 && !F.HasRoom(i)) Carry(me, i, 16_000);
                     else if (F.Drovers == 0 && F.HasRoom(i)) Bring(me, i, 16_000);

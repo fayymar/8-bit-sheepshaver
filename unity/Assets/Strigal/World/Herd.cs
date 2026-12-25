@@ -103,7 +103,7 @@ namespace Strigal.World
             ms += dt * 1000.0;
             var whole = (long)ms;
             ms -= whole;
-            if (root.Farm.Tick(whole) > 0) root.SaveSoon();
+            if (crew.Machines(whole) | root.Farm.Tick(whole) > 0) root.SaveSoon();
 
             if (session.Release.WasPressedThisFrame() && root.Farm.Led is SheepRecord led && root.Farm.TryRelease(led))
             {

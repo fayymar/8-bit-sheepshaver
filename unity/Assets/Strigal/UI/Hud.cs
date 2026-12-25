@@ -83,7 +83,7 @@ namespace Strigal.UI
             if (ready == 0 && farm.Count(SheepState.Growing) > 0)
                 herd.text += "\n" + root.Text.Format("hud.next", (farm.State.Sheep.Where(s => s.State == SheepState.Growing).Min(s => s.RegrowMsLeft) + 999) / 1000);
             if (farm.GoldenWaiting > 0) herd.text += "\n" + root.Text.Format("hud.gold", farm.GoldenWaiting);
-            crew.transform.parent.gameObject.SetActive(farm.Apprentices > 0);
+            crew.transform.parent.gameObject.SetActive(farm.Apprentices > 0 || farm.AutoStations > 0);
             crew.text = root.Text.Format("hud.crew", farm.Crew.SheepPerMinute, Kg(farm.Crew.GramsPerMinute)) + "\n" + root.Text["crew.limit." + farm.Crew.Main];
             for (var i = 0; i < slotBoxes.Length; i++)
             {
@@ -168,7 +168,7 @@ namespace Strigal.UI
             plan = Stat("Plan", new Vector2(1, 1), new Vector2(-206, -50), 380, 68);
             bag = Stat("Bag", new Vector2(0, 0), new Vector2(156, 36), 280);
             herd = Stat("Herd", new Vector2(1, 0), new Vector2(-166, 46), 300, 68);
-            crew = Stat("Crew", new Vector2(0, 0), new Vector2(206, 104), 380, 62);
+            crew = Stat("Crew", new Vector2(0, 0), new Vector2(246, 104), 460, 62);
             var progress = Box("Shorn", playHud.transform, new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(320, 40), new Color(0.16f, 0.13f, 0.10f, 0.82f));
             shornBox = progress.gameObject;
             shornFill = Rect("Fill", progress.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

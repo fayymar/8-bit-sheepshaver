@@ -19,7 +19,8 @@ namespace Strigal.World
         public PlaySession session;
         public Herd herd;
         public Routes routes;
-        [Tooltip("По порядку найма")] public CrewPost[] posts;
+        [Tooltip("По номерам станций: шесть подмастерьев, затем автостанции")] public CrewPost[] posts;
+        public AutoHall hall;
         public CrewWorker droverTemplate, apprenticeTemplate, loaderTemplate;
         [Tooltip("Задняя дверь приёмки")] public Vector3 dock;
         [Tooltip("Где погонщики ждут работы")] public Vector3 rest;
@@ -59,8 +60,9 @@ namespace Strigal.World
 
         void Hire()
         {
+            if (hall.Show(Farm)) routes.Changed();
             for (var i = 0; i < posts.Length; i++)
-                if (posts[i].gameObject.activeSelf != i < Farm.Apprentices) { posts[i].gameObject.SetActive(i < Farm.Apprentices); routes.Changed(); }
+                if (posts[i].gameObject.activeSelf != Farm.StationOpen(i)) { posts[i].gameObject.SetActive(Farm.StationOpen(i)); routes.Changed(); }
             while (apprentices.Count < Farm.Apprentices) Add(apprentices, apprenticeTemplate, CrewIds.Apprentice(apprentices.Count), posts[apprentices.Count].work);
             while (drovers.Count < Farm.Drovers) Add(drovers, droverTemplate, CrewIds.Drover(drovers.Count), rest + new Vector3(0, 0, drovers.Count * 0.9f));
             while (loaders.Count < Farm.Loaders) Add(loaders, loaderTemplate, CrewIds.Loader(loaders.Count), dock + new Vector3(-loaders.Count * 0.9f - 0.9f, 0, 0));
@@ -89,19 +91,45 @@ namespace Strigal.World
             foreach (var w in apprentices) Apprentice(w, dt, whole);
             foreach (var w in loaders) Load(w, dt);
             foreach (var w in byId.Values) w.View.Pose(w.Step, w.Shearing, Farm.Cargo(w.Id) > 0);
-            Farm.ObserveCrew(whole);
             if (changed && Time.time > saveAt) { saveAt = Time.time + SaveSeconds; changed = false; root.SaveSoon(); }
+        }
+
+        /// <summary>Автоматика за шаг времени: лента, автостанции, конвейер и общий учёт. Вызывает Herd, у которого игровые часы.</summary>
+        /// <returns>true, если пора сохранить.</returns>
+        public bool Machines(long whole)
+        {
+            Farm.FeedBelt(whole);
+            for (var i = CrewIds.MaxHelpers; i < posts.Length && Farm.StationOpen(i); i++)
+                if (Farm.On(posts[i].stationId) is SheepRecord s && herd.Of(s).Settled && Farm.StationShear(i, whole).Finished) changed = true;
+            var d = Farm.WoolBelt(whole);
+            hall.Flow(d.Grams);
+            if (d.Grams > 0) { changed = true; Announce(d); }
+            if (Farm.Apprentices > 0 || Farm.AutoStations > 0) Farm.ObserveCrew(whole);
+            if (!changed || Time.time < saveAt) return false;
+            saveAt = Time.time + SaveSeconds;
+            changed = false;
+            return true;
+        }
+
+        void Announce(Delivery d)
+        {
+            // план мог закрыть и работник: игрок узнаёт об этом сразу
+            if (d.PlansAfter > d.PlansBefore) root.Bus.Publish(new Notice(Farm.AllPlansDone ? "crew.all_plans" : "crew.plan_done", new object[] { new TextKey("plan." + Farm.Balance.Plans.Plans[(int)d.PlansAfter - 1].Id) }));
         }
 
         // ---- погонщик
 
-        /// <summary>Станция, куда нужна овца: сначала пустая, потом та, где ещё стригут.</summary>
+        /// <summary>
+        /// Станция, куда нужна овца: сначала пустая, потом та, где ещё стригут. Автостанция сама за овцой не пойдёт,
+        /// поэтому до покупки ленты она первая; с лентой погонщики остаются у подмастерьев.
+        /// </summary>
         int FreePost()
         {
             var spare = -1;
-            for (var i = 0; i < Farm.Apprentices; i++)
+            for (var k = 0; k < posts.Length; k++)
             {
-                if (!Farm.HasRoom(i) || Awaited(i)) continue;
+                var i = (k + CrewIds.MaxHelpers) % posts.Length;
+                if (!Farm.StationOpen(i) || Farm.IsAuto(i) && Farm.FeedPerMinute > 0 || !Farm.HasRoom(i) || Awaited(i)) continue;
                 if (Farm.On(posts[i].stationId) == null) return i;
                 if (spare < 0) spare = i;
             }
@@ -175,7 +203,7 @@ namespace Strigal.World
             var here = Reach(w, post.work, dt);
             if (here) Face(w, post.seat.position, dt);
             w.Shearing = here && sheep != null && !full && herd.Of(sheep).Settled;
-            if (w.Shearing && Farm.HelperShear(w.Index, whole).Finished) changed = true;
+            if (w.Shearing && Farm.StationShear(w.Index, whole).Finished) changed = true;
         }
 
         // ---- грузчик
@@ -186,8 +214,9 @@ namespace Strigal.World
             if (w.Post < 0)
             {
                 var enough = System.Math.Min(Farm.ContainerGrams, Farm.LoaderGrams) / 2;
-                for (var i = 0; i < Farm.Apprentices; i++)
+                for (var i = 0; i < posts.Length; i++)
                 {
+                    if (!Farm.StationOpen(i)) continue;
                     var here = Farm.Cargo(posts[i].stationId);
                     if (here < enough || loaders.Exists(x => x.Post == i) || w.Post >= 0 && here <= Farm.Cargo(posts[w.Post].stationId)) continue;
                     w.Post = i;
@@ -203,8 +232,7 @@ namespace Strigal.World
             if (!Reach(w, dock, dt)) return;
             var d = Farm.DeliverWool(w.Id);
             changed = true;
-            // план мог закрыть и работник: игрок узнаёт об этом сразу
-            if (d.PlansAfter > d.PlansBefore) root.Bus.Publish(new Notice(Farm.AllPlansDone ? "crew.all_plans" : "crew.plan_done", new object[] { new TextKey("plan." + Farm.Balance.Plans.Plans[(int)d.PlansAfter - 1].Id) }));
+            Announce(d);
         }
 
         // ---- ходьба

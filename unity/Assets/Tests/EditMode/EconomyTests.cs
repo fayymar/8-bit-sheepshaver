@@ -220,7 +220,11 @@ namespace Strigal.Tests.EditMode
             }
             Refused(game, ToolIds.Mechanical, ShopBlock.Coins);
             s.Coins = 1_000_000;
-            Refused(game, UpgradeIds.AutoStations, ShopBlock.NotReady);
+            // в каталоге всё уже работает, поэтому отказ «ещё не готово» проверяется на каталоге с выключенной строкой
+            var text = File.ReadAllText("Assets/Strigal/Data/Resources/balance.json");
+            var at = text.IndexOf("\"available\": true", text.IndexOf("\"id\": \"auto_stations\"", StringComparison.Ordinal), StringComparison.Ordinal);
+            Refused(new Shop(s, BalanceConfig.Parse(text.Remove(at, 17).Insert(at, "\"available\": false"))), UpgradeIds.AutoStations, ShopBlock.NotReady);
+            Refused(game, UpgradeIds.AutoStations, ShopBlock.Plan);
             Refused(all, ToolIds.Pro, ShopBlock.Plan);
             Refused(all, ToolIds.Electric, ShopBlock.Requirement);
             Assert.AreEqual(ToolIds.Mechanical, all.MissingRequirement(ToolIds.Electric).Value.Id);

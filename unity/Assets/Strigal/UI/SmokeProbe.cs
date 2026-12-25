@@ -170,14 +170,25 @@ namespace Strigal.UI
         {
             session.CursorLock = new AlwaysLocked();
             session.RequestPlay();
-            player.Teleport(new Vector3(4.5f, 0.05f, 11.9f), 20, 14);
+            var auto = root.Farm.AutoStations > 0;
+            if (auto) player.Teleport(new Vector3(-4.3f, 0.05f, 15.5f), 40, 4);
+            else player.Teleport(new Vector3(4.5f, 0.05f, 11.9f), 20, 14);
             for (var i = 1; i <= 8; i++)
             {
                 yield return new WaitForSecondsRealtime(15);
                 var c = root.Farm.Crew;
                 Debug.Log("SMOKE_CREW sec=" + i * 15 + " sheep_per_min=" + c.SheepPerMinute + " grams_per_min=" + c.GramsPerMinute + " limit=" + c.Main + " fact=" + root.Data.FactGrams + " coins=" + root.Data.Coins + " cargo=" + System.Linq.Enumerable.Sum(root.Data.Cargo.Values));
                 if (dir == null) continue;
-                yield return Capture(Path.Combine(dir, "crew_" + i + ".png"));
+                yield return Capture(Path.Combine(dir, (auto ? "auto_" : "crew_") + i + ".png"));
+                if (auto)
+                {
+                    if (i == 2) player.Teleport(new Vector3(-3.6f, 0.05f, 23.75f), 90, 4);
+                    if (i == 3) player.Teleport(new Vector3(5, 0.05f, 23.2f), 60, -6);
+                    if (i == 4) player.Teleport(new Vector3(-3.4f, 0.05f, 2), -20, -4);
+                    if (i == 5) player.Teleport(new Vector3(14.8f, 0.05f, 12.6f), -20, -6);
+                    if (i == 6) player.Teleport(new Vector3(0, 0.05f, -9), 0, 0);
+                    continue;
+                }
                 if (i == 3) player.Teleport(new Vector3(-3.4f, 0.05f, 8.5f), 40, 10);
                 if (i == 5) player.Teleport(new Vector3(-1, 0.05f, 11.4f), 75, 12);
             }

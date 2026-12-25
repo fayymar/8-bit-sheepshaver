@@ -1,5 +1,5 @@
 {
-  "balanceVersion": "m8-candidate-1",
+  "balanceVersion": "m9-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
@@ -12,6 +12,8 @@
   "goldUnlockTool": "clipper_electric",
   "apprenticeShearMs": 24000,
   "crewWalkMmPerSecond": 4000,
+  "autoShearMs": 6000,
+  "feedBeltMmPerSecond": 8000,
   "plans": [
     {
       "id": "probation",
@@ -606,7 +608,7 @@
       "category": "automation",
       "unit": "count",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "apprentices",
@@ -709,7 +711,7 @@
       "category": "automation",
       "unit": "percent",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "auto_stations",
@@ -744,7 +746,7 @@
       "category": "automation",
       "unit": "perMinute",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "auto_stations",
@@ -779,7 +781,7 @@
       "category": "automation",
       "unit": "perMinute",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "auto_stations",

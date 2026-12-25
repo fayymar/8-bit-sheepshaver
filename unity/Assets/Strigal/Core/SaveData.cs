@@ -44,12 +44,13 @@ namespace Strigal.Core
     /// Схема 4 (M4): число выполненных планов и уровни остальных улучшений.
     /// Схема 5 (M7): золотые овцы, их случайный ряд и имя собаки.
     /// Схема 6 (M8): шерсть в контейнерах станций и в руках работников.
+    /// Схема 7 (M9): овцы и шерсть на автостанциях, лента подачи и конвейер шерсти.
     /// Недостающее заполняется:
     /// при чтении схемы 1 они пустые, стадо создаёт Farm. Планы по старому зачёту догоняет Farm.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 6, DogNameMax = 12;
+        public const int CurrentSchema = 7, DogNameMax = 12;
 
         public string BalanceVersion = "none";
         public long Coins;
