@@ -1,0 +1,174 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Strigal.Core;
+
+namespace Strigal.Economy
+{
+    public static class UpgradeIds { public const string SharpShears = "sharp_shears_1"; }
+
+    public readonly struct CutResult
+    {
+        public readonly long Grams;
+        public readonly bool BagFull, Finished;
+        public CutResult(long grams, bool bagFull, bool finished) { Grams = grams; BagFull = bagFull; Finished = finished; }
+    }
+
+    public readonly struct Delivery
+    {
+        public readonly long Grams, Coins;
+        public Delivery(long grams, long coins) { Grams = grams; Coins = coins; }
+    }
+
+    /// <summary>
+    /// Ручной цикл фермы. Каждая операция либо проходит целиком, либо ничего не меняет.
+    /// Масса: всё срезанное лежит в мешке или уже сдано, при полном мешке срез останавливается.
+    /// </summary>
+    public sealed class Farm
+    {
+        const long FullWool = SheepRecord.WoolSegments * (long)SheepRecord.FullSegment;
+        public readonly SaveData State;
+        public readonly BalanceConfig Balance;
+        readonly Ledger ledger;
+
+        public Farm(SaveData state, BalanceConfig balance)
+        {
+            State = state;
+            Balance = balance;
+            ledger = new Ledger(state);
+            state.BalanceVersion = balance.Version;
+            for (var n = 1; state.Sheep.Count < balance.SheepCount; n++)
+            {
+                var id = "sheep_" + n.ToString("000");
+                if (state.Sheep.All(s => s.Id != id)) state.Sheep.Add(new SheepRecord(id));
+            }
+            // дороги в сейве нет: кто шёл, тот уже дошёл
+            foreach (var s in state.Sheep)
+            {
+                if (s.State == SheepState.Reserved || s.State == SheepState.InTransit) Free(s, SheepState.Returning);
+                if (s.State == SheepState.Returning) Arrive(s);
+            }
+        }
+
+        public const string PlayerOwner = "player";
+        /// <summary>Овца, которую позвал или ведёт игрок.</summary>
+        public SheepRecord Led => State.Sheep.FirstOrDefault(s => s.Owner == PlayerOwner);
+        public SheepRecord OnTable => State.Sheep.FirstOrDefault(s => s.Owner == StationIds.Table);
+        public int Count(SheepState state) => State.Sheep.Count(s => s.State == state);
+        public long BagRoom => Math.Max(0, Balance.BagCapacityGrams - State.BagGrams);
+        public bool SharpShears => State.Upgrades.Contains(UpgradeIds.SharpShears);
+        public long ShearUnitsPerSecond => Balance.ShearUnitsPerSecond * (100 + (SharpShears ? Balance.SharpShearsBonusPercent : 0)) / 100;
+
+        /// <summary>Доля снятой шерсти, 0…1000.</summary>
+        public static long ShornPermille(SheepRecord s) => (FullWool - s.Wool.Sum()) * 1000 / FullWool;
+        public long GrowthPermille(SheepRecord s) => s.State == SheepState.Growing ? 1000 - s.RegrowMsLeft * 1000 / Balance.RegrowMs : 1000;
+
+        public bool TryTake(SheepRecord s)
+        {
+            if (s.State != SheepState.ReadyNormal || Led != null) return false;
+            s.State = SheepState.Reserved;
+            s.Owner = PlayerOwner;
+            return true;
+        }
+
+        /// <summary>Овца подошла к игроку и дальше идёт за ним.</summary>
+        public bool TryLead(SheepRecord s)
+        {
+            if (s.State != SheepState.Reserved) return false;
+            s.State = SheepState.InTransit;
+            return true;
+        }
+
+        static void Free(SheepRecord s, SheepState next) { s.State = next; s.Owner = ""; }
+
+        /// <summary>Отпустить овцу, не ставя на стол: она уходит в загон.</summary>
+        public bool TryRelease(SheepRecord s)
+        {
+            if (s.State != SheepState.Reserved && s.State != SheepState.InTransit) return false;
+            Free(s, SheepState.Returning);
+            return true;
+        }
+
+        public bool TryPlace()
+        {
+            var s = Led;
+            if (s == null || s.State != SheepState.InTransit || OnTable != null) return false;
+            s.State = SheepState.OnStation;
+            s.Owner = StationIds.Table;
+            return true;
+        }
+
+        /// <summary>Срез на столе. units — сколько единиц шерсти инструмент снимает за этот шаг.</summary>
+        public CutResult Cut(IReadOnlyList<int> segments, long units)
+        {
+            if (units < 0) throw new ArgumentOutOfRangeException(nameof(units));
+            var s = OnTable;
+            if (s == null) return default;
+            var yield = Math.Max(Balance.SheepYieldGrams, s.GramsTaken);
+            long cutBefore = FullWool - s.Wool.Sum(), room = BagRoom;
+            // граммы считаются от общей доли среза, поэтому сумма шагов всегда даёт ровно yield
+            var cutLimit = ((s.GramsTaken + room + 1) * FullWool - 1) / yield;
+            var budget = room == 0 ? 0 : Math.Min(units, Math.Max(0, cutLimit - cutBefore));
+            var cut = cutBefore;
+            // сначала самые короткие: остаток их доли переходит остальным
+            var order = segments.OrderBy(x => s.Wool[x]).ToArray();
+            for (var left = order.Length; left > 0 && budget > 0; left--)
+            {
+                var i = order[order.Length - left];
+                var take = (int)Math.Min(s.Wool[i], (budget + left - 1) / left);
+                s.Wool[i] -= take;
+                cut += take;
+                budget -= take;
+            }
+            var grams = Math.Max(0, cut * yield / FullWool - s.GramsTaken);
+
+            var finished = cut * 1000 >= FullWool * Balance.CompletionPermille && yield - s.GramsTaken <= room;
+            if (finished)
+            {
+                grams = yield - s.GramsTaken;
+                Array.Clear(s.Wool, 0, s.Wool.Length);
+                Free(s, SheepState.Returning);
+            }
+            s.GramsTaken += grams;
+            State.BagGrams += grams;
+            return new CutResult(grams, !finished && (BagRoom == 0 || cut >= cutLimit), finished);
+        }
+
+        /// <summary>Овца дошла до загона.</summary>
+        public void Arrive(SheepRecord s)
+        {
+            if (s.State != SheepState.Returning) return;
+            if (s.Wool.Sum() > 0) { s.State = SheepState.ReadyNormal; return; }
+            s.State = SheepState.Growing;
+            s.RegrowMsLeft = Balance.RegrowMs;
+        }
+
+        public void Tick(long ms)
+        {
+            if (ms < 0) throw new ArgumentOutOfRangeException(nameof(ms));
+            foreach (var s in State.Sheep)
+            {
+                if (s.State != SheepState.Growing) continue;
+                s.RegrowMsLeft = Math.Max(0, s.RegrowMsLeft - ms);
+                if (s.RegrowMsLeft == 0) s.Regrow();
+            }
+        }
+
+        /// <summary>Сдать весь мешок. Второй вызов подряд ничего не начисляет.</summary>
+        public Delivery Deliver()
+        {
+            long grams = State.BagGrams, before = State.Coins;
+            if (grams == 0) return default;
+            ledger.Deliver(grams, Balance.PriceCoinsPerKg, Balance.CreditFactor);
+            State.BagGrams = 0;
+            return new Delivery(grams, State.Coins - before);
+        }
+
+        public bool TryBuySharpShears()
+        {
+            if (SharpShears || !ledger.TrySpend(Balance.SharpShearsCostCoins)) return false;
+            State.Upgrades.Add(UpgradeIds.SharpShears);
+            return true;
+        }
+    }
+}

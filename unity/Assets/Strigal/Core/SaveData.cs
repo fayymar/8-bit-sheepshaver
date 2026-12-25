@@ -4,12 +4,46 @@ using System.Linq;
 
 namespace Strigal.Core
 {
+    /// <summary>
+    /// Овца всегда ровно в одном состоянии:
+    /// Growing → ReadyNormal → Reserved (позвали, идёт к игроку) → InTransit (на поводке) → OnStation (на столе) → Returning → Growing.
+    /// </summary>
+    public enum SheepState { Growing, ReadyNormal, Reserved, InTransit, OnStation, Returning }
+
+    public sealed class SheepRecord
+    {
+        public const int WoolSegments = 70, FullSegment = 1000;
+        public readonly string Id;
+        public SheepState State = SheepState.ReadyNormal;
+        /// <summary>Кто держит овцу: ID игрока или станции. Пусто, если никто.</summary>
+        public string Owner = "";
+        public long RegrowMsLeft;
+        /// <summary>Сколько граммов с этого руна уже начислено.</summary>
+        public long GramsTaken;
+        /// <summary>Остаток шерсти по сегментам, 0…1000.</summary>
+        public readonly int[] Wool = new int[WoolSegments];
+
+        public SheepRecord(string id) { Id = id; Regrow(); }
+
+        public void Regrow()
+        {
+            State = SheepState.ReadyNormal;
+            Owner = "";
+            RegrowMsLeft = 0;
+            GramsTaken = 0;
+            for (var i = 0; i < Wool.Length; i++) Wool[i] = FullSegment;
+        }
+    }
+
+    /// <summary>
+    /// Схема 1 (M1): деньги, масса, точки. Схема 2 (M2): добавлены мешок, улучшения и стадо;
+    /// при чтении схемы 1 они пустые, стадо создаёт Farm.
+    /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 1;
-        public const string CurrentBalance = "m1-stub";
+        public const int CurrentSchema = 2;
 
-        public string BalanceVersion = CurrentBalance;
+        public string BalanceVersion = "none";
         public long Coins;
         /// <summary>Недоначисленная часть монеты, в тысячных (0…999): дробление партии не меняет доход.</summary>
         public long CoinRemainderMilli;
@@ -17,6 +51,9 @@ namespace Strigal.Core
         public long CreditedGrams;
         /// <summary>ID точек, которыми игрок уже пользовался. Неизвестные ID сохраняются как есть.</summary>
         public readonly SortedSet<string> StationsUsed = new SortedSet<string>(StringComparer.Ordinal);
+        public long BagGrams;
+        public readonly SortedSet<string> Upgrades = new SortedSet<string>(StringComparer.Ordinal);
+        public readonly List<SheepRecord> Sheep = new List<SheepRecord>();
     }
 
     public sealed class NewerSchemaException : Exception
@@ -38,6 +75,18 @@ namespace Strigal.Core
                 ["factGrams"] = d.FactGrams,
                 ["creditedGrams"] = d.CreditedGrams,
                 ["stationsUsed"] = d.StationsUsed.Cast<object>().ToList(),
+                ["bagGrams"] = d.BagGrams,
+                ["upgrades"] = d.Upgrades.Cast<object>().ToList(),
+                ["sheep"] = d.Sheep.Select(s => (object)new Dictionary<string, object>
+                {
+                    ["id"] = s.Id,
+                    ["state"] = s.State.ToString(),
+                    ["owner"] = s.Owner,
+                    ["regrowMsLeft"] = s.RegrowMsLeft,
+                    ["gramsTaken"] = s.GramsTaken,
+                    // нетронутое руно не расписываем по сегментам
+                    ["wool"] = s.Wool.All(w => w == SheepRecord.FullSegment) ? new List<object>() : s.Wool.Cast<object>().ToList(),
+                }).ToList(),
             });
         }
 
@@ -57,10 +106,37 @@ namespace Strigal.Core
                 FactGrams = Get<long>(map, "factGrams"),
                 CreditedGrams = Get<long>(map, "creditedGrams"),
             };
-            foreach (var id in Get<List<object>>(map, "stationsUsed"))
-                d.StationsUsed.Add(id as string ?? throw new FormatException("save: bad station id"));
+            AddIds(map, "stationsUsed", d.StationsUsed);
+            if (schema >= 2)
+            {
+                d.BagGrams = Get<long>(map, "bagGrams");
+                AddIds(map, "upgrades", d.Upgrades);
+                foreach (var item in Get<List<object>>(map, "sheep"))
+                    d.Sheep.Add(DecodeSheep(item as Dictionary<string, object> ?? throw new FormatException("save: bad sheep")));
+            }
             Validate(d);
             return d;
+        }
+
+        static SheepRecord DecodeSheep(Dictionary<string, object> map)
+        {
+            var s = new SheepRecord(Get<string>(map, "id"));
+            var name = Get<string>(map, "state");
+            if (!Enum.GetNames(typeof(SheepState)).Contains(name)) throw new FormatException("save: bad sheep state");
+            s.State = (SheepState)Enum.Parse(typeof(SheepState), name);
+            s.Owner = Get<string>(map, "owner");
+            s.RegrowMsLeft = Get<long>(map, "regrowMsLeft");
+            s.GramsTaken = Get<long>(map, "gramsTaken");
+            var wool = Get<List<object>>(map, "wool");
+            if (wool.Count != 0 && wool.Count != s.Wool.Length) throw new FormatException("save: bad wool length");
+            for (var i = 0; i < wool.Count; i++)
+                s.Wool[i] = wool[i] is long w && w >= 0 && w <= SheepRecord.FullSegment ? (int)w : throw new FormatException("save: bad wool");
+            return s;
+        }
+
+        static void AddIds(Dictionary<string, object> map, string key, SortedSet<string> target)
+        {
+            foreach (var id in Get<List<object>>(map, key)) target.Add(id as string ?? throw new FormatException("save: bad id in " + key));
         }
 
         static T Get<T>(Dictionary<string, object> map, string key) =>
@@ -70,6 +146,11 @@ namespace Strigal.Core
         {
             if (string.IsNullOrEmpty(d.BalanceVersion)) throw new FormatException("save: empty balanceVersion");
             if (d.Coins < 0 || d.FactGrams < 0 || d.CreditedGrams < 0) throw new FormatException("save: negative amount");
+            if (d.BagGrams < 0 || d.Sheep.Any(s => s.GramsTaken < 0 || s.RegrowMsLeft < 0 || s.Id == "")) throw new FormatException("save: bad farm amount");
+            if (d.Sheep.Select(s => s.Id).Distinct().Count() != d.Sheep.Count) throw new FormatException("save: duplicate sheep");
+            if (d.Sheep.Any(s => (s.Owner != "") != (s.State == SheepState.Reserved || s.State == SheepState.InTransit || s.State == SheepState.OnStation)))
+                throw new FormatException("save: bad sheep owner");
+            if (d.Sheep.Where(s => s.Owner != "").GroupBy(s => s.Owner).Any(g => g.Count() > 1)) throw new FormatException("save: two sheep with one owner");
             if (d.CoinRemainderMilli < 0 || d.CoinRemainderMilli > 999) throw new FormatException("save: bad coin remainder");
         }
     }

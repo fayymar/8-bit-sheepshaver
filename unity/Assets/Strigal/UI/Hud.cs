@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Strigal.Core;
+using Strigal.Economy;
 using Strigal.Gameplay;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -23,10 +25,12 @@ namespace Strigal.UI
         [Tooltip("Шрифт проекта: во встроенном шрифте Unity в Web нет кириллицы")] public Font font;
 
         readonly List<IDisposable> subscriptions = new List<IDisposable>();
-        GameObject menu, playHud, promptBox, toastBox, debugBox;
-        Text prompt, toast, debug, title, status, sensitivityText, playText, languageText, saveText, controls, lockHint, asideText, quitText;
+        GameObject menu, playHud, promptBox, toastBox, debugBox, shornBox;
+        RectTransform shornFill;
+        Text prompt, toast, debug, title, status, sensitivityText, playText, languageText, saveText, controls, lockHint, asideText, quitText, coins, accepted, bag, herd, shorn;
         Button play, save, setAside;
         string toastKey;
+        object[] toastArgs;
         float toastUntil, frameTime = 1f / 60f;
 
         public Button PlayButton => play;
@@ -40,7 +44,8 @@ namespace Strigal.UI
             BuildEventSystem();
             subscriptions.Add(root.Bus.Subscribe<LanguageChanged>(_ => Refresh()));
             subscriptions.Add(root.Bus.Subscribe<SaveStateChanged>(_ => Refresh()));
-            subscriptions.Add(root.Bus.Subscribe<StationUsed>(e => { toastKey = e.MessageKey; toastUntil = Time.unscaledTime + 2.5f; }));
+            subscriptions.Add(root.Bus.Subscribe<StationUsed>(e => Say(e.MessageKey, e.Args)));
+            subscriptions.Add(root.Bus.Subscribe<Notice>(e => Say(e.MessageKey, null)));
             session.Changed += Refresh;
             Refresh();
         }
@@ -51,13 +56,44 @@ namespace Strigal.UI
             session.Changed -= Refresh;
         }
 
+        void Say(string key, object[] args) { toastKey = key; toastArgs = args; toastUntil = Time.unscaledTime + 3f; }
+
+        string Kg(long grams) => Units.Kg(grams, root.Text.Language);
+        string Words(string key, object[] args) =>
+            args == null ? root.Text[key] : root.Text.Format(key, args.Select(a => a is Grams g ? Kg(g.Value) : a).ToArray());
+
+        void UpdateFarm()
+        {
+            var farm = root.Farm;
+            coins.text = root.Text.Format("hud.coins", farm.State.Coins);
+            accepted.text = root.Text.Format("hud.accepted", Kg(farm.State.FactGrams));
+            bag.text = root.Text.Format("hud.bag", Kg(farm.State.BagGrams), Kg(farm.Balance.BagCapacityGrams));
+            bag.color = farm.BagRoom == 0 ? new Color(1f, 0.70f, 0.35f) : Cream;
+            var ready = farm.Count(SheepState.ReadyNormal);
+            herd.text = root.Text.Format("hud.herd", ready, farm.State.Sheep.Count);
+            if (ready == 0 && farm.Count(SheepState.Growing) > 0)
+                herd.text += "\n" + root.Text.Format("hud.next", (farm.State.Sheep.Where(s => s.State == SheepState.Growing).Min(s => s.RegrowMsLeft) + 999) / 1000);
+            var sheep = farm.OnTable;
+            shornBox.SetActive(sheep != null);
+            if (sheep == null) return;
+            var part = Farm.ShornPermille(sheep);
+            shorn.text = root.Text.Format("hud.shorn", part / 10);
+            shornFill.anchorMax = new Vector2(part / 1000f, 1);
+        }
+
         void Update()
         {
+            UpdateFarm();
             var target = interactor.Target;
-            promptBox.SetActive(target != null);
-            if (target != null) prompt.text = root.Text.Format("prompt.format", root.Text[target.PromptKey]);
+            // во время стрижки подсказка закрывала бы овцу
+            promptBox.SetActive(target != null && !session.Shear.IsPressed());
+            if (promptBox.activeSelf)
+            {
+                var line = Words(target.PromptKey, target.PromptArgs);
+                prompt.text = target.PromptIsAction ? root.Text.Format("prompt.format", line) : line;
+            }
             toastBox.SetActive(toastKey != null && Time.unscaledTime < toastUntil);
-            if (toastBox.activeSelf) toast.text = root.Text[toastKey];
+            if (toastBox.activeSelf) toast.text = Words(toastKey, toastArgs);
 
             frameTime = Mathf.Lerp(frameTime, Time.unscaledDeltaTime, 0.05f);
             if (Keyboard.current != null && Keyboard.current.f3Key.wasPressedThisFrame) debugBox.SetActive(!debugBox.activeSelf);
@@ -107,10 +143,19 @@ namespace Strigal.UI
             playHud = Rect("PlayHud", canvas, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
             Box("CrosshairEdge", playHud.transform, Center, Vector2.zero, new Vector2(9, 9), new Color(0, 0, 0, 0.45f));
             Box("Crosshair", playHud.transform, Center, Vector2.zero, new Vector2(5, 5), Cream);
+            coins = Stat("Coins", new Vector2(0, 1), new Vector2(136, -36), 240);
+            accepted = Stat("Accepted", new Vector2(1, 1), new Vector2(-156, -36), 280);
+            bag = Stat("Bag", new Vector2(0, 0), new Vector2(156, 36), 280);
+            herd = Stat("Herd", new Vector2(1, 0), new Vector2(-166, 46), 300, 68);
+            var progress = Box("Shorn", playHud.transform, new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(320, 40), new Color(0.16f, 0.13f, 0.10f, 0.82f));
+            shornBox = progress.gameObject;
+            shornFill = Rect("Fill", progress.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            shornFill.gameObject.AddComponent<Image>().color = Accent;
+            shorn = Label(progress.transform, 20, TextAnchor.MiddleCenter, Cream);
             (promptBox, prompt) = Bubble("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -90), 24);
             (toastBox, toast) = Bubble("Toast", new Vector2(0.5f, 0f), new Vector2(0, 110), 22);
 
-            debugBox = Box("Debug", canvas, new Vector2(0, 1), new Vector2(200, -84), new Vector2(380, 148), Panel).gameObject;
+            debugBox = Box("Debug", canvas, new Vector2(0, 1), new Vector2(200, -144), new Vector2(380, 148), Panel).gameObject;
             debug = Label(debugBox.transform, 17, TextAnchor.UpperLeft, Cream);
             debug.rectTransform.offsetMin = new Vector2(12, 8);
             debug.rectTransform.offsetMax = new Vector2(-12, -8);
@@ -158,6 +203,9 @@ namespace Strigal.UI
             text.font = font; text.fontSize = size; text.alignment = align; text.color = color; text.raycastTarget = false;
             return text;
         }
+
+        Text Stat(string name, Vector2 anchor, Vector2 pos, float width, float height = 40) =>
+            Label(Box(name, playHud.transform, anchor, pos, new Vector2(width, height), new Color(0.16f, 0.13f, 0.10f, 0.82f)).transform, 20, TextAnchor.MiddleCenter, Cream);
 
         Text Line(Transform panel, float y, float height, int size, Color color) =>
             Label(Rect("Line", panel, Center, Center, new Vector2(0, y), new Vector2(620, height)), size, TextAnchor.MiddleCenter, color);

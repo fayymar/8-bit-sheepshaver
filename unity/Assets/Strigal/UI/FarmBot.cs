@@ -1,0 +1,254 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Strigal.Core;
+using Strigal.Economy;
+using Strigal.Gameplay;
+using Strigal.World;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+
+namespace Strigal.UI
+{
+    /// <summary>
+    /// Проверочный бот: играет виртуальными клавиатурой и мышью через тот же ввод и контроллер, что и человек.
+    /// Один и тот же код идёт в PlayMode-тестах и в проверке сборки. Его время — время бота, не человека.
+    /// </summary>
+    public sealed class FarmBot : IDisposable
+    {
+        const float TurnPerSecond = 260f, ShearTurnPerSecond = 70f;
+
+        readonly GameRoot root;
+        readonly PlaySession session;
+        readonly PlayerController player;
+        readonly Interactor interactor;
+        readonly Herd herd;
+        readonly ShearController shear;
+        readonly Keyboard keyboard;
+        readonly Mouse mouse;
+        readonly PenGate gate;
+        Key held;
+        bool button;
+        Vector2 delta;
+        float scroll;
+
+        public string Error { get; private set; }
+        public readonly List<string> Log = new List<string>();
+        /// <summary>Съёмка: имя кадра.</summary>
+        public Func<string, IEnumerator> Shot;
+        /// <summary>Вызывается каждый кадр.</summary>
+        public Action OnFrame;
+        /// <summary>В сборке: вернуться в игру, если окно потеряло фокус.</summary>
+        public bool KeepPlaying;
+        /// <summary>Игровое время без пауз.</summary>
+        public float Clock { get; private set; }
+        public Farm Farm => root.Farm;
+
+        public FarmBot(GameRoot root, PlaySession session, PlayerController player, Interactor interactor, Herd herd, ShearController shear)
+        {
+            this.root = root; this.session = session; this.player = player; this.interactor = interactor; this.herd = herd; this.shear = shear;
+            gate = UnityEngine.Object.FindFirstObjectByType<PenGate>();
+            keyboard = InputSystem.AddDevice<Keyboard>("BotKeyboard");
+            mouse = InputSystem.AddDevice<Mouse>("BotMouse");
+        }
+
+        public void Dispose()
+        {
+            InputSystem.RemoveDevice(keyboard);
+            InputSystem.RemoveDevice(mouse);
+        }
+
+        void Fail(string why) => Error ??= why + " at " + player.transform.position + " target " + (interactor.Target != null ? interactor.Target.stationId : "-");
+
+        /// <summary>Отправить ввод и прожить один кадр.</summary>
+        public IEnumerator Frame()
+        {
+            if (KeepPlaying)
+            {
+                InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                while (session.State != PlayState.Playing) { session.RequestPlay(); yield return null; }
+            }
+            InputSystem.QueueStateEvent(keyboard, held == Key.None ? new KeyboardState() : new KeyboardState(held));
+            var state = new MouseState { delta = delta, scroll = new Vector2(0, scroll) };
+            InputSystem.QueueStateEvent(mouse, button ? state.WithButton(MouseButton.Left) : state);
+            delta = Vector2.zero;
+            scroll = 0;
+            yield return null;
+            Clock += Time.deltaTime;
+            OnFrame?.Invoke();
+        }
+
+        public IEnumerator Frames(int n) { while (n-- > 0) yield return Frame(); }
+
+        /// <summary>Один шаг поворота к точке.</summary>
+        /// <returns>true, если уже смотрим на неё.</returns>
+        bool Turn(Vector3 point, float perSecond, float tolerance)
+        {
+            var d = point - player.head.position;
+            var yaw = Mathf.DeltaAngle(player.Yaw, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg);
+            var pitch = -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg - player.Pitch;
+            var step = Vector2.ClampMagnitude(new Vector2(yaw, -pitch), perSecond * Mathf.Min(Time.deltaTime, 0.05f));
+            delta = step / (player.tuning.degreesPerPixel * root.Sensitivity);
+            return Mathf.Abs(yaw) < tolerance && Mathf.Abs(pitch) < tolerance;
+        }
+
+        public IEnumerator LookAt(Vector3 point)
+        {
+            for (var t = Clock; Clock - t < 8;) { if (Turn(point, TurnPerSecond, 0.4f)) yield break; yield return Frame(); }
+            Fail("cannot look at " + point);
+        }
+
+        public IEnumerator WalkTo(float x, float z)
+        {
+            if (Error != null) yield break;
+            var goal = new Vector3(x, 0, z);
+            yield return LookAt(goal + Vector3.up * player.head.position.y);
+            float t = Clock, limit = 4 + Flat(goal) / player.tuning.walkSpeed * 1.5f;
+            held = Key.W;
+            while (Flat(goal) > 0.15f && Clock - t < limit)
+            {
+                if (Flat(goal) > 0.5f) Turn(goal + Vector3.up * player.head.position.y, TurnPerSecond, 1);
+                yield return Frame();
+            }
+            held = Key.None;
+            yield return Frames(3);
+            if (Flat(goal) > 0.5f) Fail("cannot walk to " + goal);
+        }
+
+        float Flat(Vector3 p) => new Vector2(p.x - player.transform.position.x, p.z - player.transform.position.z).magnitude;
+
+        public IEnumerator Press(Key key)
+        {
+            held = key;
+            yield return Frames(2);
+            held = Key.None;
+            yield return Frames(2);
+        }
+
+        public IEnumerator Use(Vector3 aim, string stationId)
+        {
+            if (Error != null) yield break;
+            yield return LookAt(aim);
+            yield return Frames(2);
+            if (interactor.Target == null || interactor.Target.stationId != stationId) { Fail("no target " + stationId); yield break; }
+            yield return Press(Key.E);
+        }
+
+        IEnumerator Snap(string name) { if (Shot != null && Error == null) yield return Shot(name); }
+
+        /// <summary>От любой рабочей точки: в загон за овцой и с ней к столу.</summary>
+        public IEnumerator Fetch(bool shots = false)
+        {
+            if (Error != null) yield break;
+            yield return WalkTo(-3.4f, 4);
+            if (!gate.IsOpen) { yield return Use(new Vector3(-5, 0.9f, 4), StationIds.Pen); yield return Frames(30); }
+            yield return WalkTo(-7.4f, 4);
+            for (var t = Clock; Farm.Count(SheepState.ReadyNormal) == 0;) { if (Clock - t > 120) { Fail("no ready sheep"); yield break; } yield return Frame(); }
+            var sheep = herd.actors.Where(a => a.Record.State == SheepState.ReadyNormal).OrderBy(a => Flat(a.transform.position)).First();
+            yield return WalkTo(Mathf.Max(sheep.transform.position.x, -10), 4);
+            if (shots) yield return Snap("cycle_pen");
+            yield return Use(sheep.transform.position + Vector3.up * 0.7f, sheep.stationId);
+            if (Error == null && Farm.Led != sheep.Record) Fail("sheep did not follow");
+            yield return WalkTo(-7.4f, 4);
+            yield return WalkTo(-3.4f, 4);
+            if (shots) { yield return LookAt(sheep.transform.position + Vector3.up * 0.6f); yield return Snap("cycle_lead"); }
+            yield return WalkTo(0, 5.85f);
+            for (var t = Clock; Error == null && sheep.Record.State != SheepState.InTransit;) { if (Clock - t > 10) Fail("sheep did not come"); yield return Frame(); }
+            yield return Use(new Vector3(0, 0.8f, 7.1f), StationIds.Table);
+            if (Error == null && Farm.OnTable != sheep.Record) Fail("sheep is not on the table");
+            yield return Frames(30);
+        }
+
+        /// <summary>Стричь овцу на столе, пока не закончится, не заполнится мешок или stop не вернёт true.</summary>
+        public IEnumerator Shear(Func<bool> stop = null)
+        {
+            if (Error != null) yield break;
+            float started = Clock, idle = 0;
+            while (Farm.OnTable != null && Farm.BagRoom > 0 && (stop == null || !stop()))
+            {
+                if (Clock - started > 240) { Fail("shearing takes too long, shorn " + Farm.ShornPermille(Farm.OnTable)); break; }
+                button = true;
+                if (shear.NextAim(out var point)) Turn(point, ShearTurnPerSecond, 1);
+                else
+                {
+                    scroll = 1;
+                    yield return Frame();
+                    yield return Frames(8);
+                }
+                yield return Frame();
+                idle = shear.Cutting ? 0 : idle + Time.deltaTime;
+                if (idle > 1) { button = false; idle = 0; yield return Frames(2); } // после паузы кнопку надо нажать заново
+            }
+            button = false;
+            yield return Frames(3);
+        }
+
+        public IEnumerator Deliver()
+        {
+            yield return WalkTo(0, 4);
+            yield return WalkTo(9, 4.8f);
+            yield return Use(new Vector3(9, 1, 7), StationIds.Intake);
+        }
+
+        public IEnumerator Buy()
+        {
+            yield return WalkTo(5.4f, -3);
+            yield return Use(new Vector3(7.5f, 1, -3), StationIds.Shop);
+        }
+
+        static string Sec(float s) => s.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Три овцы: две целиком, третья до полного мешка, сдача, покупка, дострижка, ещё одна овца быстрее, вторая сдача.
+        /// </summary>
+        public IEnumerator FullCycle()
+        {
+            var start = Clock;
+            float first = 0;
+            for (var n = 1; n <= 2; n++)
+            {
+                var cycle = Clock;
+                yield return Fetch(n == 1);
+                var t = Clock;
+                if (n == 1) yield return Snap("cycle_shear_start");
+                if (n == 1) { yield return Shear(() => Farm.ShornPermille(Farm.OnTable) >= 500); yield return Snap("cycle_shear_middle"); }
+                if (n == 2) { yield return Shear(() => Farm.ShornPermille(Farm.OnTable) >= 900); yield return Snap("cycle_shear_end"); }
+                yield return Shear();
+                if (Error != null) yield break;
+                if (Farm.State.BagGrams != n * Farm.Balance.SheepYieldGrams) { Fail("bag " + Farm.State.BagGrams); yield break; }
+                if (n == 1) first = Clock - t;
+                Log.Add("sheep" + n + "_shear_s=" + Sec(Clock - t) + " sheep" + n + "_cycle_s=" + Sec(Clock - cycle));
+            }
+            yield return Fetch();
+            yield return Shear();
+            if (Error != null) yield break;
+            var part = Farm.ShornPermille(Farm.OnTable);
+            if (Farm.BagRoom != 0 || part < 450 || part > 550) { Fail("bag is not full in the middle: " + part); yield break; }
+            yield return Snap("cycle_bag_full");
+            yield return Deliver();
+            if (Error == null && (Farm.State.BagGrams != 0 || Farm.State.Coins != 50 || Farm.State.FactGrams != 5000)) Fail("delivery: coins " + Farm.State.Coins);
+            yield return Snap("cycle_delivery");
+            yield return Buy();
+            if (Error == null && !Farm.SharpShears) Fail("nothing bought");
+            Log.Add("first_purchase_s=" + Sec(Clock - start) + " coins_left=" + Farm.State.Coins);
+            yield return Snap("cycle_shop");
+            yield return WalkTo(0, -3);
+            yield return WalkTo(0, 5.85f);
+            if (Error == null && Farm.ShornPermille(Farm.OnTable) != part) Fail("progress was lost");
+            yield return LookAt(new Vector3(0, 1.2f, 7.1f));
+            yield return Shear();
+            yield return Fetch();
+            var from = Clock;
+            yield return Shear();
+            if (Error != null) yield break;
+            var fast = Clock - from;
+            Log.Add("sheep4_shear_s=" + Sec(fast) + " after_purchase_ratio=" + (first / fast).ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
+            if (fast >= first * 0.92f) Fail("purchase did not speed up shearing: " + first + " -> " + fast);
+            yield return Deliver();
+            if (Error == null && Farm.State.FactGrams != 4 * Farm.Balance.SheepYieldGrams) Fail("mass was lost: " + Farm.State.FactGrams);
+            Log.Add("total_s=" + Sec(Clock - start) + " fact_g=" + Farm.State.FactGrams + " coins=" + Farm.State.Coins);
+        }
+    }
+}

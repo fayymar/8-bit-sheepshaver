@@ -13,17 +13,20 @@ using UnityEngine.UI;
 
 namespace Strigal.EditorTools
 {
-    /// <summary>Собирает сцену Farm.unity с нуля: graybox M1, свет, игрок, интерфейс. Метры, Y вверх.</summary>
+    /// <summary>Собирает сцену Farm.unity с нуля: graybox, свет, игрок, интерфейс. Метры, Y вверх.</summary>
     public static class FarmBuilder
     {
         public const string ScenePath = "Assets/Strigal/World/Farm.unity";
         const string Generated = "Assets/Strigal/Art/Generated/";
         const string TableModel = "Assets/Strigal/Art/TABLE-01/TABLE-01.fbx";
 
-        static Material grass, meadow, dirt, wood, darkWood, plaster, roof, teal, cream, wool, dark, metal, leaves, skin, sleeve;
+        static Material grass, meadow, dirt, wood, darkWood, plaster, roof, teal, cream, wool, dark, metal, leaves, skin, sleeve, shorn;
         static Mesh cone, blob;
         static GameRoot root;
         static Font font;
+        static Herd herd;
+        static ShearingTable shearingTable;
+        static readonly List<SheepActor> sheep = new List<SheepActor>();
 
         [MenuItem("Strigal/Build Farm Scene")]
         public static void Build()
@@ -41,6 +44,12 @@ namespace Strigal.EditorTools
             blob = Save(LowPolyMeshes.Blob(0.035f), "Blob.asset");
             Lighting();
             root = new GameObject("Game").AddComponent<GameRoot>();
+            herd = root.gameObject.AddComponent<Herd>();
+            herd.root = root;
+            herd.pen = new Bounds(new Vector3(-9, 0, 4), new Vector3(7.7f, 4, 5.7f));
+            // со стола вбок, к калитке и в загон; дальше на своё место
+            herd.wayFromTable = new[] { new Vector3(-1.3f, 0, 6.2f), new Vector3(-2.6f, 0, 4.2f), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4) };
+            sheep.Clear();
             var farm = new GameObject("Farm").transform;
             Ground(farm);
             Pen(farm);
@@ -48,10 +57,12 @@ namespace Strigal.EditorTools
             Intake(farm);
             Shop(farm);
             Scenery(farm);
+            herd.table = shearingTable;
+            herd.actors = sheep.ToArray();
             Player();
 
             foreach (var r in farm.GetComponentsInChildren<Renderer>())
-                if (r.GetComponentInParent<PenGate>() == null) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
+                if (r.GetComponentInParent<PenGate>() == null && r.GetComponentInParent<SheepActor>() == null && r.GetComponentInParent<ShearingTable>() == null) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
@@ -64,7 +75,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.1.0-m1";
+            PlayerSettings.bundleVersion = "0.2.0-m2";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -102,7 +113,7 @@ namespace Strigal.EditorTools
             wood = Mat("Wood", 0xB07A45); darkWood = Mat("DarkWood", 0x7A5230); plaster = Mat("Plaster", 0xE9DDC0);
             roof = Mat("Roof", 0xB5532F); teal = Mat("Teal", 0x4F7F7A); cream = Mat("Cream", 0xF8F0DB);
             wool = Mat("Wool", 0xF2EBDA); dark = Mat("Dark", 0x40352D); metal = Mat("Metal", 0x9AA3A6);
-            leaves = Mat("Leaves", 0x5E8C4A); skin = Mat("Glove", 0x9A7350); sleeve = Mat("Sleeve", 0x4B6B8A);
+            leaves = Mat("Leaves", 0x5E8C4A); skin = Mat("Glove", 0x9A7350); sleeve = Mat("Sleeve", 0x4B6B8A); shorn = Mat("Shorn", 0xE2BFA4);
         }
 
         static Material Mat(string name, int rgb)
@@ -270,6 +281,7 @@ namespace Strigal.EditorTools
             station.leaf.center = new Vector3(0, 0.8f, 0.73f);
             station.leaf.size = new Vector3(0.1f, 1.6f, 1.46f);
             station.doorway = new Bounds(new Vector3(-5.7f, 1, 4), new Vector3(2.3f, 2, 2.2f));
+            station.herd = herd;
             Box("SignPost", t, new Vector3(-4.95f, 1.1f, 5.6f), new Vector3(0.12f, 2.2f, 0.12f), darkWood, false);
             Sign(t, StationIds.Pen, new Vector3(-4.85f, 1.95f, 5.6f), -90, new Vector2(1.3f, 0.42f));
 
@@ -277,11 +289,22 @@ namespace Strigal.EditorTools
             Sheep(t, new Vector3(-8.4f, 0, 2.2f), -40); Sheep(t, new Vector3(-8.2f, 0, 5.9f), 160);
         }
 
-        /// <summary>Неподвижная овца-заглушка из примитивов. Логика стада появится в M2.</summary>
+        /// <summary>
+        /// Временная овца из примитивов. Для SHEEP-01 заменить детей Model, оставив Fleece в центре туловища (y = 0,62 м)
+        /// и подогнав Fleece.Radii под новое тело.
+        /// </summary>
         static void Sheep(Transform parent, Vector3 pos, float yaw)
         {
-            var t = Group("SheepPlaceholder", parent, pos, yaw);
-            Shape("Body", blob, t, new Vector3(0, 0.62f, 0), new Vector3(0.72f, 0.68f, 1.05f), wool);
+            var actor = Group("Sheep", parent, pos, yaw).gameObject.AddComponent<SheepActor>();
+            var t = Group("Model", actor.transform, Vector3.zero);
+            actor.herd = herd;
+            actor.model = t;
+            sheep.Add(actor);
+            Shape("Body", blob, t, new Vector3(0, 0.62f, 0), new Vector3(0.56f, 0.54f, 0.92f), shorn);
+            var fleece = Group("Fleece", t, new Vector3(0, 0.62f, 0)).gameObject.AddComponent<FleeceView>();
+            fleece.tuft = blob;
+            fleece.GetComponent<MeshRenderer>().sharedMaterial = wool;
+            actor.fleece = fleece;
             Shape("Head", blob, t, new Vector3(0, 0.80f, 0.58f), new Vector3(0.28f, 0.34f, 0.42f), dark).localRotation = Quaternion.Euler(20, 0, 0);
             Shape("Tuft", blob, t, new Vector3(0, 0.98f, 0.47f), new Vector3(0.32f, 0.2f, 0.28f), wool);
             foreach (var x in new[] { -1, 1 })
@@ -289,7 +312,8 @@ namespace Strigal.EditorTools
                 Box("Ear", t, new Vector3(0.19f * x, 0.86f, 0.5f), new Vector3(0.16f, 0.05f, 0.09f), dark, false).localRotation = Quaternion.Euler(0, 0, -20 * x);
                 foreach (var z in new[] { -0.28f, 0.28f }) Box("Leg", t, new Vector3(0.18f * x, 0.18f, z), new Vector3(0.1f, 0.36f, 0.1f), dark, false);
             }
-            Solid(t, new Vector3(0, 0.6f, 0.08f), new Vector3(0.7f, 1.2f, 1.2f));
+            Solid(actor.transform, new Vector3(0, 0.6f, 0.08f), new Vector3(0.7f, 1.2f, 1.2f));
+            actor.solid = actor.GetComponent<BoxCollider>();
         }
 
         static void Table(Transform farm)
@@ -301,16 +325,23 @@ namespace Strigal.EditorTools
             Sign(t, StationIds.Table, new Vector3(0, 2.35f, -1.62f), 0, new Vector2(2.2f, 0.42f));
 
             var table = Group("Table", t, new Vector3(0, 0.06f, 0.1f));
-            StationOn<Station>(table, StationIds.Table);
+            shearingTable = StationOn<ShearingTable>(table, StationIds.Table);
+            shearingTable.root = root;
+            var top = shearingTable.turntable = Group("Turntable", table, Vector3.zero);
+            // голова в стойке у правого торца стола
+            shearingTable.seat = Group("Seat", top, new Vector3(-0.05f, 0.55f, 0), 90);
+            Shape("Pivot", cone, table, Vector3.zero, new Vector3(0.3f, 0.5f, 0.3f), metal);
             var model = ImportTable();
-            if (model != null) ((GameObject)PrefabUtility.InstantiatePrefab(model)).transform.SetParent(table, false);
+            if (model != null) ((GameObject)PrefabUtility.InstantiatePrefab(model)).transform.SetParent(top, false);
             else
             {
                 // заглушка по размерам TABLE-01 (1,2 × 1,23 × 0,6 м)
-                Box("Top", table, new Vector3(0, 0.62f, 0), new Vector3(1.2f, 0.08f, 0.6f), wood, false);
-                foreach (var x in new[] { -0.52f, 0.52f }) Box("Leg", table, new Vector3(x, 0.29f, 0), new Vector3(0.08f, 0.58f, 0.5f), darkWood, false);
+                Box("Top", top, new Vector3(0, 0.51f, 0), new Vector3(1.2f, 0.08f, 0.6f), wood, false);
+                foreach (var x in new[] { -0.52f, 0.52f }) Box("Leg", top, new Vector3(x, 0.235f, 0), new Vector3(0.08f, 0.47f, 0.5f), darkWood, false);
             }
-            Solid(table, new Vector3(0, 0.62f, 0), new Vector3(1.2f, 1.23f, 0.6f));
+            // круглый: стол крутится, а опора под ногами игрока не должна толкать его углом
+            var round = table.gameObject.AddComponent<CapsuleCollider>();
+            round.radius = 0.68f; round.height = 3.6f; round.center = new Vector3(0, 0.9f, 0);
         }
 
         /// <summary>Цвет из FBX в URP ненадёжен (в M0 терялся), поэтому материалы модели явно связаны с нашими.</summary>
@@ -337,7 +368,7 @@ namespace Strigal.EditorTools
             Box("Pipe", t, new Vector3(1.6f, 3.8f, 0.8f), new Vector3(0.4f, 1.4f, 0.4f), metal, false);
             foreach (var x in new[] { -1.9f, 1.9f }) Box("Stripe", t, new Vector3(x, 1.5f, -1.62f), new Vector3(0.14f, 3f, 0.05f), cream, false);
             var counter = Group("Counter", t, new Vector3(0, 0, -1.95f));
-            StationOn<Station>(counter, StationIds.Intake);
+            StationOn<IntakeCounter>(counter, StationIds.Intake).root = root;
             Box("Body", counter, new Vector3(0, 0.45f, 0), new Vector3(2.4f, 0.9f, 0.6f), metal, false);
             Box("Top", counter, new Vector3(0, 0.95f, 0), new Vector3(2.6f, 0.1f, 0.75f), cream, false);
             Solid(counter, new Vector3(0, 1.05f, 0.05f), new Vector3(2.6f, 2.1f, 0.7f));
@@ -355,7 +386,7 @@ namespace Strigal.EditorTools
             for (var i = 0; i < 6; i++)
                 Box("Awning", t, new Vector3(-1.25f + i * 0.5f, 2.13f, -1.85f), new Vector3(0.5f, 0.06f, 0.9f), i % 2 == 0 ? roof : cream, false).localRotation = Quaternion.Euler(-18, 0, 0);
             var counter = Group("Counter", t, new Vector3(0, 0, -1.85f));
-            StationOn<Station>(counter, StationIds.Shop);
+            StationOn<ShopCounter>(counter, StationIds.Shop).root = root;
             Box("Body", counter, new Vector3(0, 0.45f, 0), new Vector3(2.8f, 0.9f, 0.5f), wood, false);
             Box("Top", counter, new Vector3(0, 0.95f, 0), new Vector3(3f, 0.1f, 0.7f), darkWood, false);
             Solid(counter, new Vector3(0, 1f, 0.05f), new Vector3(3f, 2f, 0.7f));
@@ -410,15 +441,20 @@ namespace Strigal.EditorTools
             camera.clearFlags = CameraClearFlags.SolidColor;
             camera.backgroundColor = RenderSettings.fogColor;
             player.head = cam.transform;
-            Hand(cam.transform);
+            var hand = Hand(cam.transform);
+            herd.session = session; herd.player = player;
+            foreach (var gate in Object.FindObjectsByType<PenGate>(FindObjectsSortMode.None)) gate.visitor = player;
 
             var interactor = go.AddComponent<Interactor>();
             interactor.root = root; interactor.session = session; interactor.player = player;
+            var shear = go.AddComponent<ShearController>();
+            shear.root = root; shear.session = session; shear.player = player; shear.interactor = interactor; shear.herd = herd;
+            shear.hand = hand; shear.tuftMesh = blob; shear.tuftMaterial = wool;
             var hud = new GameObject("Hud").AddComponent<Hud>();
             hud.root = root; hud.session = session; hud.player = player; hud.interactor = interactor; hud.font = font;
 
             var probe = hud.gameObject.AddComponent<SmokeProbe>();
-            probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud;
+            probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud; probe.herd = herd; probe.shear = shear;
             var views = new GameObject("Viewpoints").transform;
             Transform View(string name, Vector3 pos, float yaw, float pitch)
             {
@@ -435,7 +471,7 @@ namespace Strigal.EditorTools
         }
 
         /// <summary>Временная рука в перчатке с овечьими ножницами. Без коллайдеров и теней.</summary>
-        static void Hand(Transform head)
+        static Transform Hand(Transform head)
         {
             var t = Group("HandPlaceholder", head, new Vector3(0.25f, -0.25f, 0.5f));
             t.localScale = Vector3.one * 0.72f;
@@ -450,6 +486,7 @@ namespace Strigal.EditorTools
                 Box("Blade", t, new Vector3(0.014f * s, 0.03f, 0.22f), new Vector3(0.006f, 0.034f, 0.18f), metal, false).localRotation = Quaternion.Euler(0, -7 * s, 0);
             }
             foreach (var r in t.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            return t;
         }
     }
 }

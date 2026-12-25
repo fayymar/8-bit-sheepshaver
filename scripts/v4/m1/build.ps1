@@ -1,7 +1,7 @@
 # Сборка и проверка одной платформы: build.ps1 -Target win|web. Каждый запуск создаёт новую папку, ничего не удаляет.
 param(
     [Parameter(Mandatory)][ValidateSet('win', 'web')][string]$Target,
-    [string]$BuildRoot = 'D:\games\sheep_shaver\builds\m1'
+    [string]$BuildRoot = 'D:\games\sheep_shaver\builds\m2'
 )
 $ErrorActionPreference = 'Stop'
 $version = '6000.3.30f1'
@@ -22,7 +22,7 @@ Get-Content "$dir\evidence\build_$Target.txt"
 
 $files = @(Get-ChildItem "$dir\$Target" -Recurse -File -ErrorAction SilentlyContinue)
 $changes = @(git -C $repo status --porcelain --untracked-files=all)
-@("target=$Target", "unity=$version", "urp=17.3.0", "balance=m1-stub", "schema=1", "commit=$(git -C $repo rev-parse HEAD)", "uncommitted_files=$($changes.Count)",
+@("target=$Target", "unity=$version", "urp=17.3.0", "balance=$(( Get-Content "$repo\unity\Assets\Strigal\Data\Resources\balance.json" -Raw | ConvertFrom-Json).balanceVersion)", "schema=2", "commit=$(git -C $repo rev-parse HEAD)", "uncommitted_files=$($changes.Count)",
     "build_exit=$code", "build_seconds=$seconds", "files=$($files.Count)", "bytes=$(($files | Measure-Object Length -Sum).Sum)", '') +
     ($files | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)  $($_.Length)  $($_.FullName.Substring($dir.Length + 1))" }) |
     Set-Content "$dir\manifest.txt" -Encoding utf8
@@ -32,12 +32,12 @@ if ($Target -eq 'win') {
     $p = Start-Process "$dir\win\Strigal.exe" -PassThru -ArgumentList @('-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720',
         '-strigalSmoke', "`"$dir\evidence`"", '-logFile', "`"$dir\logs\run_win.log`"")
     $null = $p.Handle
-    if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host 'RUN FAIL: timeout'; exit 1 }
+    if (-not $p.WaitForExit(900000)) { $p.Kill(); Write-Host 'RUN FAIL: timeout'; exit 1 }
     Select-String -Path "$dir\logs\run_win.log" -Pattern $pattern | ForEach-Object { $_.Line } | Set-Content "$dir\evidence\run_win.txt" -Encoding utf8
     $text = Get-Content "$dir\evidence\run_win.txt" -Raw
     $text
     $ok = $p.ExitCode -eq 0 -and $text -match "SMOKE_START unity=$([regex]::Escape($version)) platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset " -and
-        $text -match 'SMOKE_OK' -and $text -match 'SMOKE_FONT .* missing=0' -and $text -notmatch 'Exception:'
+        $text -match 'SMOKE_OK' -and $text -match 'SMOKE_CYCLE PASS' -and $text -match 'SMOKE_FONT .* missing=0' -and $text -notmatch 'Exception:'
     foreach ($v in @{ pen = 'pen_main'; table = 'table_manual_1'; intake = 'intake_ak45'; shop = 'shop_main' }.GetEnumerator()) {
         if ($text -notmatch "SMOKE_VIEW $($v.Key) .*target=$($v.Value)") { $ok = $false; Write-Host "FAIL view $($v.Key)" }
     }

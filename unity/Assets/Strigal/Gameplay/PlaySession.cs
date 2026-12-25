@@ -24,6 +24,10 @@ namespace Strigal.Gameplay
         public InputAction Move { get; private set; }
         public InputAction Look { get; private set; }
         public InputAction Interact { get; private set; }
+        public InputAction Shear { get; private set; }
+        public InputAction Rotate { get; private set; }
+        public InputAction RotateStep { get; private set; }
+        public InputAction Release { get; private set; }
         InputActionMap player;
         InputAction pause;
         float requestedAt;
@@ -36,6 +40,11 @@ namespace Strigal.Gameplay
                 .With("Left", "<Keyboard>/a").With("Right", "<Keyboard>/d");
             Look = player.AddAction("Look", InputActionType.PassThrough, "<Mouse>/delta");
             Interact = player.AddAction("Interact", InputActionType.Button, "<Keyboard>/e");
+            Shear = player.AddAction("Shear", InputActionType.Button, "<Mouse>/leftButton");
+            RotateStep = player.AddAction("RotateStep", InputActionType.PassThrough, "<Mouse>/scroll/y");
+            Rotate = player.AddAction("Rotate", InputActionType.Value);
+            Rotate.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/z").With("Positive", "<Keyboard>/x");
+            Release = player.AddAction("Release", InputActionType.Button, "<Keyboard>/q");
             pause = player.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
         }
 

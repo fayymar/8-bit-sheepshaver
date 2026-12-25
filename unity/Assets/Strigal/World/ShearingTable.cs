@@ -1,0 +1,41 @@
+using Strigal.Core;
+using Strigal.Gameplay;
+using UnityEngine;
+
+namespace Strigal.World
+{
+    /// <summary>Поворотный стол: принимает овцу с поводка и крутится вместе с ней.</summary>
+    public sealed class ShearingTable : Station
+    {
+        const float StepDegrees = 30f, HeldDegreesPerSecond = 110f, SpinDegreesPerSecond = 240f;
+
+        public GameRoot root;
+        [Tooltip("Вращается: модель стола и место овцы")] public Transform turntable;
+        public Transform seat;
+        float target, angle;
+
+        public override string PromptKey => Key(root.Farm.OnTable != null ? "shear" : root.Farm.Led != null ? "place" : "prompt");
+        public override bool PromptIsAction => root.Farm.OnTable == null;
+
+        public override string Use(PlayerController player)
+        {
+            var led = root.Farm.Led;
+            if (root.Farm.OnTable != null) return Key(led != null ? "occupied" : "hint");
+            if (led == null) return Key("used");
+            if (!root.Farm.TryPlace()) return Key("wait");
+            root.Save();
+            return Key("placed");
+        }
+
+        /// <param name="notches">Щелчки колеса: знак — направление.</param>
+        /// <param name="held">Удержание Z/X: −1…1.</param>
+        public void Turn(int notches, float held, float dt)
+        {
+            // не копить поворот от быстрого тачпада
+            if (Mathf.Abs(target + notches * StepDegrees - angle) <= StepDegrees * 3) target += notches * StepDegrees;
+            if (held != 0) target = angle + held * HeldDegreesPerSecond * dt;
+            angle = Mathf.MoveTowards(angle, target, SpinDegreesPerSecond * dt);
+            turntable.localRotation = Quaternion.Euler(0, angle, 0);
+        }
+    }
+}

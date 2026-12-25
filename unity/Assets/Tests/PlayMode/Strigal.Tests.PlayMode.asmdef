@@ -1,7 +1,7 @@
 {
   "name": "Strigal.Tests.PlayMode",
   "rootNamespace": "Strigal.Tests.PlayMode",
-  "references": ["Strigal.Core", "Strigal.Gameplay", "Strigal.World", "Strigal.UI", "Unity.InputSystem", "Unity.InputSystem.TestFramework", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["Strigal.Core", "Strigal.Economy", "Strigal.Gameplay", "Strigal.World", "Strigal.UI", "Unity.InputSystem", "Unity.InputSystem.TestFramework", "UnityEngine.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "autoReferenced": true,
   "noEngineReferences": false,
   "overrideReferences": true,

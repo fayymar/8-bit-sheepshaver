@@ -75,7 +75,7 @@ namespace Strigal.Tests.EditMode
 
         void WriteMain(string text) { Directory.CreateDirectory(dir); File.WriteAllText(saves.MainPath, text); }
         static SaveData Coins(long n) => new SaveData { Coins = n };
-        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
+        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 3");
 
         [Test] public void RoundTrip_LargeNumbersAreExact()
         {
@@ -91,14 +91,40 @@ namespace Strigal.Tests.EditMode
             CollectionAssert.AreEqual(new[] { StationIds.Pen }, r.Data.StationsUsed);
         }
 
-        [Test] public void FixtureV1_LoadsAndReencodesIdentically()
+        [Test] public void FixtureV1_MigratesWithoutLoss()
         {
-            var text = File.ReadAllText(Fixture).Replace("\r\n", "\n");
-            var d = SaveCodec.Decode(text);
+            var d = SaveCodec.Decode(File.ReadAllText(Fixture));
             Assert.AreEqual(9007199254740993, d.Coins);
             Assert.AreEqual(long.MaxValue, d.CreditedGrams);
             Assert.IsTrue(d.StationsUsed.Contains("unknown_future_station"));
+            Assert.AreEqual(100_000_000_000, d.FactGrams);
+            Assert.AreEqual(250, d.CoinRemainderMilli);
+            Assert.AreEqual(0, d.BagGrams);
+            Assert.IsEmpty(d.Sheep);
+            var again = SaveCodec.Decode(SaveCodec.Encode(d));
+            Assert.AreEqual((d.Coins, d.FactGrams, d.CreditedGrams, d.CoinRemainderMilli), (again.Coins, again.FactGrams, again.CreditedGrams, again.CoinRemainderMilli));
+            CollectionAssert.AreEqual(d.StationsUsed, again.StationsUsed);
+        }
+
+        [Test] public void FixtureV2_LoadsAndReencodesIdentically()
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v2.json").Replace("\r\n", "\n");
+            var d = SaveCodec.Decode(text);
+            Assert.AreEqual(3210, d.BagGrams);
+            Assert.AreEqual(5, d.Sheep.Count);
+            Assert.AreEqual(1210, d.Sheep[1].GramsTaken);
             Assert.AreEqual(text, SaveCodec.Encode(d));
+        }
+
+        [TestCase("\"state\": \"OnStation\"", "\"state\": \"Flying\"", TestName = "CorruptV2_State")]
+        [TestCase("\"id\": \"sheep_002\"", "\"id\": \"sheep_001\"", TestName = "CorruptV2_DuplicateSheep")]
+        [TestCase("\"owner\": \"table_manual_1\"", "\"owner\": \"\"", TestName = "CorruptV2_NoOwner")]
+        [TestCase("\"bagGrams\": 3210", "\"bagGrams\": -1", TestName = "CorruptV2_Bag")]
+        public void CorruptV2_IsRejected(string from, string to)
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v2.json");
+            StringAssert.Contains(from, text);
+            Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)));
         }
 
         [Test] public void MissingSave_IsReported() => Assert.AreEqual(SaveState.Missing, saves.Load().State);

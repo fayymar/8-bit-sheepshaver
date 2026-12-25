@@ -1,0 +1,15 @@
+{
+  "balanceVersion": "m2-candidate-1",
+  "status": "CANDIDATE",
+  "sheepCount": 5,
+  "sheepYieldGrams": 2000,
+  "regrowMs": 75000,
+  "completionPermille": 960,
+  "shearUnitsPerSecond": 1800,
+  "shearRadiusMm": 150,
+  "bagCapacityGrams": 5000,
+  "priceCoinsPerKg": 10,
+  "creditFactor": 1,
+  "sharpShearsCostCoins": 40,
+  "sharpShearsBonusPercent": 25
+}

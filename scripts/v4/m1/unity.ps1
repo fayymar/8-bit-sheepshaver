@@ -6,7 +6,7 @@ param(
     [ValidateSet('EditMode', 'PlayMode')][string]$Tests,
     [string]$Filter,
     [Parameter(Mandatory)][string]$Log,
-    [string]$LogDir = 'D:\games\sheep_shaver\builds\m1\_logs'
+    [string]$LogDir = 'D:\games\sheep_shaver\builds\m2\_logs'
 )
 $version = '6000.3.30f1'
 $unity = "C:\Program Files\Unity\Hub\Editor\$version\Editor\Unity.exe"

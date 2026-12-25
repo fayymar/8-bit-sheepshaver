@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
 using Strigal.Core;
+using Strigal.Economy;
 using UnityEngine;
 
 namespace Strigal.Gameplay
@@ -18,11 +20,15 @@ namespace Strigal.Gameplay
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
         public SaveData Data { get; private set; }
+        public Farm Farm { get; private set; }
         /// <summary>Ключ строки о состоянии сейва.</summary>
         public string SaveStatusKey { get; private set; }
         public bool SaveProtected { get; private set; }
         public float Sensitivity { get; private set; }
+        const float MinSaveInterval = 2f;
         SaveService saves;
+        float lastSave = float.NegativeInfinity;
+        bool saveWanted;
 
         void Awake()
         {
@@ -31,7 +37,8 @@ namespace Strigal.Gameplay
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), MinSensitivity, MaxSensitivity);
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
             Load();
-            Bus.Subscribe<StationUsed>(e => { if (Data.StationsUsed.Add(e.StationId)) Save(); });
+            Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text));
+            Bus.Subscribe<StationUsed>(e => { if (StationIds.All.Contains(e.StationId) && Data.StationsUsed.Add(e.StationId)) Save(); });
         }
 
         void Load()
@@ -53,8 +60,16 @@ namespace Strigal.Gameplay
             }
         }
 
+        /// <summary>Сохранить вскоре: частые события вроде коротких срезов собираются в одну запись.</summary>
+        public void SaveSoon() => saveWanted = true;
+
+        void Update() { if (saveWanted && Time.unscaledTime - lastSave >= MinSaveInterval) Save(); }
+        void OnApplicationQuit() => Save();
+
         public void Save()
         {
+            saveWanted = false;
+            lastSave = Time.unscaledTime;
             if (SaveProtected) return;
             try
             {

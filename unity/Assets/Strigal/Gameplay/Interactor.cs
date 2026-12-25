@@ -22,7 +22,10 @@ namespace Strigal.Gameplay
             if (Physics.Raycast(head.position, head.forward, out var hit, player.tuning.reach, Mask, QueryTriggerInteraction.Collide))
                 Target = hit.collider.GetComponentInParent<Station>();
             if (Target != null && session.Interact.WasPressedThisFrame())
-                root.Bus.Publish(new StationUsed(Target.stationId, Target.Use(player)));
+            {
+                var key = Target.Use(player);
+                root.Bus.Publish(new StationUsed(Target.stationId, key, Target.MessageArgs));
+            }
         }
     }
 }

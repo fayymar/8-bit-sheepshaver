@@ -31,7 +31,14 @@ namespace Strigal.Core
     public readonly struct StationUsed
     {
         public readonly string StationId, MessageKey;
-        public StationUsed(string stationId, string messageKey) { StationId = stationId; MessageKey = messageKey; }
+        public readonly object[] Args;
+        public StationUsed(string stationId, string messageKey, object[] args = null) { StationId = stationId; MessageKey = messageKey; Args = args; }
+    }
+    /// <summary>Короткое сообщение игроку.</summary>
+    public readonly struct Notice
+    {
+        public readonly string MessageKey;
+        public Notice(string messageKey) { MessageKey = messageKey; }
     }
     public readonly struct LanguageChanged { }
     public readonly struct SaveStateChanged { }
