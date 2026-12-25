@@ -20,6 +20,8 @@ namespace Strigal.Core
         public long RegrowMsLeft;
         /// <summary>Сколько граммов с этого руна уже начислено.</summary>
         public long GramsTaken;
+        /// <summary>Шерсть золотая: выпала при отрастании и держится, пока овцу не достригут.</summary>
+        public bool Golden;
         /// <summary>Остаток шерсти по сегментам, 0…1000.</summary>
         public readonly int[] Wool = new int[WoolSegments];
 
@@ -31,6 +33,7 @@ namespace Strigal.Core
             Owner = "";
             RegrowMsLeft = 0;
             GramsTaken = 0;
+            Golden = false;
             for (var i = 0; i < Wool.Length; i++) Wool[i] = FullSegment;
         }
     }
@@ -39,12 +42,13 @@ namespace Strigal.Core
     /// Схема 1 (M1): деньги, масса, точки. Схема 2 (M2): добавлены мешок, стадо и список улучшений.
     /// Схема 3 (M3): вместо списка — уровни общих улучшений, купленные и выбранный инструмент; «Острые ножницы» стали первым уровнем скорости.
     /// Схема 4 (M4): число выполненных планов и уровни остальных улучшений.
+    /// Схема 5 (M7): золотые овцы, их случайный ряд и имя собаки.
     /// Недостающее заполняется:
     /// при чтении схемы 1 они пустые, стадо создаёт Farm. Планы по старому зачёту догоняет Farm.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 4;
+        public const int CurrentSchema = 5, DogNameMax = 12;
 
         public string BalanceVersion = "none";
         public long Coins;
@@ -62,6 +66,12 @@ namespace Strigal.Core
         public long PlansCompleted;
         /// <summary>Купленные уровни улучшений, кроме инструментов, скорости и ширины. Нулевых уровней здесь нет.</summary>
         public readonly SortedDictionary<string, long> Upgrades = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        /// <summary>Состояние случайного ряда золота. Хранится в сейве: перезагрузка не даёт новой попытки.</summary>
+        public long GoldRandom = 1;
+        /// <summary>Сколько золотых овец появилось за игру. Первая гарантирована.</summary>
+        public long GoldenSeen;
+        /// <summary>Имя собаки; пусто — имя по умолчанию на языке игры.</summary>
+        public string DogName = "";
         public readonly List<SheepRecord> Sheep = new List<SheepRecord>();
     }
 
@@ -91,6 +101,9 @@ namespace Strigal.Core
                 ["selectedTool"] = d.SelectedTool,
                 ["plansCompleted"] = d.PlansCompleted,
                 ["upgrades"] = d.Upgrades.ToDictionary(x => x.Key, x => (object)x.Value),
+                ["goldRandom"] = d.GoldRandom,
+                ["goldenSeen"] = d.GoldenSeen,
+                ["dogName"] = d.DogName,
                 ["sheep"] = d.Sheep.Select(s => (object)new Dictionary<string, object>
                 {
                     ["id"] = s.Id,
@@ -98,6 +111,7 @@ namespace Strigal.Core
                     ["owner"] = s.Owner,
                     ["regrowMsLeft"] = s.RegrowMsLeft,
                     ["gramsTaken"] = s.GramsTaken,
+                    ["golden"] = s.Golden,
                     // нетронутое руно не расписываем по сегментам
                     ["wool"] = s.Wool.All(w => w == SheepRecord.FullSegment) ? new List<object>() : s.Wool.Cast<object>().ToList(),
                 }).ToList(),
@@ -132,7 +146,7 @@ namespace Strigal.Core
                     if (old.Count > 0) throw new FormatException("save: unknown upgrade");
                 }
                 foreach (var item in Get<List<object>>(map, "sheep"))
-                    d.Sheep.Add(DecodeSheep(item as Dictionary<string, object> ?? throw new FormatException("save: bad sheep")));
+                    d.Sheep.Add(DecodeSheep(item as Dictionary<string, object> ?? throw new FormatException("save: bad sheep"), schema));
             }
             if (schema >= 3)
             {
@@ -146,11 +160,19 @@ namespace Strigal.Core
                 d.PlansCompleted = Get<long>(map, "plansCompleted");
                 foreach (var x in Get<Dictionary<string, object>>(map, "upgrades")) d.Upgrades.Add(x.Key, x.Value is long level ? level : throw new FormatException("save: bad upgrade"));
             }
+            if (schema >= 5)
+            {
+                d.GoldRandom = Get<long>(map, "goldRandom");
+                d.GoldenSeen = Get<long>(map, "goldenSeen");
+                d.DogName = Get<string>(map, "dogName");
+            }
+            // старому сейву свой ряд: иначе золото у всех выпадало бы одинаково
+            else d.GoldRandom = d.FactGrams * 31 + d.Coins + 1;
             Validate(d);
             return d;
         }
 
-        static SheepRecord DecodeSheep(Dictionary<string, object> map)
+        static SheepRecord DecodeSheep(Dictionary<string, object> map, long schema)
         {
             var s = new SheepRecord(Get<string>(map, "id"));
             var name = Get<string>(map, "state");
@@ -159,6 +181,7 @@ namespace Strigal.Core
             s.Owner = Get<string>(map, "owner");
             s.RegrowMsLeft = Get<long>(map, "regrowMsLeft");
             s.GramsTaken = Get<long>(map, "gramsTaken");
+            if (schema >= 5) s.Golden = Get<bool>(map, "golden");
             var wool = Get<List<object>>(map, "wool");
             if (wool.Count != 0 && wool.Count != s.Wool.Length) throw new FormatException("save: bad wool length");
             for (var i = 0; i < wool.Count; i++)
@@ -179,6 +202,8 @@ namespace Strigal.Core
             if (string.IsNullOrEmpty(d.BalanceVersion)) throw new FormatException("save: empty balanceVersion");
             if (d.Coins < 0 || d.FactGrams < 0 || d.CreditedGrams < 0) throw new FormatException("save: negative amount");
             if (d.SpeedLevel < 0 || d.WidthLevel < 0) throw new FormatException("save: bad upgrade level");
+            if (d.GoldenSeen < 0 || d.DogName.Length > SaveData.DogNameMax) throw new FormatException("save: bad gold or dog");
+            if (d.Sheep.Any(s => s.Golden && (s.State == SheepState.Growing || s.Owner == StationIds.Table))) throw new FormatException("save: golden sheep in a wrong place");
             if (d.PlansCompleted < 0) throw new FormatException("save: bad plan");
             if (d.Upgrades.Any(x => x.Value < 1 || x.Key == UpgradeIds.ShearSpeed || x.Key == UpgradeIds.ShearWidth || !UpgradeIds.All.Contains(x.Key))) throw new FormatException("save: bad upgrades");
             if (d.Tools.Any(t => !ToolIds.All.Contains(t)) || !d.Tools.Contains(d.SelectedTool)) throw new FormatException("save: bad tools");

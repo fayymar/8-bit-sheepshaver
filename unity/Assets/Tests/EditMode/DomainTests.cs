@@ -75,7 +75,15 @@ namespace Strigal.Tests.EditMode
 
         void WriteMain(string text) { Directory.CreateDirectory(dir); File.WriteAllText(saves.MainPath, text); }
         static SaveData Coins(long n) => new SaveData { Coins = n };
-        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": 5");
+        static string NewerJson() => File.ReadAllText(Fixture).Replace("\"schemaVersion\": 1", "\"schemaVersion\": " + (SaveData.CurrentSchema + 1));
+        /// <summary>Запись в текущей схеме без полей, которых не было в схеме version: сравнение со старым файлом до знака.</summary>
+        static string As(int version, SaveData d)
+        {
+            var text = SaveCodec.Encode(d).Replace("\"schemaVersion\": " + SaveData.CurrentSchema, "\"schemaVersion\": " + version);
+            if (version < 5) text = System.Text.RegularExpressions.Regex.Replace(text, "\n +\"(goldRandom|goldenSeen|dogName|golden)\": [^\n]*", "");
+            if (version < 4) text = text.Replace("  \"plansCompleted\": 0,\n  \"upgrades\": {},\n", "");
+            return text;
+        }
 
         [Test] public void RoundTrip_LargeNumbersAreExact()
         {
@@ -126,18 +134,33 @@ namespace Strigal.Tests.EditMode
             Assert.AreEqual((2L, 1L, ToolIds.Electric), (d.SpeedLevel, d.WidthLevel, d.SelectedTool));
             Assert.AreEqual(3, d.Tools.Count);
             Assert.AreEqual((0L, 0), (d.PlansCompleted, d.Upgrades.Count));
-            // кроме новой схемы и двух новых полей ничего не изменилось
-            Assert.AreEqual(text, SaveCodec.Encode(d).Replace("\"schemaVersion\": 4", "\"schemaVersion\": 3").Replace("  \"plansCompleted\": 0,\n  \"upgrades\": {},\n", ""));
+            // кроме новой схемы и новых полей ничего не изменилось
+            Assert.AreEqual(text, As(3, d));
         }
 
-        [Test] public void FixtureV4_LoadsAndReencodesIdentically()
+        [Test] public void FixtureV4_MigratesWithoutGold()
         {
             var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v4.json").Replace("\r\n", "\n");
             var d = SaveCodec.Decode(text);
             Assert.AreEqual((1L, 2L, 1L), (d.PlansCompleted, d.Upgrades[UpgradeIds.Bag], d.Upgrades[UpgradeIds.Pasture]));
-            Assert.AreEqual(text, SaveCodec.Encode(d));
+            Assert.AreEqual(text, As(4, d));
+            Assert.IsTrue(d.Sheep.All(s => !s.Golden) && d.GoldenSeen == 0 && d.DogName == "" && d.GoldRandom != 0);
             foreach (var (from, to) in new[] { ("\"bag\": 2", "\"bag\": 0"), ("\"bag\": 2", "\"laser\": 2"), ("\"plansCompleted\": 1", "\"plansCompleted\": -1"), ("\"bag\": 2", "\"shear_speed\": 2") })
                 Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)), to);
+        }
+
+        [Test] public void FixtureV5_LoadsAndReencodesIdentically()
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v5.json").Replace("\r\n", "\n");
+            var d = SaveCodec.Decode(text);
+            Assert.AreEqual((3L, "Бобик"), (d.GoldenSeen, d.DogName));
+            Assert.AreEqual((true, 12000L, StationIds.GoldTable), (d.Sheep[4].Golden, d.Sheep[4].GramsTaken, d.Sheep[4].Owner));
+            Assert.AreEqual(text, SaveCodec.Encode(d));
+            foreach (var (from, to) in new[] { ("\"goldenSeen\": 3", "\"goldenSeen\": -1"), ("\"dogName\": \"Бобик\"", "\"dogName\": \"Бобик Бобик Бобик\""), ("\"golden\": true", "\"golden\": 1"), ("\"owner\": \"table_gold\"", "\"owner\": \"table_manual_1\"") })
+            {
+                StringAssert.Contains(from, text);
+                Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace(from, to)), to);
+            }
         }
 
         [TestCase("\"selectedTool\": \"clipper_electric\"", "\"selectedTool\": \"clipper_pro\"", TestName = "CorruptV3_SelectedNotOwned")]

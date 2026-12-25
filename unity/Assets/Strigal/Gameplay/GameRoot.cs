@@ -27,7 +27,10 @@ namespace Strigal.Gameplay
         /// <summary>Проверка большого стада: столько овец сразу. Аргумент -strigalHerd N или ?herd=N, сейв игрока не читается и не меняется.</summary>
         public static int? HerdTestOverride;
         public int HerdTest { get; private set; }
-        public bool Sandbox => ToolTest || HerdTest > 0;
+        /// <summary>Проверка золота: три инструмента, собака с подачей и две золотые овцы. Аргумент -strigalGold или ?gold=1.</summary>
+        public static bool? GoldTestOverride;
+        public bool GoldTest { get; private set; }
+        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest;
 
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
@@ -49,11 +52,14 @@ namespace Strigal.Gameplay
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), MinSensitivity, MaxSensitivity);
             ToolTest = ToolTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalTools") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("tools=1")));
+            GoldTest = GoldTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalGold") >= 0
+                || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("gold=1")));
             HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
-            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else Load();
+            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else Load();
             Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text, ToolTest));
             if (HerdTest > 0) MixHerd();
+            if (GoldTest) { Data.Sheep[1].Golden = Data.Sheep[3].Golden = true; Data.GoldenSeen = 2; }
             Bus.Subscribe<StationUsed>(e => { if (StationIds.All.Contains(e.StationId) && Data.StationsUsed.Add(e.StationId)) Save(); });
         }
 
@@ -83,6 +89,16 @@ namespace Strigal.Gameplay
             SetStatus("save.test");
         }
 
+        void StartGoldTest()
+        {
+            Data = new SaveData { Coins = 1000, PlansCompleted = 2, GoldRandom = DateTime.Now.Ticks };
+            foreach (var id in ToolIds.All.Take(3)) Data.Tools.Add(id);
+            Data.SelectedTool = ToolIds.Electric;
+            foreach (var id in new[] { UpgradeIds.Dog, UpgradeIds.DogTraining, UpgradeIds.DogDelivery }) Data.Upgrades[id] = 1;
+            Data.Upgrades[UpgradeIds.Bag] = 3;
+            SetStatus("save.test");
+        }
+
         /// <summary>Половина стада растёт, каждая со своего места: так стадо выглядит в работе.</summary>
         void MixHerd()
         {
@@ -99,7 +115,7 @@ namespace Strigal.Gameplay
             try
             {
                 var r = saves.Load();
-                Data = r.Data ?? new SaveData();
+                Data = r.Data ?? new SaveData { GoldRandom = DateTime.Now.Ticks };
                 SaveProtected = r.Protected;
                 SetStatus("save." + r.State);
             }

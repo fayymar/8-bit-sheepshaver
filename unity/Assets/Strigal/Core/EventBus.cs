@@ -38,7 +38,8 @@ namespace Strigal.Core
     public readonly struct Notice
     {
         public readonly string MessageKey;
-        public Notice(string messageKey) { MessageKey = messageKey; }
+        public readonly object[] Args;
+        public Notice(string messageKey, object[] args = null) { MessageKey = messageKey; Args = args; }
     }
     public readonly struct LanguageChanged { }
     public readonly struct SaveStateChanged { }

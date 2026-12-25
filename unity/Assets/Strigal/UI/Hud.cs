@@ -4,6 +4,7 @@ using System.Linq;
 using Strigal.Core;
 using Strigal.Economy;
 using Strigal.Gameplay;
+using Strigal.World;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -45,7 +46,7 @@ namespace Strigal.UI
             subscriptions.Add(root.Bus.Subscribe<LanguageChanged>(_ => Refresh()));
             subscriptions.Add(root.Bus.Subscribe<SaveStateChanged>(_ => Refresh()));
             subscriptions.Add(root.Bus.Subscribe<StationUsed>(e => Say(e.MessageKey, e.Args)));
-            subscriptions.Add(root.Bus.Subscribe<Notice>(e => Say(e.MessageKey, null)));
+            subscriptions.Add(root.Bus.Subscribe<Notice>(e => Say(e.MessageKey, e.Args)));
             session.Changed += Refresh;
             Refresh();
         }
@@ -81,6 +82,7 @@ namespace Strigal.UI
             herd.text = root.Text.Format("hud.herd", ready, farm.State.Sheep.Count);
             if (ready == 0 && farm.Count(SheepState.Growing) > 0)
                 herd.text += "\n" + root.Text.Format("hud.next", (farm.State.Sheep.Where(s => s.State == SheepState.Growing).Min(s => s.RegrowMsLeft) + 999) / 1000);
+            if (farm.GoldenWaiting > 0) herd.text += "\n" + root.Text.Format("hud.gold", farm.GoldenWaiting);
             for (var i = 0; i < slotBoxes.Length; i++)
             {
                 var tool = farm.Balance.Tools[i];
@@ -90,7 +92,7 @@ namespace Strigal.UI
             }
             testBox.gameObject.SetActive(root.ToolTest);
             testLabel.text = root.Text["hud.test"];
-            var sheep = farm.OnTable;
+            var sheep = interactor.Target is ShearingTable table ? farm.On(table.stationId) : farm.OnTable;
             shornBox.SetActive(sheep != null);
             if (sheep == null) return;
             var part = Farm.ShornPermille(sheep);

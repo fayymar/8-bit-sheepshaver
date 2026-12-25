@@ -13,21 +13,26 @@ namespace Strigal.World
         public GameRoot root;
         [Tooltip("Вращается: модель стола и место овцы")] public Transform turntable;
         public Transform seat;
+        [Tooltip("Где останавливается тот, кто привёл овцу")] public Vector3 standing;
+        [Tooltip("Дорога овцы в загон, дальше по проходу на своё место")] public Vector3[] wayOut;
+        bool Gold => stationId == StationIds.GoldTable;
+        SheepRecord Here => root.Farm.On(stationId);
         [Tooltip("Лампа над столом: загорается после покупки")] public GameObject lamp;
         float target, angle;
 
         /// <summary>Учебная подсказка исчезает, как только игрок начал стричь.</summary>
-        public override string PromptKey => root.Farm.OnTable is SheepRecord s
+        public override string PromptKey => Here is SheepRecord s
             ? Farm.ShornPermille(s) < 50 ? Key("shear") : null
             : Key(root.Farm.Led != null ? "place" : "prompt");
-        public override bool PromptIsAction => root.Farm.OnTable == null;
+        public override bool PromptIsAction => Here == null;
 
         public override string Use(PlayerController player)
         {
             var led = root.Farm.Led;
-            if (root.Farm.OnTable != null) return Key(led != null ? "occupied" : "hint");
+            if (Here != null) return Key(led != null ? "occupied" : "hint");
             if (led == null) return Key("used");
-            if (!root.Farm.TryPlace()) return Key("wait");
+            if (led.Golden != Gold) return Gold ? "gold.only_gold" : "gold.other_table";
+            if (!root.Farm.TryPlace(stationId)) return Key("wait");
             root.Save();
             return Key("placed");
         }

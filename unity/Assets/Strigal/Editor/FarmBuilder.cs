@@ -22,7 +22,7 @@ namespace Strigal.EditorTools
         const string Generated = "Assets/Strigal/Art/Generated/";
         const string TableModel = "Assets/Strigal/Art/TABLE-01/TABLE-01.fbx";
 
-        static Material grass, meadow, dirt, wood, darkWood, plaster, roof, teal, cream, wool, dark, metal, leaves, skin, sleeve, shorn;
+        static Material grass, meadow, dirt, wood, darkWood, plaster, roof, teal, cream, wool, dark, metal, leaves, skin, sleeve, shorn, goldWool;
         static Mesh cone, blob;
         static GameRoot root;
         static Font font;
@@ -49,20 +49,20 @@ namespace Strigal.EditorTools
             root = new GameObject("Game").AddComponent<GameRoot>();
             herd = root.gameObject.AddComponent<Herd>();
             herd.root = root;
-            // со стола вбок, к калитке и в загон; дальше на своё место
-            herd.wayFromTable = new[] { new Vector3(-1.3f, 0, 6.2f), new Vector3(-2.6f, 0, 4.2f), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4) };
             var farm = new GameObject("Farm").transform;
             Ground(farm);
             Pen(farm);
-            Table(farm);
+            // со стола вбок, к калитке и в загон; дальше на своё место
+            herd.table = Table(farm, StationIds.Table, new Vector3(0, 0, 7), 0, new Vector3(-1.3f, 0, 6.2f), new Vector3(-2.6f, 0, 4.2f), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4));
+            herd.goldTable = Table(farm, StationIds.GoldTable, new Vector3(-2.9f, 0, -5.4f), 180, new Vector3(-3.4f, 0, -3.2f), new Vector3(-3.4f, 0, 4), new Vector3(-5, 0, 4), new Vector3(-7, 0, 4));
+            Gold();
             Intake(farm);
             Shop(farm);
             Scenery(farm);
-            herd.table = shearingTable;
             Player();
 
             foreach (var r in farm.GetComponentsInChildren<Renderer>())
-                if (r.GetComponentInParent<PenGate>() == null && r.GetComponentInParent<SheepActor>() == null && r.GetComponentInParent<ShearingTable>() == null && !r.transform.IsChildOf(motorPost)) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
+                if (r.GetComponentInParent<PenGate>() == null && r.GetComponentInParent<SheepActor>() == null && r.GetComponentInParent<ShearingTable>() == null && !r.transform.IsChildOf(herd.goldTable.transform.parent) && !r.transform.IsChildOf(motorPost)) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
@@ -75,7 +75,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.6.0-m6";
+            PlayerSettings.bundleVersion = "0.7.0-m7";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -114,6 +114,10 @@ namespace Strigal.EditorTools
             roof = Mat("Roof", 0xB5532F); teal = Mat("Teal", 0x4F7F7A); cream = Mat("Cream", 0xF8F0DB);
             wool = Mat("Wool", 0xF2EBDA); dark = Mat("Dark", 0x40352D); metal = Mat("Metal", 0x9AA3A6);
             leaves = Mat("Leaves", 0x5E8C4A); skin = Mat("Glove", 0x9A7350); sleeve = Mat("Sleeve", 0x4B6B8A); shorn = Mat("Shorn", 0xE2BFA4);
+            goldWool = Mat("GoldWool", 0xF5B921);
+            goldWool.EnableKeyword("_EMISSION");
+            goldWool.SetColor("_EmissionColor", new Color(0.32f, 0.19f, 0.01f));
+            goldWool.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
         }
 
         static Material Mat(string name, int rgb)
@@ -327,8 +331,56 @@ namespace Strigal.EditorTools
             }
             Solid(actor.transform, new Vector3(0, 0.6f, 0.08f), new Vector3(0.7f, 1.2f, 1.2f));
             actor.solid = actor.GetComponent<BoxCollider>();
+            actor.wool = wool; actor.goldWool = goldWool;
+            actor.woolParts = t.GetComponentsInChildren<Renderer>().Where(x => x.sharedMaterial == wool).ToArray();
             Flock(t);
             actor.gameObject.SetActive(false);
+        }
+
+        static Dog dog;
+
+        /// <summary>Метки, отдельный стол, временная собака из примитивов и дороги.</summary>
+        static void Gold()
+        {
+            var signal = root.gameObject.AddComponent<GoldSignal>();
+            signal.root = root; signal.herd = herd; signal.material = goldWool; signal.mark = Save(LowPolyMeshes.Octahedron(), "Mark.asset");
+            signal.place = herd.goldTable.transform.parent.gameObject;
+            goldWool.enableInstancing = true;
+            EditorUtility.SetDirty(goldWool);
+
+            var routes = root.gameObject.AddComponent<Routes>();
+            routes.herd = herd;
+            routes.nodes = new[]
+            {
+                new Vector3(-3.4f, 0, 4), new Vector3(-3.4f, 0, 0), new Vector3(-3, 0, -2.8f), new Vector3(0, 0, 3.8f), new Vector3(0, 0, -2.5f), new Vector3(0, 0, -9),
+                new Vector3(3.6f, 0, 3.8f), new Vector3(3.6f, 0, -3), new Vector3(5.2f, 0, -7.5f), new Vector3(8, 0, 3.4f), new Vector3(11.5f, 0, 1), new Vector3(3.6f, 0, 9.5f),
+                new Vector3(0, 0, 11), new Vector3(-3.6f, 0, 9), new Vector3(12, 0, -7), new Vector3(-3.5f, 0, -9.5f), new Vector3(6.2f, 0, 1),
+            };
+
+            var t = new GameObject("Dog").transform;
+            t.position = new Vector3(1.5f, 0, -9);
+            dog = StationOn<Dog>(t, StationIds.Dog);
+            dog.root = root; dog.herd = herd; dog.routes = routes; dog.goldTable = herd.goldTable;
+            herd.dog = dog;
+            var m = dog.model = Group("Model", t, Vector3.zero);
+            Shape("Body", blob, m, new Vector3(0, 0.36f, 0), new Vector3(0.3f, 0.3f, 0.62f), wood);
+            Shape("Chest", blob, m, new Vector3(0, 0.38f, 0.2f), new Vector3(0.3f, 0.34f, 0.3f), cream);
+            Shape("Head", blob, m, new Vector3(0, 0.58f, 0.36f), new Vector3(0.25f, 0.25f, 0.28f), wood);
+            Shape("Muzzle", blob, m, new Vector3(0, 0.54f, 0.5f), new Vector3(0.13f, 0.12f, 0.2f), cream);
+            Box("Nose", m, new Vector3(0, 0.57f, 0.6f), new Vector3(0.05f, 0.04f, 0.03f), dark, false);
+            foreach (var x in new[] { -1, 1 })
+            {
+                Box("Eye", m, new Vector3(0.07f * x, 0.62f, 0.47f), new Vector3(0.03f, 0.04f, 0.02f), dark, false);
+                Box("Ear", m, new Vector3(0.12f * x, 0.66f, 0.32f), new Vector3(0.05f, 0.16f, 0.1f), darkWood, false).localRotation = Quaternion.Euler(0, 0, 22 * x);
+                foreach (var z in new[] { -0.2f, 0.2f }) Box("Leg", m, new Vector3(0.09f * x, 0.12f, z), new Vector3(0.07f, 0.25f, 0.07f), wood, false);
+            }
+            Box("Collar", m, new Vector3(0, 0.47f, 0.29f), new Vector3(0.2f, 0.05f, 0.2f), teal, false);
+            dog.tail = Group("Tail", m, new Vector3(0, 0.42f, -0.28f));
+            Box("TailTip", dog.tail, new Vector3(0, 0, -0.13f), new Vector3(0.05f, 0.05f, 0.28f), darkWood, false);
+            var touch = t.gameObject.AddComponent<BoxCollider>();
+            touch.isTrigger = true; touch.enabled = false; touch.center = new Vector3(0, 0.4f, 0.1f); touch.size = new Vector3(0.5f, 0.75f, 0.95f);
+            dog.touch = touch;
+            m.gameObject.SetActive(false);
         }
 
         /// <summary>Дальняя овца из тех же частей: туловище с подмешами по материалам и грубое руно.</summary>
@@ -352,27 +404,32 @@ namespace Strigal.EditorTools
             });
             far.body = Save(Merge(bySkin, false), "FarSheep.asset");
             far.bodyMaterials = materials;
+            // плоский клочок: вытянутый наружу издали выглядит колючкой
             var tuft = LowPolyMeshes.Octahedron();
             far.wool = Save(Merge(Enumerable.Range(0, SheepRecord.WoolSegments).Select(i => new CombineInstance
             {
                 mesh = tuft,
-                transform = Matrix4x4.TRS(FleeceView.ToUnity(Fleece.Position(i) * 0.93f), Quaternion.LookRotation(FleeceView.ToUnity(Fleece.Normal(i)), Vector3.up) * Quaternion.Euler(0, 0, i * 67), Vector3.one * 0.27f),
+                transform = Matrix4x4.TRS(FleeceView.ToUnity(Fleece.Position(i) * 0.93f), Quaternion.LookRotation(FleeceView.ToUnity(Fleece.Normal(i)), Vector3.up) * Quaternion.Euler(0, 0, i * 67), new Vector3(0.36f, 0.36f, 0.15f)),
             }), true), "FarFleece.asset");
-            far.woolMaterial = wool;
+            far.woolMaterial = wool; far.goldMaterial = goldWool;
             foreach (var m in materials) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
         }
 
-        static void Table(Transform farm)
+        /// <summary>Навес со столом. Золотой стол отличается цветом столбов и крыши.</summary>
+        static ShearingTable Table(Transform farm, string id, Vector3 at, float yaw, params Vector3[] wayOut)
         {
-            var t = Group("ShearingPlace", farm, new Vector3(0, 0, 7));
+            var gold = id == StationIds.GoldTable;
+            var t = Group(gold ? "GoldPlace" : "ShearingPlace", farm, at, yaw);
             Box("Deck", t, new Vector3(0, 0.03f, 0), new Vector3(4.4f, 0.06f, 3.4f), wood);
-            foreach (var x in new[] { -2f, 2f }) foreach (var z in new[] { -1.5f, 1.5f }) Box("Post", t, new Vector3(x, 1.35f, z), new Vector3(0.16f, 2.7f, 0.16f), darkWood);
-            motorPost = Group("MotorPlace", t, new Vector3(1.92f, 2.02f, -1.5f), -90); // на переднем правом столбе
+            foreach (var x in new[] { -2f, 2f }) foreach (var z in new[] { -1.5f, 1.5f }) Box("Post", t, new Vector3(x, 1.35f, z), new Vector3(0.16f, 2.7f, 0.16f), gold ? goldWool : darkWood);
+            if (!gold) motorPost = Group("MotorPlace", t, new Vector3(1.92f, 2.02f, -1.5f), -90); // на переднем правом столбе
             Box("Roof", t, new Vector3(0, 2.8f, 0), new Vector3(4.9f, 0.12f, 4.0f), roof, false).localRotation = Quaternion.Euler(-6, 0, 0);
-            Sign(t, StationIds.Table, new Vector3(0, 2.35f, -1.62f), 0, new Vector2(2.2f, 0.42f));
+            Sign(t, id, new Vector3(0, 2.35f, -1.62f), 0, new Vector2(2.2f, 0.42f));
 
             var table = Group("Table", t, new Vector3(0, 0.06f, 0.1f));
-            shearingTable = StationOn<ShearingTable>(table, StationIds.Table);
+            shearingTable = StationOn<ShearingTable>(table, id);
+            shearingTable.wayOut = wayOut;
+            shearingTable.standing = t.TransformPoint(new Vector3(0.9f, 0, -1.6f));
             shearingTable.root = root;
             var top = shearingTable.turntable = Group("Turntable", table, Vector3.zero);
             // голова в стойке у правого торца стола
@@ -396,6 +453,7 @@ namespace Strigal.EditorTools
             // круглый: стол крутится, а опора под ногами игрока не должна толкать его углом
             var round = table.gameObject.AddComponent<CapsuleCollider>();
             round.radius = 0.68f; round.height = 3.6f; round.center = new Vector3(0, 0.9f, 0);
+            return shearingTable;
         }
 
         /// <summary>Цвет из FBX в URP ненадёжен (в M0 терялся), поэтому материалы модели явно связаны с нашими.</summary>
@@ -467,7 +525,7 @@ namespace Strigal.EditorTools
                 Shape("Crown", cone, tree, new Vector3(0, 1f, 0), new Vector3(1.6f, 2.4f, 1.6f), leaves);
                 Shape("Crown", cone, tree, new Vector3(0, 2.3f, 0), new Vector3(1.15f, 2f, 1.15f), leaves);
             }
-            foreach (var p in new[] { new Vector3(-4, 0, -5), new Vector3(4.5f, 0, 10.5f), new Vector3(-9, 0, -10.5f) })
+            foreach (var p in new[] { new Vector3(-3.6f, 0, -10.5f), new Vector3(4.5f, 0, 10.5f), new Vector3(-10, 0, -10.5f) })
                 Shape("Bush", blob, t, p + Vector3.up * 0.3f, new Vector3(1.5f, 1f, 1.3f), leaves);
         }
 
@@ -497,6 +555,8 @@ namespace Strigal.EditorTools
             player.head = cam.transform;
             var tools = Tools(cam.transform);
             herd.session = session; herd.player = player;
+            dog.session = session; dog.player = player;
+            root.GetComponent<GoldSignal>().session = session;
             foreach (var gate in Object.FindObjectsByType<PenGate>(FindObjectsSortMode.None)) gate.visitor = player;
 
             var interactor = go.AddComponent<Interactor>();

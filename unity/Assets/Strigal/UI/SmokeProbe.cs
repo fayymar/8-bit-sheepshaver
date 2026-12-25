@@ -61,6 +61,7 @@ namespace Strigal.UI
             Debug.Log("SMOKE_FONT " + hud.font.name + " missing=" + missing.Length);
             yield return new WaitForSecondsRealtime(1f);
             if (root.HerdTest > 0) yield return HerdLoad(dir);
+            else if (!web && root.GoldTest) yield return Gold(dir);
             else if (!web && root.ToolTest) yield return Tools(dir);
             else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
@@ -147,6 +148,19 @@ namespace Strigal.UI
             bot.Dispose();
             foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
             Debug.Log(bot.Error == null ? "SMOKE_TOOLS PASS" : "SMOKE_TOOLS FAIL " + bot.Error);
+        }
+
+        /// <summary>Золото: собака ставит овцу на свой стол, бот стрижёт и сдаёт, гладит собаку.</summary>
+        IEnumerator Gold(string dir)
+        {
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            yield return new WaitForSecondsRealtime(0.5f);
+            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop) { Shot = n => Capture(Path.Combine(dir, n + ".png")), KeepPlaying = true };
+            yield return bot.GoldCycle();
+            bot.Dispose();
+            foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
+            Debug.Log(bot.Error == null ? "SMOKE_GOLD PASS" : "SMOKE_GOLD FAIL " + bot.Error);
         }
 
         IEnumerator Cycle(string dir)

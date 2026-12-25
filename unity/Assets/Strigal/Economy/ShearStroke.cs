@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Strigal.Core;
 
 namespace Strigal.Economy
 {
@@ -27,8 +28,9 @@ namespace Strigal.Economy
 
         public void Stop() { active = false; Contact = false; time = units = spin = 0; pulse = Pulses = 0; }
 
+        /// <param name="station">Стол, на котором овца.</param>
         /// <summary>Один кадр удержания. Луч — в координатах туловища овцы.</summary>
-        public CutResult Advance(Farm farm, Vector3 from, Vector3 dir, Vector3 side, double seconds)
+        public CutResult Advance(Farm farm, Vector3 from, Vector3 dir, Vector3 side, double seconds, string station = StationIds.Table)
         {
             if (!active) { origin = from; direction = dir; right = side; active = true; }
             Pulses = 0;
@@ -48,7 +50,7 @@ namespace Strigal.Economy
             {
                 time -= 1.0 / StepsPerSecond;
                 var k = span > before ? (float)Math.Min(1, (n / (double)StepsPerSecond - before) / (span - before)) : 1;
-                var sheep = farm.OnTable;
+                var sheep = farm.On(station);
                 if (sheep == null) break;
                 Fleece.Touch(Vector3.Lerp(o0, from, k), Vector3.Normalize(Vector3.Lerp(d0, dir, k)), Vector3.Lerp(r0, side, k), zone, sheep.Wool, touched, out var contact, out var distance);
                 Contact = contact;
@@ -61,7 +63,7 @@ namespace Strigal.Economy
                 Pulses++;
                 var whole = (long)units;
                 units -= whole;
-                var r = farm.Cut(touched, whole);
+                var r = farm.Cut(touched, whole, station);
                 grams += r.Grams;
                 full = r.BagFull;
                 if (r.Finished) { Stop(); return new CutResult(grams, false, true); }

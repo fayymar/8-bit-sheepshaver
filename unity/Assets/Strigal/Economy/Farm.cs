@@ -78,10 +78,14 @@ namespace Strigal.Economy
         public long PenCapacity => Shop.Value(UpgradeIds.Pen);
         public long RegrowMs => Shop.Level(UpgradeIds.Pasture) == 0 ? Balance.RegrowMs : Math.Min(Balance.RegrowMs, Shop.Value(UpgradeIds.Pasture));
 
-        public const string PlayerOwner = "player";
+        public const string PlayerOwner = "player", DogOwner = "dog";
         /// <summary>Овца, которую позвал или ведёт игрок.</summary>
         public SheepRecord Led => OwnedBy(PlayerOwner);
         public SheepRecord OnTable => OwnedBy(StationIds.Table);
+        /// <summary>Овца на этой станции.</summary>
+        public SheepRecord On(string station) => OwnedBy(station);
+        /// <summary>Золотая овца, к которой идёт или которую ведёт собака.</summary>
+        public SheepRecord DogSheep => OwnedBy(DogOwner);
         // вызываются каждый кадр при стаде до 250, поэтому без LINQ и мусора
         SheepRecord OwnedBy(string owner)
         {
@@ -133,11 +137,47 @@ namespace Strigal.Economy
         /// <summary>Сколько шерсти видно издали, 0…1000: отрастание или остаток после неполной стрижки.</summary>
         public long WoolPermille(SheepRecord s) => s.State == SheepState.Growing ? GrowthPermille(s) : 1000 - ShornPermille(s);
 
-        public bool TryTake(SheepRecord s)
+        // ---- золото
+
+        /// <summary>Золото открыто: с этого момента появляется и отдельный стол.</summary>
+        public bool GoldOpen => State.Tools.Contains(Balance.GoldUnlockTool);
+        public long GoldChancePermille => Shop.Value(UpgradeIds.DogNose);
+        /// <summary>Сколько золотых овец сейчас в стаде, в любом состоянии.</summary>
+        public int GoldenCount { get { var n = 0; foreach (var s in State.Sheep) if (s.Golden) n++; return n; } }
+        public int GoldenWaiting { get { var n = 0; foreach (var s in State.Sheep) if (s.Golden && s.State == SheepState.ReadyNormal) n++; return n; } }
+
+        /// <summary>Одна попытка на одно отрастание. При полном пределе попытки нет, поэтому ряд не тратится впустую.</summary>
+        bool RollGold()
         {
-            if (s.State != SheepState.ReadyNormal || Led != null) return false;
+            if (!GoldOpen || GoldenCount >= Balance.GoldWaitingMax) return false;
+            if (State.GoldenSeen > 0 && Next(1000) >= GoldChancePermille) return false;
+            State.GoldenSeen++;
+            return true;
+        }
+
+        /// <summary>SplitMix64: одинаков на всех платформах, всё состояние — одно число в сейве.</summary>
+        long Next(long bound)
+        {
+            unchecked
+            {
+                var z = (ulong)(State.GoldRandom += (long)0x9E3779B97F4A7C15UL);
+                z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;
+                z = (z ^ (z >> 27)) * 0x94D049BB133111EBUL;
+                return (long)((z ^ (z >> 31)) % (ulong)bound);
+            }
+        }
+
+        public long YieldGrams(SheepRecord s) => Balance.SheepYieldGrams * (s.Golden ? Balance.GoldYieldFactor : 1);
+
+        /// <summary>Собаке нужна покупка «Подача золота»; занятый стол не ждёт, собака просто не берёт овцу.</summary>
+        public bool DogCanDeliver => Shop.Value(UpgradeIds.DogDelivery) > 0 && On(StationIds.GoldTable) == null && DogSheep == null && !(Led is SheepRecord led && led.Golden);
+
+        public bool TryTake(SheepRecord s, string owner = PlayerOwner)
+        {
+            if (s.State != SheepState.ReadyNormal || OwnedBy(owner) != null) return false;
+            if (owner == DogOwner && (!s.Golden || !DogCanDeliver)) return false;
             s.State = SheepState.Reserved;
-            s.Owner = PlayerOwner;
+            s.Owner = owner;
             return true;
         }
 
@@ -159,22 +199,24 @@ namespace Strigal.Economy
             return true;
         }
 
-        public bool TryPlace()
+        /// <summary>Поставить приведённую овцу: золотую только на свой стол, обычную только на обычный.</summary>
+        public bool TryPlace(string station = StationIds.Table, string owner = PlayerOwner)
         {
-            var s = Led;
-            if (s == null || s.State != SheepState.InTransit || OnTable != null) return false;
+            var s = OwnedBy(owner);
+            if (s == null || s.State != SheepState.InTransit || On(station) != null) return false;
+            if (s.Golden != (station == StationIds.GoldTable) || s.Golden && !GoldOpen) return false;
             s.State = SheepState.OnStation;
-            s.Owner = StationIds.Table;
+            s.Owner = station;
             return true;
         }
 
         /// <summary>Срез на столе. units — сколько единиц шерсти инструмент снимает за этот шаг.</summary>
-        public CutResult Cut(IReadOnlyList<int> segments, long units)
+        public CutResult Cut(IReadOnlyList<int> segments, long units, string station = StationIds.Table)
         {
             if (units < 0) throw new ArgumentOutOfRangeException(nameof(units));
-            var s = OnTable;
+            var s = On(station);
             if (s == null) return default;
-            var yield = Math.Max(Balance.SheepYieldGrams, s.GramsTaken);
+            var yield = Math.Max(YieldGrams(s), s.GramsTaken);
             long cutBefore = FullWool - s.Wool.Sum(), room = BagRoom;
             // граммы считаются от общей доли среза, поэтому сумма шагов всегда даёт ровно yield
             var cutLimit = ((s.GramsTaken + room + 1) * FullWool - 1) / yield;
@@ -197,6 +239,7 @@ namespace Strigal.Economy
             {
                 grams = yield - s.GramsTaken;
                 Array.Clear(s.Wool, 0, s.Wool.Length);
+                s.Golden = false; // ×10 уже учтён в массе, второй раз не применяется
                 Free(s, SheepState.Returning);
             }
             s.GramsTaken += grams;
@@ -222,7 +265,7 @@ namespace Strigal.Economy
             {
                 if (s.State != SheepState.Growing) continue;
                 s.RegrowMsLeft = Math.Max(0, s.RegrowMsLeft - ms);
-                if (s.RegrowMsLeft == 0) { s.Regrow(); grown++; }
+                if (s.RegrowMsLeft == 0) { s.Regrow(); s.Golden = RollGold(); grown++; }
             }
             return grown;
         }

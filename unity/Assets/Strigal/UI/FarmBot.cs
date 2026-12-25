@@ -164,14 +164,63 @@ namespace Strigal.UI
             yield return Frames(30);
         }
 
+        /// <summary>Овца на том столе, возле которого стоит бот.</summary>
+        SheepRecord Here => Farm.On(Flat(herd.goldTable.transform.position) < Flat(herd.table.transform.position) ? StationIds.GoldTable : StationIds.Table);
+
+        /// <summary>Золотой цикл в тестовом режиме: собака приводит сама, игрок только стрижёт и сдаёт.</summary>
+        public IEnumerator GoldCycle()
+        {
+            yield return WalkTo(-3.4f, 4);
+            yield return LookAt(new Vector3(-9, 1, 4));
+            yield return Snap("gold_pen");
+            var started = Clock;
+            while (Error == null && Farm.On(StationIds.GoldTable) == null) { if (Clock - started > 60) Fail("the dog did not bring the golden sheep"); yield return Frame(); }
+            Log.Add("dog_delivery_s=" + (Clock - started).ToString("F1"));
+            var coins = Farm.State.Coins;
+            var fact = Farm.State.FactGrams + Farm.State.BagGrams;
+            var from = Clock;
+            yield return ShearGold();
+            Log.Add("gold_sheep_s=" + (Clock - from).ToString("F1") + " grams=" + (Farm.State.FactGrams + Farm.State.BagGrams - fact) + " coins=" + (Farm.State.Coins - coins));
+            if (Error == null && Farm.State.FactGrams + Farm.State.BagGrams - fact != Farm.Balance.SheepYieldGrams * Farm.Balance.GoldYieldFactor) Fail("wrong golden mass");
+            // собака у следующей золотой или рядом: подойти и погладить
+            yield return WalkTo(0, 3.8f);
+            // после доставки собака на миг замирает и бежит к игроку: ждать, пока она постоит
+            float t0 = Clock, still = Clock;
+            while (Error == null && Clock - still < 0.8f) { if (herd.dog.IsMoving || herd.dog.Leading) still = Clock; if (Clock - t0 > 60) Fail("the dog never stops"); yield return Frame(); }
+            var d = herd.dog.transform.position;
+            if (d.x < -5) { yield return WalkTo(-3.4f, 4); yield return WalkTo(Mathf.Min(-6.4f, d.x + 1.2f), 4); }
+            yield return Use(herd.dog.transform.position + Vector3.up * 0.45f, StationIds.Dog);
+            yield return Snap("dog");
+        }
+
+        /// <summary>Подойти к золотому столу и остричь золотую овцу, сдавая мешок по мере заполнения.</summary>
+        public IEnumerator ShearGold()
+        {
+            for (var trips = 0; Error == null && trips < 12; trips++)
+            {
+                yield return WalkTo(-1.5f, -2.6f);
+                yield return WalkTo(-2.9f, -4.15f);
+                yield return LookAt(herd.goldTable.transform.position + Vector3.up * 0.9f);
+                yield return Shear();
+                yield return Snap("gold_shear");
+                var done = Here == null;
+                yield return WalkTo(-1.5f, -2.6f);
+                yield return WalkTo(0, 3.8f);
+                yield return Deliver();
+                if (done) yield break;
+                yield return WalkTo(0, 3.8f);
+            }
+            Fail("golden sheep is not finished");
+        }
+
         /// <summary>Стричь овцу на столе, пока не закончится, не заполнится мешок или stop не вернёт true.</summary>
         public IEnumerator Shear(Func<bool> stop = null)
         {
             if (Error != null) yield break;
             float started = Clock, idle = 0;
-            while (Farm.OnTable != null && Farm.BagRoom > 0 && (stop == null || !stop()))
+            while (Here != null && Farm.BagRoom > 0 && (stop == null || !stop()))
             {
-                if (Clock - started > 240) { Fail("shearing takes too long, shorn " + Farm.ShornPermille(Farm.OnTable)); break; }
+                if (Clock - started > 240) { Fail("shearing takes too long, shorn " + Farm.ShornPermille(Here)); break; }
                 button = true;
                 if (shear.NextAim(out var point)) Turn(point, ShearTurnPerSecond, 1);
                 else

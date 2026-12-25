@@ -38,6 +38,9 @@ namespace Strigal.Core
     {
         public const string Pen = "pen_main";
         public const string Table = "table_manual_1";
+        /// <summary>Отдельный ручной стол только для золотых овец. Появляется, когда открыто золото.</summary>
+        public const string GoldTable = "table_gold";
+        public const string Dog = "dog";
         public const string Intake = "intake_ak45";
         public const string Shop = "shop_main";
         public static readonly IReadOnlyList<string> All = new[] { Pen, Table, Intake, Shop };

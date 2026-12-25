@@ -20,10 +20,11 @@ namespace Strigal.World
         public PlaySession session;
         public PlayerController player;
         public ShearingTable table;
+        public ShearingTable goldTable;
+        public Dog dog;
         [Tooltip("Выключенный образец подробной овцы")] public SheepActor template;
         public FlockRenderer far;
         [Tooltip("Ограды по размерам PenLayout.Sizes")] public GameObject[] pens;
-        [Tooltip("Путь со стола в загон, дальше овца идёт по проходу на своё место")] public Vector3[] wayFromTable;
 
         readonly List<SheepAgent> agents = new List<SheepAgent>();
         readonly Dictionary<SheepRecord, SheepAgent> byRecord = new Dictionary<SheepRecord, SheepAgent>();
@@ -46,8 +47,11 @@ namespace Strigal.World
         public bool AnyWalkingNear(Vector3 p, float distance)
         {
             foreach (var a in agents) if (a.IsWalking && SheepAgent.Flat(a.Position, p) < distance) return true;
-            return false;
+            return dog.IsMoving && SheepAgent.Flat(dog.transform.position, p) < distance;
         }
+        public ShearingTable TableOf(string station) => station == StationIds.GoldTable ? goldTable : table;
+        /// <summary>За кем идёт овца.</summary>
+        public Vector3 LeaderOf(SheepRecord s) => s.Owner == Farm.DogOwner ? dog.transform.position : player.transform.position;
         public SheepAgent Of(SheepRecord s) => s == null ? null : byRecord[s];
         public SheepActor ViewOf(SheepAgent a) => a != null && views.TryGetValue(a, out var v) ? v : null;
 

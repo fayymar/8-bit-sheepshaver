@@ -61,7 +61,9 @@ namespace Strigal.Economy
     public sealed class BalanceConfig
     {
         public readonly string Version;
-        public readonly long SheepCount, SheepYieldGrams, RegrowMs, CompletionPermille, BagCapacityGrams, PriceCoinsPerKg, GoldYieldFactor;
+        public readonly long SheepCount, SheepYieldGrams, RegrowMs, CompletionPermille, BagCapacityGrams, PriceCoinsPerKg, GoldYieldFactor, GoldWaitingMax;
+        /// <summary>Покупка этого инструмента открывает золото.</summary>
+        public readonly string GoldUnlockTool;
         public readonly PlanTable Plans;
         public readonly Catalog Catalog;
         /// <summary>По порядку ступеней и клавиш 1–6. Первый бесплатный.</summary>
@@ -80,6 +82,9 @@ namespace Strigal.Economy
             BagCapacityGrams = r.Number("bagCapacityGrams");
             PriceCoinsPerKg = r.Number("priceCoinsPerKg");
             GoldYieldFactor = r.Number("goldYieldFactor", 100);
+            GoldWaitingMax = r.Number("goldWaitingMax", 250);
+            GoldUnlockTool = r.Text("goldUnlockTool");
+            if (!ToolIds.All.Contains(GoldUnlockTool)) throw new FormatException("balance: bad goldUnlockTool");
             Plans = new PlanTable(r.List("plans").Select(x =>
             {
                 var p = new ConfigReader(x);
@@ -102,6 +107,7 @@ namespace Strigal.Economy
             if (!testing) return;
             Version += "-test";
             RegrowMs = 5000;
+            GoldWaitingMax = 0; // замеры инструментов только на обычных овцах
             BagCapacityGrams = 1_000_000;
         }
 

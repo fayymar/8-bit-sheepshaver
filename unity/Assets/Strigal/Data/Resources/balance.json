@@ -1,5 +1,5 @@
 {
-  "balanceVersion": "m6-candidate-1",
+  "balanceVersion": "m7-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
@@ -8,6 +8,8 @@
   "bagCapacityGrams": 5000,
   "priceCoinsPerKg": 10,
   "goldYieldFactor": 10,
+  "goldWaitingMax": 10,
+  "goldUnlockTool": "clipper_electric",
   "plans": [
     {
       "id": "probation",
@@ -805,7 +807,7 @@
       "category": "pet",
       "unit": "owned",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [],
       "levels": [
         {
@@ -820,7 +822,7 @@
       "category": "pet",
       "unit": "percent",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "dog",
@@ -845,7 +847,7 @@
       "category": "pet",
       "unit": "permille",
       "baseValue": 20,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "dog",
@@ -875,7 +877,7 @@
       "category": "pet",
       "unit": "owned",
       "baseValue": 0,
-      "available": false,
+      "available": true,
       "requires": [
         {
           "id": "dog_training",

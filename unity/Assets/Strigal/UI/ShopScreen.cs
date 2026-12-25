@@ -29,7 +29,7 @@ namespace Strigal.UI
         readonly List<Tile> tiles = new List<Tile>();
         readonly List<(Text text, string key)> headers = new List<(Text, string)>();
         GameObject screen;
-        Text title, wallet, name, about, values, levels, reason, buyText, closeText;
+        Text title, wallet, heading, about, values, levels, reason, buyText, closeText;
         Button buy;
         Image buyBox;
         AudioSource sound;
@@ -118,7 +118,7 @@ namespace Strigal.UI
             var node = root.Farm.Balance.Catalog[Selected];
             var level = shop.Level(Selected);
             var block = shop.Check(Selected);
-            name.text = Name(Selected);
+            heading.text = Name(Selected);
             about.text = t["about." + (ToolIds.All.Contains(Selected) ? "tool" : Selected)];
             var now = Value(node, node.ValueAt(level));
             values.text = level >= node.Levels.Count ? t.Format("shop.now", now) : t.Format("shop.now_next", now, Value(node, node.Levels[(int)level].Value));
@@ -187,6 +187,7 @@ namespace Strigal.UI
             var canvas = go.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 1;
+            canvas.pixelPerfect = true; // в маленьком окне надписи иначе смазываются
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
@@ -203,7 +204,7 @@ namespace Strigal.UI
             Rows(p);
 
             var side = Box("Details", p, new Vector2(420, -20), new Vector2(412, 640), Card).transform;
-            name = Label(side, new Vector2(0, 292), new Vector2(388, 40), 22, TextAnchor.MiddleLeft, Cream);
+            heading = Label(side, new Vector2(0, 292), new Vector2(388, 40), 22, TextAnchor.MiddleLeft, Cream);
             about = Label(side, new Vector2(0, 238), new Vector2(388, 64), 16, TextAnchor.UpperLeft, Soft);
             values = Label(side, new Vector2(0, 180), new Vector2(388, 44), 18, TextAnchor.MiddleLeft, Cream);
             levels = Label(side, new Vector2(0, -20), new Vector2(388, 340), 15, TextAnchor.UpperLeft, Cream);

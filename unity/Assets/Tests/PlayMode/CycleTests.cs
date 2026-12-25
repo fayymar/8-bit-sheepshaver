@@ -53,6 +53,7 @@ namespace Strigal.Tests.PlayMode
             GameRoot.SaveDirectoryOverride = null;
             GameRoot.ToolTestOverride = null;
             GameRoot.HerdTestOverride = null;
+            GameRoot.GoldTestOverride = null;
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             input.TearDown();
         }
@@ -149,7 +150,7 @@ namespace Strigal.Tests.PlayMode
             Assert.IsFalse(shear.Cutting);
 
             yield return Load();
-            Assert.AreEqual(4, SaveData.CurrentSchema);
+            Assert.AreEqual(5, SaveData.CurrentSchema);
             CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool, "wool after reload");
             Assert.AreEqual(bag, root.Data.BagGrams);
             yield return Play();
@@ -186,6 +187,42 @@ namespace Strigal.Tests.PlayMode
             Assert.AreEqual(100_000_000_000, root.Data.FactGrams);
             Assert.AreEqual(5, root.Farm.Count(SheepState.ReadyNormal));
             Assert.AreEqual(5, herd.Agents.Count);
+        }
+
+        [UnityTest, Timeout(900000)] public IEnumerator Gold_DogBringsPlayerShearsTenfold()
+        {
+            GameRoot.GoldTestOverride = true;
+            yield return Load();
+            yield return Play();
+            yield return Do(bot.GoldCycle());
+            foreach (var l in bot.Log) Debug.Log("BOT_TIME " + l);
+            StringAssert.Contains("Бобик", hud.ToastText);
+        }
+
+        /// <summary>Без собаки: игрок сам ведёт золотую; обычный стол её не берёт, а обычную овцу не берёт золотой.</summary>
+        [UnityTest, Timeout(600000)] public IEnumerator Gold_PlayerWithoutDogUsesTheSeparateTable()
+        {
+            GameRoot.GoldTestOverride = true;
+            yield return Load();
+            foreach (var id in new[] { UpgradeIds.Dog, UpgradeIds.DogTraining, UpgradeIds.DogDelivery }) root.Data.Upgrades.Remove(id);
+            yield return Play();
+            foreach (var s in root.Data.Sheep.Where(s => !s.Golden)) { s.State = SheepState.Growing; s.RegrowMsLeft = 60_000; Array.Clear(s.Wool, 0, s.Wool.Length); }
+            yield return bot.Fetch();
+            StringAssert.StartsWith("sheep is not on the table", bot.Error, "the regular table must refuse gold");
+            Assert.AreEqual(root.Text["gold.other_table"], hud.ToastText);
+            Assert.IsTrue(root.Farm.Led.Golden);
+            bot.Dispose();
+            bot = new FarmBot(root, session, player, UnityEngine.Object.FindFirstObjectByType<Interactor>(), herd, shear, shop) { OnFrame = NotInsideAnything };
+            yield return Do(bot.WalkTo(0, 3.8f));
+            yield return Do(bot.WalkTo(-1.5f, -2.6f));
+            yield return Do(bot.WalkTo(-2.9f, -4.15f));
+            yield return bot.Frames(60);
+            yield return Do(bot.Use(herd.goldTable.transform.position + Vector3.up * 0.8f, StationIds.GoldTable));
+            Assert.AreEqual(root.Data.Sheep.First(s => s.Owner == StationIds.GoldTable), root.Farm.On(StationIds.GoldTable));
+            yield return bot.Frames(30);
+            var bag = root.Data.BagGrams;
+            yield return Do(bot.Shear(() => root.Data.BagGrams > bag + 2500));
+            Assert.Greater(root.Data.BagGrams, bag + 2500, "more than a whole regular sheep");
         }
 
         /// <summary>Полное стадо: подробных овец не больше предела, до овцы в глубине можно дойти, забрать её и вернуть на место.</summary>
@@ -379,6 +416,9 @@ namespace Strigal.Tests.PlayMode
                     {
                         StringAssert.DoesNotContain("[", text.text);
                         Assert.LessOrEqual(text.preferredHeight, text.rectTransform.rect.height + 1, language + " " + node.Id + ": " + text.text);
+                        // слово шире поля переносилось бы посередине
+                        foreach (var word in text.text.Split(new[] { ' ', '\n' }))
+                            Assert.LessOrEqual(text.cachedTextGeneratorForLayout.GetPreferredWidth(word, text.GetGenerationSettings(Vector2.zero)) / text.pixelsPerUnit, text.rectTransform.rect.width + 0.5f, language + ": " + word);
                     }
                 }
             }

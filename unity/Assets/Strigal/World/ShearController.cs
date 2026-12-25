@@ -90,7 +90,7 @@ namespace Strigal.World
         {
             get
             {
-                var s = interactor.Target is ShearingTable ? herd.ViewOf(herd.Of(root.Farm.OnTable)) : null;
+                var s = interactor.Target is ShearingTable t ? herd.ViewOf(herd.Of(root.Farm.On(t.stationId))) : null;
                 return s != null && s.Settled ? s : null;
             }
         }
@@ -111,9 +111,10 @@ namespace Strigal.World
             var dt = Time.deltaTime;
             for (var i = 0; i < session.Slots.Length; i++)
                 if (session.Slots[i].WasPressedThisFrame()) Select(i);
-            var atTable = interactor.Target is ShearingTable;
-            var scroll = atTable ? session.RotateStep.ReadValue<float>() : 0;
-            herd.table.Turn(scroll > 0.01f ? 1 : scroll < -0.01f ? -1 : 0, atTable ? session.Rotate.ReadValue<float>() : 0, dt);
+            var table = interactor.Target as ShearingTable;
+            var scroll = table != null ? session.RotateStep.ReadValue<float>() : 0;
+            foreach (var x in new[] { herd.table, herd.goldTable })
+                x.Turn(x != table ? 0 : scroll > 0.01f ? 1 : scroll < -0.01f ? -1 : 0, x == table ? session.Rotate.ReadValue<float>() : 0, dt);
 
             if (session.Shear.WasPressedThisFrame())
             {
@@ -128,7 +129,7 @@ namespace Strigal.World
             MotorRunning = !Tool.snips;
             var body = sheep.fleece.transform;
             var r = stroke.Advance(root.Farm, FleeceView.ToDomain(body.InverseTransformPoint(player.head.position)),
-                FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.right)), dt);
+                FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.right)), dt, table.stationId);
             pulses = stroke.Pulses;
             if (stroke.Contact) workTip.z = stroke.Distance - 0.03f;
             if (r.Finished)
@@ -237,7 +238,9 @@ namespace Strigal.World
         public bool NextAim(out Vector3 point)
         {
             point = default;
-            var sheep = herd.ViewOf(herd.Of(root.Farm.OnTable));
+            // ближний стол: проверка может ещё не смотреть на него
+            var gold = SheepAgent.Flat(player.transform.position, herd.goldTable.transform.position) < SheepAgent.Flat(player.transform.position, herd.table.transform.position);
+            var sheep = herd.ViewOf(herd.Of(root.Farm.On(gold ? StationIds.GoldTable : StationIds.Table)));
             if (sheep == null || !sheep.Settled) return false;
             var body = sheep.fleece.transform;
             if (!Fleece.NextAim(FleeceView.ToDomain(body.InverseTransformPoint(player.head.position)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)),

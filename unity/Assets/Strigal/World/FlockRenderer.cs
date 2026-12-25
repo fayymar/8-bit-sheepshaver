@@ -14,10 +14,10 @@ namespace Strigal.World
         [Tooltip("Туловище, голова и ноги: подмеши по материалам")] public Mesh body;
         public Material[] bodyMaterials;
         [Tooltip("Руно вокруг центра туловища")] public Mesh wool;
-        public Material woolMaterial;
+        public Material woolMaterial, goldMaterial;
         public float woolHeight = 0.62f;
 
-        readonly List<Matrix4x4> bodies = new List<Matrix4x4>(), fleeces = new List<Matrix4x4>();
+        readonly List<Matrix4x4> bodies = new List<Matrix4x4>(), fleeces = new List<Matrix4x4>(), golden = new List<Matrix4x4>();
         float refreshed = float.NegativeInfinity;
 
         public int Drawn => bodies.Count;
@@ -34,6 +34,7 @@ namespace Strigal.World
             }
             for (var from = 0; from < fleeces.Count; from += Batch)
                 Graphics.RenderMeshInstanced(Params(woolMaterial), wool, 0, fleeces, Mathf.Min(Batch, fleeces.Count - from), from);
+            if (golden.Count > 0) Graphics.RenderMeshInstanced(Params(goldMaterial), wool, 0, golden);
         }
 
         static RenderParams Params(Material m) => new RenderParams(m)
@@ -47,13 +48,14 @@ namespace Strigal.World
             refreshed = Time.unscaledTime;
             bodies.Clear();
             fleeces.Clear();
+            golden.Clear();
             foreach (var a in herd.Agents)
             {
                 if (herd.ViewOf(a) != null) continue;
                 var up = Vector3.up * a.Bob;
                 bodies.Add(Matrix4x4.TRS(a.Position + up, a.Rotation, Vector3.one));
                 var wool = herd.root.Farm.WoolPermille(a.Record) / 1000f;
-                if (wool > 0.02f) fleeces.Add(Matrix4x4.TRS(a.Position + up + Vector3.up * woolHeight, a.Rotation, Vector3.one * (0.78f + 0.22f * wool)));
+                if (wool > 0.02f) (a.Record.Golden ? golden : fleeces).Add(Matrix4x4.TRS(a.Position + up + Vector3.up * woolHeight, a.Rotation, Vector3.one * (0.78f + 0.22f * wool)));
             }
         }
     }

@@ -14,6 +14,8 @@ namespace Strigal.World
         public FleeceView fleece;
         public Transform model;
         public BoxCollider solid;
+        [Tooltip("Что меняет цвет у золотой")] public Renderer[] woolParts;
+        public Material wool, goldWool;
 
         public SheepAgent Agent { get; private set; }
         public SheepRecord Record => Agent.Record;
@@ -29,7 +31,7 @@ namespace Strigal.World
             Refresh();
         }
 
-        public override string PromptKey => Record.State == SheepState.Growing ? "sheep.growing" : "sheep.take";
+        public override string PromptKey => Record.State == SheepState.Growing ? "sheep.growing" : Record.Golden ? "gold.take" : "sheep.take";
         public override object[] PromptArgs => new object[] { (Record.RegrowMsLeft + 999) / 1000 };
         public override bool PromptIsAction => Record.State != SheepState.Growing;
 
@@ -40,13 +42,15 @@ namespace Strigal.World
             if (!herd.root.Farm.TryTake(Record)) return "sheep.already";
             Agent.Called(player.transform.position);
             herd.root.Save();
-            return "sheep.taken";
+            return Record.Golden ? "gold.taken" : "sheep.taken";
         }
 
         public void Refresh()
         {
             transform.SetPositionAndRotation(Agent.Position, Agent.Rotation);
             fleece.Show(Record.Wool, herd.root.Farm.GrowthPermille(Record) / 1000f);
+            var material = Record.Golden ? goldWool : wool;
+            if (woolParts[0].sharedMaterial != material) foreach (var p in woolParts) p.sharedMaterial = material;
             // пришла туда, где стоит игрок: твёрдой станет, когда он отойдёт
             if (!Agent.Stands) solid.enabled = false;
             else if (!solid.enabled && SheepAgent.Flat(Agent.Position, herd.player.transform.position) > 1.2f) solid.enabled = true;
