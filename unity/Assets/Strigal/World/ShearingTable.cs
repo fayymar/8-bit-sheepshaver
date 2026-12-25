@@ -1,4 +1,5 @@
 using Strigal.Core;
+using Strigal.Economy;
 using Strigal.Gameplay;
 using UnityEngine;
 
@@ -14,7 +15,10 @@ namespace Strigal.World
         public Transform seat;
         float target, angle;
 
-        public override string PromptKey => Key(root.Farm.OnTable != null ? "shear" : root.Farm.Led != null ? "place" : "prompt");
+        /// <summary>Учебная подсказка исчезает, как только игрок начал стричь.</summary>
+        public override string PromptKey => root.Farm.OnTable is SheepRecord s
+            ? Farm.ShornPermille(s) < 50 ? Key("shear") : null
+            : Key(root.Farm.Led != null ? "place" : "prompt");
         public override bool PromptIsAction => root.Farm.OnTable == null;
 
         public override string Use(PlayerController player)

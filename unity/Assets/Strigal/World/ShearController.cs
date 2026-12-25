@@ -182,7 +182,7 @@ namespace Strigal.World
             {
                 if (sheep.Record.Wool[i] == 0) continue;
                 Vector3 p = FleeceView.ToUnity(Fleece.Position(i)), n = FleeceView.ToUnity(Fleece.Normal(i));
-                if (Vector3.Dot(n, (eye - p).normalized) < 0.25f) continue;
+                if (Vector3.Dot(n, (eye - p).normalized) < 0.25f || !Fleece.Hit(FleeceView.ToDomain(eye), FleeceView.ToDomain((p - eye).normalized), out _)) continue;
                 var angle = Vector3.Angle(looking, p - eye);
                 if (angle >= best) continue;
                 best = angle;

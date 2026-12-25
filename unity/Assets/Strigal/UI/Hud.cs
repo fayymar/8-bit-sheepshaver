@@ -86,7 +86,7 @@ namespace Strigal.UI
             UpdateFarm();
             var target = interactor.Target;
             // во время стрижки подсказка закрывала бы овцу
-            promptBox.SetActive(target != null && !session.Shear.IsPressed());
+            promptBox.SetActive(target != null && target.PromptKey != null && !session.Shear.IsPressed());
             if (promptBox.activeSelf)
             {
                 var line = Words(target.PromptKey, target.PromptArgs);

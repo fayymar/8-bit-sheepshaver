@@ -346,6 +346,13 @@ namespace Strigal.Tests.EditMode
             for (var i = 0; i < Full.Length; i++) if (Fleece.Position(i).X < -0.25f) Assert.IsFalse(seen.Contains(i), "segment " + i);
         }
 
+        [Test] public void HeadIsAnObstacle()
+        {
+            var eye = new Vector3(0, 0.4f, 1.3f);
+            Assert.IsFalse(Fleece.Hit(eye, Vector3.Normalize(new Vector3(0, 0.15f, 0.4f) - eye), out _), "cut through the head");
+            Assert.IsTrue(Fleece.Hit(eye, Vector3.Normalize(new Vector3(0.25f, 0.1f, 0.2f) - eye), out _), "side of the body is open");
+        }
+
         [Test] public void EverySegmentIsReachableWithRotation()
         {
             var seen = new HashSet<int>();

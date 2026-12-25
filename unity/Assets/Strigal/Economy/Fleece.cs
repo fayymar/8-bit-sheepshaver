@@ -34,11 +34,21 @@ namespace Strigal.Economy
         /// <summary>Ближняя точка туловища на луче взгляда. Дальняя сторона недостижима: луч останавливается на ближней.</summary>
         public static bool Hit(Vector3 origin, Vector3 direction, out float distance)
         {
-            var r = Radii * 1.08f; // шерсть чуть толще тела
-            Vector3 o = origin / r, d = direction / r;
+            distance = Enter(origin, direction, Radii * 1.08f); // шерсть чуть толще тела
+            if (distance <= 0) return false;
+            var head = Enter(origin - HeadCentre, direction, HeadRadii);
+            return head <= 0 || head > distance;
+        }
+
+        /// <summary>Голова закрывает туловище: сквозь неё не стрижём.</summary>
+        static readonly Vector3 HeadCentre = new Vector3(0, 0.18f, 0.60f), HeadRadii = new Vector3(0.13f, 0.17f, 0.19f);
+
+        /// <returns>Расстояние до входа луча в эллипсоид в начале координат или −1.</returns>
+        static float Enter(Vector3 origin, Vector3 direction, Vector3 radii)
+        {
+            Vector3 o = origin / radii, d = direction / radii;
             float a = Vector3.Dot(d, d), b = Vector3.Dot(o, d), c = Vector3.Dot(o, o) - 1, disc = b * b - a * c;
-            distance = disc >= 0 && c > 0 ? (-b - (float)Math.Sqrt(disc)) / a : -1;
-            return distance > 0;
+            return disc >= 0 && c > 0 ? (-b - (float)Math.Sqrt(disc)) / a : -1;
         }
 
         /// <summary>Сегменты с шерстью под инструментом: рядом с точкой касания и повёрнутые к игроку.</summary>

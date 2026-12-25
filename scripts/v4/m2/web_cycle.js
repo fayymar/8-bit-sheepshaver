@@ -1,0 +1,190 @@
+// Ручной цикл M2 в Web-сборке настоящим вводом браузера (DevTools): node web_cycle.js <webDir> <outDir> [headless|headed] [chrome|edge]
+// Игра с ?smoke=1 только сообщает своё состояние; ходьбу, мышь, колесо и кнопки подаёт этот скрипт. Ручную игру не заменяет.
+const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
+const serve = require('../smoke/serve');
+const [dir, out, mode = 'headless', browserName = 'chrome'] = process.argv.slice(2);
+const exe = { edge: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe', chrome: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe' }[browserName];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function main() {
+  if (!dir || !out || !fs.existsSync(path.join(dir, 'index.html'))) throw new Error('no web build in ' + dir);
+  fs.mkdirSync(out, { recursive: true });
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'strigal-cycle-')), server = await serve(dir);
+  const args = ['--remote-debugging-port=0', '--user-data-dir=' + profile, '--no-first-run', '--no-default-browser-check', '--disable-extensions',
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling', '--window-size=1280,800', 'about:blank'];
+  if (mode === 'headless') args.unshift('--headless=new', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist');
+  const browser = spawn(exe, args, { stdio: 'ignore' });
+  const prefix = `cycle_${browserName}_${mode}`, lines = [`browser=${browserName} mode=${mode}`];
+  let failed = 0, finished = false;
+  const say = l => { lines.push(l); console.log(l); };
+  const check = (name, ok, detail = '') => { if (!ok) failed++; say(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ': ' + detail : ''}`); if (!ok) throw new Error('stopped at: ' + name); };
+  try {
+    let port, page;
+    for (let i = 0; i < 80 && !page; i++) {
+      await sleep(250);
+      try {
+        port = fs.readFileSync(path.join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+        page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === 'page');
+      } catch {}
+    }
+    if (!page) throw new Error('DevTools not available');
+    const ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('websocket failed')); });
+    let id = 0, s = {}, smokeOk = 0, version = 0;
+    const pending = new Map(), critical = [];
+    ws.onmessage = e => {
+      const d = JSON.parse(e.data), p = d.params;
+      if (d.id) return pending.get(d.id)(d);
+      if (d.method === 'Runtime.consoleAPICalled') {
+        const line = p.args.map(a => a.value ?? a.description).join(' ');
+        if (line.startsWith('SMOKE_STATE ')) { s = Object.fromEntries(line.trim().split('\n')[0].split(' ').slice(1).map(kv => kv.split('='))); version++; }
+        if (line.startsWith('SMOKE_OK')) smokeOk++;
+        if (p.type === 'error' || p.type === 'assert' || /Exception:/.test(line)) critical.push(line.split('\n')[0]);
+      }
+      if (d.method === 'Runtime.exceptionThrown') critical.push((p.exceptionDetails.exception?.description || p.exceptionDetails.text).split('\n')[0]);
+      if (d.method === 'Log.entryAdded' && p.entry.level === 'error') critical.push(p.entry.text);
+    };
+    const send = (method, params = {}) => new Promise((ok, no) => {
+      const i = ++id, timer = setTimeout(() => no(new Error('timeout ' + method)), 30000);
+      pending.set(i, r => { clearTimeout(timer); r.error ? no(new Error(method + ': ' + r.error.message)) : ok(r.result); });
+      ws.send(JSON.stringify({ id: i, method, params }));
+    });
+    const js = async expression => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result.value;
+    const until = async (f, ms = 5000) => { for (const t = Date.now(); Date.now() - t < ms;) { if (await f()) return true; await sleep(30); } return false; };
+    const shot = async n => fs.writeFileSync(path.join(out, `${prefix}_${n}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    const num = k => { const n = parseFloat(s[k]); if (Number.isNaN(n)) throw new Error('bad ' + k + ' ' + JSON.stringify(s)); return n; };
+
+    // ---------- ввод ----------
+    let mx = 640, my = 300, left = false;
+    const mouse = (type, extra = {}) => send('Input.dispatchMouseEvent', { type, x: mx, y: my, buttons: left ? 1 : 0, ...extra });
+    const move = async (dx, dy) => { mx += dx; my += dy; await mouse('mouseMoved', { button: left ? 'left' : 'none' }); };
+    const press = async on => { if (on === left) return; left = on; await mouse(on ? 'mousePressed' : 'mouseReleased', { button: 'left', clickCount: 1 }); };
+    const key = (type, k) => send('Input.dispatchKeyEvent', { type, code: 'Key' + k.toUpperCase(), key: k, windowsVirtualKeyCode: k.toUpperCase().charCodeAt(0) });
+    const tap = async k => { await key('keyDown', k); await sleep(150); await key('keyUp', k); await sleep(150); };
+    const fresh = async () => { const v = version; await until(() => version > v, 400); };
+    const wrap = a => ((a + 540) % 360) - 180;
+    /** Один шаг мыши к углам; 0,1 градуса на пиксель. */
+    const turn = async (yaw, pitch, max, tolerance) => {
+      const dy = wrap(yaw - num('yaw')), dp = pitch - num('pitch');
+      if (Math.abs(dy) < tolerance && Math.abs(dp) < tolerance) return true;
+      const k = Math.min(1, max / Math.hypot(dy, dp)) * 0.9 * 10;
+      await move(Math.round(dy * k) || Math.sign(dy) * (Math.abs(dy) >= tolerance), Math.round(dp * k) || Math.sign(dp) * (Math.abs(dp) >= tolerance));
+      await fresh();
+      return false;
+    };
+    const angles = (x, y, z) => { const dx = x - num('x'), dz = z - num('z'), h = y - num('y') - 1.65; return [Math.atan2(dx, dz) * 180 / Math.PI, -Math.atan2(h, Math.hypot(dx, dz)) * 180 / Math.PI]; };
+    const look = async (x, y, z) => { for (let i = 0; i < 120; i++) if (await turn(...angles(x, y, z), 20, 1)) return; throw new Error(`cannot look at ${x},${y},${z}: ${JSON.stringify(s)}`); };
+    const far = (x, z) => Math.hypot(x - num('x'), z - num('z'));
+    const walk = async (x, z) => {
+      const eye = () => num('y') + 1.65;
+      await look(x, eye(), z);
+      await key('keyDown', 'w');
+      const t = Date.now();
+      while (far(x, z) > 0.35 && Date.now() - t < 60000) { if (far(x, z) > 1) await turn(...angles(x, eye(), z), 10, 1.5); else await sleep(20); }
+      await key('keyUp', 'w');
+      await sleep(400);
+      if (far(x, z) > 0.9) throw new Error(`cannot walk to ${x},${z}: ${JSON.stringify(s)}`);
+    };
+    const use = async (x, y, z, target) => { await look(x, y, z); if (!await until(() => s.target === target, 3000)) throw new Error(`no target ${target}: ${JSON.stringify(s)}`); await tap('e'); };
+    const play = async () => { // кнопка на 148 единиц выше центра (Expand, 1280×800)
+      const [w, h] = await js('[innerWidth, innerHeight]');
+      mx = w / 2; my = h / 2 - 148 * Math.min(w / 1280, h / 800);
+      await mouse('mouseMoved'); await sleep(150); await press(true); await sleep(80); await press(false);
+      return until(async () => s.state === 'Playing' && await js('!!document.pointerLockElement'));
+    };
+    const load = async () => { const n = smokeOk; s = {}; await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?smoke=1` }); return await until(() => smokeOk > n, 180000) && until(() => s.state); };
+    let wheels = 0;
+    const wheel = async () => { wheels++; await mouse('mouseWheel', { deltaX: 0, deltaY: 100 }); await sleep(400); };
+    const fetchSheep = async (x, target, stand) => {
+      await walk(-3.4, 4);
+      await walk(-7.4, 4);
+      if (Math.abs(stand + 7.4) > 0.5) await walk(stand, 4);
+      await use(...target, x);
+      check('sheep follows ' + x, await until(() => s.led !== '-', 3000));
+      await walk(-7.4, 4); await walk(-3.4, 4); await walk(0, 5.8);
+      await until(() => s.led === 'InTransit', 10000);
+      await use(0, 0.8, 7.1, 'table_manual_1');
+      check('sheep is on the table ' + x, await until(() => s.table === x && s.aim !== '-', 5000));
+    };
+    /** Стричь, пока stop не вернёт true. */
+    const shear = async stop => {
+      const t = Date.now();
+      while (!stop()) {
+        if (Date.now() - t > 400000) throw new Error('shearing takes too long: ' + JSON.stringify(s));
+        await press(true);
+        if (s.aim === '-') { await wheel(); continue; }
+        const [yaw, pitch] = s.aim.split(',').map(Number);
+        if (await turn(yaw, pitch, 6, 1.5)) await sleep(60);
+      }
+      await press(false);
+      return ((Date.now() - t) / 1000).toFixed(0);
+    };
+
+    await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable'); await send('Page.bringToFront');
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__wheel = []; addEventListener('wheel', e => setTimeout(() => __wheel.push(e.defaultPrevented)), { passive: true });` });
+    check('load', await load());
+    check('click captures the pointer', await play());
+    await walk(-3.4, 4);
+    await use(-5, 0.9, 4, 'pen_main');
+    await sleep(700);
+    await fetchSheep('sheep_004', [-8.4, 0.7, 2.2], -8.4);
+    await shear(() => num('shorn') >= 450);
+    await sleep(2600); // короткие срезы пишутся не чаще раза в 2 с
+    check('progress is saved to IndexedDB', await until(() => s.save === 'save.Ok'), `shorn=${s.shorn} bag=${s.bag}`);
+    await shot('half');
+    const before = { shorn: s.shorn, bag: s.bag, table: s.table };
+    check('reload in the middle of shearing', await load());
+    check('wool, bag and sheep are the same after reload', Object.keys(before).every(k => s[k] === before[k]), JSON.stringify(before) + ' -> ' + JSON.stringify({ shorn: s.shorn, bag: s.bag, table: s.table }));
+    check('click captures the pointer again', await play());
+    await walk(0, 0); await walk(0, 5.8); await look(0, 1.2, 7.1);
+    await shear(() => s.table === '-');
+    check('first sheep gives exactly 2000 g', s.bag === '2000', s.bag);
+    await walk(0, 4);
+    await walk(-3.4, 4);
+    if (await (async () => { await look(-5, 0.9, 4); return until(() => s.target === 'pen_main', 1500); })()) await tap('e'); // калитка после загрузки закрыта
+    await sleep(700);
+    await fetchSheep('sheep_005', [-8.2, 0.7, 5.9], -8.2);
+    say(`INFO second sheep sheared in ${await shear(() => s.table === '-')} s (script time)`);
+    check('second sheep: 4000 g', s.bag === '4000', s.bag);
+    await fetchSheep('sheep_001', [-11, 0.7, 2.6], -10);
+    await shear(() => s.bag === '5000');
+    const part = s.shorn;
+    check('full bag stops the cut', Math.abs(part - 500) < 5, 'shorn=' + part);
+    await press(true); await sleep(1500); await press(false);
+    check('nothing is cut into a full bag', s.shorn === part && s.bag === '5000');
+    await shot('bag_full');
+    await walk(0, 4); await walk(9, 4.8);
+    await use(9, 1, 7, 'intake_ak45');
+    check('delivery pays', await until(() => s.coins === '50' && s.fact === '5000' && s.bag === '0'), `coins=${s.coins} fact=${s.fact} bag=${s.bag}`);
+    await tap('e'); await sleep(300);
+    check('second E pays nothing', s.coins === '50' && s.fact === '5000');
+    await shot('delivery');
+    await walk(5.4, -3);
+    await use(7.5, 1, -3, 'shop_main');
+    check('purchase', await until(() => s.sharp === 'True' && s.coins === '10'), `coins=${s.coins}`);
+    await walk(0, -3); await walk(0, 5.8); await look(0, 1.2, 7.1);
+    check('progress waited for the player', s.shorn === part, s.shorn);
+    await shear(() => s.table === '-');
+    check('mass adds up: 3 sheep = 6000 g', +s.bag + +s.fact === 6000, `bag=${s.bag} fact=${s.fact}`);
+    const w = await js('({ all: __wheel.length, stopped: __wheel.filter(Boolean).length, y: scrollY + document.documentElement.scrollTop })');
+    check('wheel turns the table and does not scroll the page', wheels > 0 && w.all > 0 && w.all === w.stopped && w.y === 0, JSON.stringify(w));
+    await until(() => s.save === 'save.Ok');
+    const end = { bag: s.bag, coins: s.coins, fact: s.fact, sharp: s.sharp };
+    await sleep(2500);
+    check('reload at the end', await load());
+    check('coins, mass and purchase are the same after reload', Object.keys(end).every(k => s[k] === end[k]), JSON.stringify(end));
+    check('no console errors', !critical.length, critical.slice(0, 5).join(' | '));
+    finished = true;
+    ws.close();
+  } catch (e) { failed++; say('FAIL ' + e.message); } finally {
+    lines.push(failed || !finished ? 'RESULT FAIL' : 'RESULT PASS');
+    fs.writeFileSync(path.join(out, prefix + '.txt'), lines.join('\n') + '\n');
+    browser.kill();
+    await sleep(1500);
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 }); } catch (e) { console.log('temp profile left: ' + e.code); }
+    server.close();
+  }
+  console.log(failed ? 'RESULT FAIL' : 'RESULT PASS');
+  return failed ? 1 : 0;
+}
+main().then(c => process.exit(c), e => { console.error('ERROR ' + e.message); process.exit(2); });
