@@ -22,7 +22,7 @@ namespace Strigal.World
             {
                 if (pulses > 0) open = 0;
                 else open = Mathf.MoveTowards(open, 1, dt * 9);
-                for (var i = 0; i < blades.Length; i++) blades[i].localRotation = Quaternion.Euler(0, (i == 0 ? -1 : 1) * Mathf.Lerp(-1f, power > 0 ? 6f : 2f, open), 0);
+                for (var i = 0; i < blades.Length; i++) blades[i].localRotation = Quaternion.Euler(0, (i == 0 ? -1 : 1) * Mathf.Lerp(0f, power > 0 ? 6.5f : 2f, open), 0);
                 return;
             }
             foreach (var b in blades) b.localPosition = Vector3.right * (Mathf.Sin(Time.time * 95f) * 0.0028f * power);

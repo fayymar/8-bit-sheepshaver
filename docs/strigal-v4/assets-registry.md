@@ -19,6 +19,19 @@
 
 Все остальные объекты сцены M1 собраны из примитивов Unity и мешей, созданных кодом проекта.
 
+| Поле | SHEARS-01 |
+|---|---|
+| category | модель, инструмент 1 |
+| sourceURL | https://github.com/bdeeps/scissorsclear, `js/scissors.js`, функция `makeSpringShears()` |
+| license | MIT, Copyright (c) 2026 Deepankar Biswas |
+| assetVersion | коммит `b30b9119fb8960d92c7f3f5cf3a2a4ed6a369a50` |
+| downloadHash | SHA-256 `be2b6353f3c5875e50d690af904fe2a8adf2edbaac6210d3a7900f52b814d4d6` (`scissors.js`) |
+| changes | геометрия переписана для Blender → FBX без изменения формы и размера; сам код в игру не входит |
+| requiredCredits | текст MIT и авторские права, в сборке `StreamingAssets/CREDITS.txt` |
+| path | `art-src/SHEARS-01/`, `unity/Assets/Strigal/Art/SHEARS-01/SHEARS-01.fbx` |
+| importSettings | bakeAxisConversion, без анимации, камер и света; материал переназначен |
+| дата проверки | 2026-12-25 |
+
 ## Собственные модели
 
 | Поле | TOOLS (M3) |
@@ -27,7 +40,7 @@
 | author / license | собственная работа проекта, сторонних прав нет |
 | источник | `art-src/TOOLS/build_tools.py` → `TOOLS.blend` и FBX, Blender 5.3 |
 | path | `unity/Assets/Strigal/Art/TOOLS/` |
-| состояние вида | 3 утверждён владельцем; 4 и 5 предварительные; 2 и 6 — **временные заглушки**, вид владельцем не выбран; 1 — ножницы из примитивов M2 |
+| состояние вида | 3, 4 и 5 утверждены владельцем; 2 и 6 — **временные заглушки**, вид владельцем не выбран; 1 — чужая модель SHEARS-01 |
 | importSettings | bakeAxisConversion, без анимации, камер и света; материалы переназначены |
 | подробности | `art-src/TOOLS/SOURCE.md` |
 

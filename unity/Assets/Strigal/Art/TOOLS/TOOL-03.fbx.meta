@@ -52,6 +52,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: steel
+    second: {fileID: 2100000, guid: 667147699ffded34984814b389000ab6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: wood
     second: {fileID: 2100000, guid: 6c568fc2c3c60c64ca8824a97f7d3e59, type: 2}
   materials:

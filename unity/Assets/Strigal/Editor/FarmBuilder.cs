@@ -478,9 +478,9 @@ namespace Strigal.EditorTools
         }
 
         /// <summary>Модели из art-src/TOOLS/build_tools.py: материалы связываются с палитрой по имени.</summary>
-        static GameObject ImportTool(string name)
+        static GameObject ImportTool(string name, string folder = "TOOLS")
         {
-            var path = "Assets/Strigal/Art/TOOLS/" + name + ".fbx";
+            var path = "Assets/Strigal/Art/" + folder + "/" + name + ".fbx";
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
             importer.bakeAxisConversion = true;
             importer.importAnimation = false;
@@ -488,7 +488,7 @@ namespace Strigal.EditorTools
             foreach (var (material, rgb) in new[]
             {
                 ("red", 0xC4261E), ("blue", 0x2A5DB0), ("grey", 0xA9AFB2), ("dark", 0x3A3A40), ("black", 0x1C1C20), ("metal", 0xC2C8CB),
-                ("wood", 0x9A6A3C), ("glove", 0xB48A62), ("sleeve", 0x4B6B8A), ("motor", 0x26406E),
+                ("wood", 0x9A6A3C), ("glove", 0xB48A62), ("sleeve", 0x4B6B8A), ("motor", 0x26406E), ("steel", 0x9AA0AB),
             }) importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), material), Mat("Tool_" + material, rgb));
             importer.SaveAndReimport();
             return AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -509,25 +509,27 @@ namespace Strigal.EditorTools
             }
             var list = new[]
             {
-                Tool(ToolIds.Shears, "HAND-SHEARS", new Vector3(0, 0, 0.31f), 0, 0, 0),
+                Tool(ToolIds.Shears, "HAND-SHEARS", new Vector3(0, 0, 0.155f), 0, 0, 0),
                 Tool(ToolIds.Mechanical, "TOOL-02", new Vector3(0, -0.008f, 0.185f), 24, 0.85f, 0.4f),
                 Tool(ToolIds.Electric, "TOOL-03", new Vector3(0, -0.011f, 0.225f), 100, 0.25f, 0.7f),
                 Tool(ToolIds.Pro, "TOOL-04", new Vector3(0, -0.012f, 0.232f), 150, 0.18f, 0.5f),
                 Tool(ToolIds.Industrial, "TOOL-05", new Vector3(0, -0.013f, 0.212f), 75, 0.35f, 0.9f),
                 Tool(ToolIds.System, "TOOL-06", new Vector3(0, -0.013f, 0.226f), 210, 0.12f, 0.4f),
             };
-            // нынешние ножницы: половины расходятся от пружины позади кисти
+            // SHEARS-01: половины поворачиваются на концах пружинной дуги, как в исходнике
             var shears = list[0];
             shears.snips = true;
-            shears.blades = new Transform[2];
-            Box("Spring", shears.transform, new Vector3(0, 0, -0.06f), new Vector3(0.05f, 0.022f, 0.014f), metal, false);
-            for (var i = 0; i < 2; i++)
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(ImportTool("SHEARS-01", "SHEARS-01"));
+            PrefabUtility.UnpackPrefabInstance(model, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            model.transform.SetParent(shears.transform, false);
+            model.transform.localRotation = Quaternion.Euler(0, 180, 0);
+            shears.blades = new[] { "half_left", "half_right" }.Select(name =>
             {
-                var s = i == 0 ? -1 : 1;
-                var half = shears.blades[i] = Group("Half", shears.transform, new Vector3(0.016f * s, 0, -0.055f));
-                Box("Grip", half, new Vector3(0, 0, 0.09f), new Vector3(0.012f, 0.022f, 0.18f), dark, false);
-                Box("Blade", half, new Vector3(-0.004f * s, 0.004f * s, 0.265f), new Vector3(0.006f, 0.034f, 0.19f), metal, false).localRotation = Quaternion.Euler(0, -5 * s, 0);
-            }
+                var part = model.transform.Find(name);
+                var pivot = Group(name + " pivot", shears.transform, shears.transform.InverseTransformPoint(part.position));
+                part.SetParent(pivot, true);
+                return pivot;
+            }).ToArray();
             list[4].hosePort = Group("HosePort", list[4].transform, new Vector3(0, 0, -0.112f));
             foreach (var r in list.SelectMany(t => t.GetComponentsInChildren<Renderer>())) r.shadowCastingMode = ShadowCastingMode.Off;
             return list;

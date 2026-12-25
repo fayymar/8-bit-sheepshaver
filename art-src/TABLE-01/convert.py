@@ -23,6 +23,7 @@ for o in meshes:
         for i in range(3):
             lo[i], hi[i] = min(lo[i], v.co[i]), max(hi[i], v.co[i])
 print('SIZE_XYZ', [round(b - a, 3) for a, b in zip(lo, hi)], 'MIN_Z', round(lo[2], 4))
-bpy.ops.wm.save_as_mainfile(filepath=blend, compress=True)
+# только сцена, без настроек окна: в них Blender пишет путь к папке пользователя
+bpy.data.libraries.write(blend, set(bpy.data.scenes), compress=True)
 bpy.ops.export_scene.fbx(filepath=fbx, use_selection=False, apply_scale_options='FBX_SCALE_UNITS', axis_forward='-Z', axis_up='Y', mesh_smooth_type='FACE', bake_anim=False)
 print('EXPORT_DONE')
