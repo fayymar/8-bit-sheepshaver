@@ -1,0 +1,4 @@
+﻿SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.13.0-m13 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_FONT LiberationSans missing=0
+SMOKE_TOOLS FAIL tool 5 is not cutting at (0.00, 0.06, 5.85) target -
+SMOKE_OK frames=468
