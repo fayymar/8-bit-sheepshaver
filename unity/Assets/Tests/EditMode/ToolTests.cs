@@ -247,5 +247,45 @@ namespace Strigal.Tests.EditMode
             }
             Assert.IsEmpty(missed, missed.Count + " dead aims: " + string.Join(" ", missed.Take(12)));
         }
+
+        /// <summary>
+        /// SHEEP-01 уже прежней овцы, и правила видят глаз игрока растянутым. С обычного места у стола, поворачивая стол,
+        /// игрок срезает любой участок любым инструментом, а боту подсказок прицела хватает, чтобы закончить овцу.
+        /// </summary>
+        [Test] public void SheepCanBeFinishedFromThePlayersPlace([Range(0, 5)] int slot)
+        {
+            var farm = OnTable(slot);
+            var scale = new Vector3(0.218f, 0.306f, 0.577f) / Fleece.Radii;
+            var full = Enumerable.Repeat(1000, SheepRecord.WoolSegments).ToArray();
+            var wool = new int[SheepRecord.WoolSegments];
+            var touched = new List<int>();
+            var reached = new HashSet<int>();
+            var offered = new HashSet<int>();
+            void Look(Vector3 eye, Vector3 dir, int[] on) => Fleece.Touch(eye, dir, Vector3.Normalize(Vector3.Cross(Vector3.UnitY, dir)), farm.Zone, on, touched, out _, out _);
+            for (var step = 0; step < 12; step++)
+            {
+                var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, (float)(step * Math.PI / 6));
+                // глаз 1,71 м, центр туловища на столе 1,217 м, до оси стола 1,25 м
+                var eye = Vector3.Transform(new Vector3(0, 0.493f, 1.25f), turn) / scale;
+                for (var yaw = -40; yaw <= 40; yaw += 2)
+                    for (var pitch = -60; pitch <= 10; pitch += 2)
+                    {
+                        var world = Vector3.Transform(new Vector3(0, 0, -1), Quaternion.CreateFromYawPitchRoll(yaw * MathF.PI / 180, pitch * MathF.PI / 180, 0) );
+                        Look(eye, Vector3.Normalize(Vector3.Transform(world, turn) / scale), full);
+                        reached.UnionWith(touched);
+                    }
+                foreach (var i in All)
+                {
+                    Array.Clear(wool, 0, wool.Length);
+                    wool[i] = 500;
+                    if (!Fleece.NextAim(eye, Vector3.Normalize(-eye), wool, farm.Zone, out var point)) continue;
+                    Look(eye, Vector3.Normalize(point - eye), wool);
+                    Assert.IsTrue(touched.Contains(i), "aim at segment " + i + " misses, step " + step);
+                    offered.Add(i);
+                }
+            }
+            CollectionAssert.IsEmpty(All.Except(reached), "the player can never cut these");
+            Assert.Less((wool.Length - offered.Count) * 1000 / wool.Length, 1000 - farm.Balance.CompletionPermille, "too much is left to finish the sheep");
+        }
     }
 }

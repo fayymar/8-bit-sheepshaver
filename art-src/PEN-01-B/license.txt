@@ -1,0 +1,11 @@
+Model Information:
+* title:	Low-Poly Fence Asset Pack
+* source:	https://sketchfab.com/3d-models/low-poly-fence-asset-pack-d242ecdbb1bc418d95058aeb79b69112
+* author:	Andrew Walsh (https://sketchfab.com/AndrewWalsh)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Low-Poly Fence Asset Pack" (https://sketchfab.com/3d-models/low-poly-fence-asset-pack-d242ecdbb1bc418d95058aeb79b69112) by Andrew Walsh (https://sketchfab.com/AndrewWalsh) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

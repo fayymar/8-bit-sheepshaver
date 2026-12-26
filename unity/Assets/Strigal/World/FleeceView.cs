@@ -6,63 +6,136 @@ using UnityEngine;
 namespace Strigal.World
 {
     /// <summary>
-    /// Шерсть одной овцы одним мешем: клок на каждый сегмент Fleece, размер по остатку шерсти.
-    /// Начало координат — центр туловища. При замене модели овцы этот компонент остаётся.
+    /// Шерсть одной овцы — шуба модели. Каждая вершина принадлежит ближайшему сегменту Fleece: пока шерсть есть,
+    /// вершина снаружи, без шерсти уходит под кожу. Начало координат — центр туловища.
     /// </summary>
     [RequireComponent(typeof(MeshFilter), typeof(MeshRenderer))]
     public sealed class FleeceView : MonoBehaviour
     {
-        [Tooltip("Клок диаметра 1")] public Mesh tuft;
-        Vector3[] shape, vertices;
+        const int Steps = 16;
+        const float UnderSkin = 0.006f;
+
+        [Tooltip("Шуба: у каждого треугольника свои вершины")] public Mesh coat;
+        [Tooltip("Тело: те же вершины в том же порядке")] public Mesh skin;
+        [Tooltip("Координаты правил среза: туловище модели, растянутое до Fleece.Radii")] public Transform rules;
+
+        /// <summary>Общая для всех овец разметка шубы.</summary>
+        sealed class Layout
+        {
+            public Vector3[] Outer, Hidden, Normals;
+            public int[] Segment;
+            /// <summary>Треугольники, которых касается сегмент.</summary>
+            public int[][] Faces;
+        }
+        static Layout layout;
+        static Mesh laidOut;
+
+        Vector3[] vertices, normals;
         Mesh mesh;
         readonly int[] shown = new int[SheepRecord.WoolSegments];
+        readonly bool[] moved = new bool[SheepRecord.WoolSegments];
 
         public static Vector3 ToUnity(System.Numerics.Vector3 v) => new Vector3(v.X, v.Y, v.Z);
         public static System.Numerics.Vector3 ToDomain(Vector3 v) => new System.Numerics.Vector3(v.x, v.y, v.z);
 
+        /// <summary>Сегмент, которому принадлежит точка шубы в координатах правил: по направлению из центра туловища.</summary>
+        public static int SegmentAt(Vector3 rulePoint)
+        {
+            Vector3 Unit(Vector3 p) => new Vector3(p.x / Fleece.Radii.X, p.y / Fleece.Radii.Y, p.z / Fleece.Radii.Z).normalized;
+            var to = Unit(rulePoint);
+            int best = 0;
+            var close = -2f;
+            for (var i = 0; i < SheepRecord.WoolSegments; i++)
+            {
+                var d = Vector3.Dot(to, Unit(ToUnity(Fleece.Position(i))));
+                if (d > close) { close = d; best = i; }
+            }
+            return best;
+        }
+
+        Layout Lay()
+        {
+            Vector3[] outer = coat.vertices, inner = skin.vertices, flat = coat.normals, skinNormals = skin.normals;
+            var l = new Layout { Outer = outer, Hidden = new Vector3[outer.Length], Normals = flat, Segment = new int[outer.Length], Faces = new int[SheepRecord.WoolSegments][] };
+            var known = new Dictionary<Vector3, int>();
+            var faces = new HashSet<int>[l.Faces.Length];
+            for (var i = 0; i < faces.Length; i++) faces[i] = new HashSet<int>();
+            for (var i = 0; i < outer.Length; i++)
+            {
+                var into = inner[i] - outer[i];
+                l.Hidden[i] = inner[i] + (into.sqrMagnitude > 1e-10f ? into.normalized * Mathf.Min(UnderSkin, into.magnitude * 0.4f) : -skinNormals[i] * UnderSkin);
+                if (!known.TryGetValue(outer[i], out var s)) known.Add(outer[i], s = SegmentAt(rules.InverseTransformPoint(transform.TransformPoint(outer[i]))));
+                l.Segment[i] = s;
+                faces[s].Add(i / 3);
+            }
+            for (var i = 0; i < faces.Length; i++) { l.Faces[i] = new int[faces[i].Count]; faces[i].CopyTo(l.Faces[i]); }
+            return l;
+        }
+
         void Awake()
         {
-            shape = tuft.vertices;
-            var source = tuft.triangles;
-            var normals = tuft.normals;
-            vertices = new Vector3[shape.Length * shown.Length];
-            var triangles = new List<int>(source.Length * shown.Length);
-            var allNormals = new List<Vector3>(vertices.Length);
-            for (var i = 0; i < shown.Length; i++)
-            {
-                shown[i] = -1;
-                var turn = Turn(i);
-                foreach (var t in source) triangles.Add(t + i * shape.Length);
-                foreach (var n in normals) allNormals.Add(turn * n);
-            }
-            mesh = new Mesh { name = "Fleece", vertices = vertices };
+            if (laidOut != coat || layout == null) { layout = Lay(); laidOut = coat; }
+            vertices = (Vector3[])layout.Outer.Clone();
+            normals = (Vector3[])layout.Normals.Clone();
+            for (var i = 0; i < shown.Length; i++) shown[i] = Steps;
+            mesh = Instantiate(coat);
+            mesh.name = "Fleece";
             mesh.MarkDynamic();
-            mesh.SetTriangles(triangles, 0);
-            mesh.SetNormals(allNormals);
-            mesh.bounds = new Bounds(Vector3.zero, new Vector3(1.2f, 1.2f, 1.6f));
             GetComponent<MeshFilter>().sharedMesh = mesh;
         }
 
         void OnDestroy() => Destroy(mesh);
 
-        static Quaternion Turn(int i) => Quaternion.LookRotation(ToUnity(Fleece.Normal(i)), Vector3.up) * Quaternion.Euler(0, 0, i * 67);
+        /// <summary>Сколько сейчас торчит шерсти на сегменте, 0…1.</summary>
+        public float Shown(int segment) => shown[segment] / (float)Steps;
 
         /// <param name="growth">Отрастание 0…1: у растущей овцы сегменты пустые, но шерсть уже видна.</param>
         public void Show(int[] wool, float growth)
         {
             var changed = false;
-            for (var i = 0; i < shown.Length; i++)
+            for (var s = 0; s < shown.Length; s++)
             {
-                var amount = growth < 1 ? Mathf.RoundToInt(growth * 20) * 50 : wool[i];
-                if (amount == shown[i]) continue;
-                shown[i] = amount;
-                changed = true;
-                var size = amount == 0 ? 0 : Mathf.Lerp(0.09f, 0.27f, amount / 1000f);
-                Vector3 centre = ToUnity(Fleece.Position(i) * 0.93f);
-                var turn = Turn(i);
-                for (var v = 0; v < shape.Length; v++) vertices[i * shape.Length + v] = centre + turn * (shape[v] * size);
+                // остаток виден до последнего грамма, полная шерсть — только нетронутая
+                var amount = growth < 1 ? Mathf.FloorToInt(growth * Steps) : wool[s] <= 0 ? 0 : Mathf.Max(1, wool[s] * Steps / 1000);
+                if (amount == shown[s]) continue;
+                shown[s] = amount;
+                changed = moved[s] = true;
             }
-            if (changed) mesh.SetVertices(vertices);
+            if (!changed) return;
+            for (var s = 0; s < moved.Length; s++)
+            {
+                if (!moved[s]) continue;
+                moved[s] = false;
+                foreach (var f in layout.Faces[s]) Place(f * 3);
+            }
+            for (var i = 0; i < vertices.Length; i += 3) normals[i] = normals[i + 1] = normals[i + 2] = Vector3.Cross(vertices[i + 1] - vertices[i], vertices[i + 2] - vertices[i]).normalized;
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
         }
+
+        /// <summary>Треугольник шубы. Голый стягивается в точку: в складках у хвоста он иначе торчал бы сквозь кожу.</summary>
+        void Place(int first)
+        {
+            var bare = true;
+            for (var i = first; i < first + 3; i++) bare &= shown[layout.Segment[i]] == 0;
+            for (var i = first; i < first + 3; i++)
+            {
+                var amount = shown[layout.Segment[i]];
+                vertices[i] = bare ? layout.Hidden[first] : Vector3.LerpUnclamped(layout.Hidden[i], layout.Outer[i], amount == 0 ? 0 : 0.3f + 0.7f * amount / Steps);
+            }
+        }
+
+        /// <summary>
+        /// Луч взгляда в координатах правил. «Вправо» берётся поперёк уже растянутого луча: игрок голову не наклоняет,
+        /// а перенесённый вектор стоял бы к лучу косо и перекашивал зону среза.
+        /// </summary>
+        public (System.Numerics.Vector3 Origin, System.Numerics.Vector3 Direction, System.Numerics.Vector3 Right) Ray(Transform eye)
+        {
+            var forward = rules.InverseTransformVector(eye.forward).normalized;
+            return (ToDomain(rules.InverseTransformPoint(eye.position)), ToDomain(forward), ToDomain(Vector3.Cross(Vector3.up, forward).normalized));
+        }
+
+        /// <summary>Расстояние вдоль взгляда: правила меряют его в своих растянутых координатах.</summary>
+        public float Metres(Transform eye, float ruleDistance) => ruleDistance / rules.InverseTransformVector(eye.forward).magnitude;
     }
 }

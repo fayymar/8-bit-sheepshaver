@@ -44,12 +44,19 @@ namespace Strigal.Economy
         {
             distance = Enter(origin, direction, Radii * 1.08f); // шерсть чуть толще тела
             if (distance <= 0) return false;
-            var head = Enter(origin - HeadCentre, direction, HeadRadii);
-            return head <= 0 || head > distance;
+            return Open(HeadCentre, HeadRadii, origin, direction, distance) && Open(FaceCentre, FaceRadii, origin, direction, distance);
         }
 
         /// <summary>Голова закрывает туловище: сквозь неё не стрижём.</summary>
         static readonly Vector3 HeadCentre = new Vector3(0, 0.18f, 0.60f), HeadRadii = new Vector3(0.13f, 0.17f, 0.19f);
+        /// <summary>У SHEEP-01 голова поднята: выше — морда, под ней — шея и грудь.</summary>
+        static readonly Vector3 FaceCentre = new Vector3(0, 0.40f, 0.63f), FaceRadii = new Vector3(0.16f, 0.16f, 0.14f);
+
+        static bool Open(Vector3 centre, Vector3 radii, Vector3 origin, Vector3 direction, float distance)
+        {
+            var d = Enter(origin - centre, direction, radii);
+            return d <= 0 || d > distance;
+        }
 
         /// <returns>Расстояние до входа луча в эллипсоид в начале координат или −1.</returns>
         static float Enter(Vector3 origin, Vector3 direction, Vector3 radii)
@@ -69,7 +76,34 @@ namespace Strigal.Economy
         public static bool NextAim(Vector3 eye, Vector3 looking, int[] wool, ShearZone zone, out Vector3 point)
         {
             // сначала прямо в участок; если мешает голова или край — в соседний, лишь бы нужный попал в зону
-            return Aim(eye, looking, wool, zone, false, out point) || Aim(eye, looking, wool, zone, true, out point);
+            return Aim(eye, looking, wool, zone, false, out point) || Aim(eye, looking, wool, zone, true, out point) || AimAround(eye, looking, wool, zone, out point);
+        }
+
+        /// <summary>Последняя попытка: не в середину участка, а рядом. Так с места игрока достаётся хребет, видный почти вдоль поверхности.</summary>
+        static bool AimAround(Vector3 eye, Vector3 looking, int[] wool, ShearZone zone, out Vector3 point)
+        {
+            const int Reach = 4;
+            const float Step = 0.05f;
+            point = default;
+            var best = -2f;
+            for (var i = 0; i < positions.Length; i++)
+            {
+                if (wool[i] == 0) continue;
+                var to = Vector3.Normalize(positions[i] - eye);
+                var right = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to));
+                var up = Vector3.Cross(to, right);
+                for (var x = -Reach; x <= Reach; x++)
+                    for (var y = -Reach; y <= Reach; y++)
+                    {
+                        var at = positions[i] + (right * x + up * y) * Step;
+                        var dir = Vector3.Normalize(at - eye);
+                        var close = Vector3.Dot(looking, dir);
+                        if (close <= best || !Cuts(i, eye, dir, zone)) continue;
+                        best = close;
+                        point = at;
+                    }
+            }
+            return best > -2f;
         }
 
         static bool Aim(Vector3 eye, Vector3 looking, int[] wool, ShearZone zone, bool beside, out Vector3 point)

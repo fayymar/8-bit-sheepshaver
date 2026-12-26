@@ -45,3 +45,19 @@
 | подробности | `art-src/TOOLS/SOURCE.md` |
 
 Звуки ножниц и моторов синтезирует код, файлов звука нет.
+
+## Овца и забор (добавлены 2026-12-26)
+
+| Поле | SHEEP-01 | PEN-01 B |
+|---|---|---|
+| category | модель, овца всего стада | модель, забор загонов на 10, 20 и 40 овец |
+| sourceURL | https://sketchfab.com/3d-models/sheep-5b11b1aedc9a478eb5e2f3adcf0f4e2e | https://sketchfab.com/3d-models/low-poly-fence-asset-pack-d242ecdbb1bc418d95058aeb79b69112 |
+| license | CC BY 4.0, http://creativecommons.org/licenses/by/4.0/ | CC BY 4.0, http://creativecommons.org/licenses/by/4.0/ |
+| author | DibArts, https://sketchfab.com/youssefe22 | Andrew Walsh, https://sketchfab.com/AndrewWalsh |
+| assetVersion | архив, скачанный владельцем | архив, скачанный владельцем |
+| downloadHash | SHA-256 `6fcf4484707cf5458b7b31492387d9d1de56348fa2d71099c8ffa92cca839070` | SHA-256 `8be74321ef63cfc136d8b36bd153f2c4f2f921ad98fc382c3182d6583d0c0f6b` |
+| changes | масштаб, ноги отдельно, цвета проекта, добавлено остриженное тело, шерсть разбита на участки, упрощённая копия для дальних | взята только целая деревянная секция; масштаб, разобрана на столб и жерди, жерди подогнаны по длине |
+| requiredCredits | да, в сборке `StreamingAssets/CREDITS.txt` | да, в сборке `StreamingAssets/CREDITS.txt` |
+| path | `art-src/SHEEP-01/`, `unity/Assets/Strigal/Art/SHEEP-01/SHEEP-01.fbx` (SHA-256 `6b63ee4650524c369a165bf492d95fe78493a348fa88b1a73939b8983c46aa08`) | `art-src/PEN-01-B/`, `unity/Assets/Strigal/Art/PEN-01-B/` (FBX SHA-256 `f72f346d2056998a9fb2006b4bea13e03296fb93e9f4c9b422c4644cd4811aed`) |
+| importSettings | bakeAxisConversion, чтение сетки включено, без анимации, камер и света; материалы назначает `FarmBuilder` | так же |
+| дата проверки | 2026-12-26 | 2026-12-26 |

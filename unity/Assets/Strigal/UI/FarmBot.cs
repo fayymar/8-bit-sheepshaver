@@ -202,6 +202,8 @@ namespace Strigal.UI
                 yield return WalkTo(-1.5f, -2.6f);
                 yield return WalkTo(-2.9f, -4.15f);
                 yield return LookAt(herd.goldTable.transform.position + Vector3.up * 0.9f);
+                if (trips == 0) { yield return Frames(30); yield return Snap("gold_close"); }
+                if (Shot != null) { yield return Shear(() => Here != null && Farm.ShornPermille(Here) > 900); yield return Snap("gold_shorn"); }
                 yield return Shear();
                 yield return Snap("gold_shear");
                 var done = Here == null;

@@ -460,6 +460,38 @@ namespace Strigal.Tests.PlayMode
             }
         }
 
+        /// <summary>SHEEP-01 до, во время и после стрижки: шерсть уходит по участкам, морда, ноги и тело остаются, золотая — та же модель.</summary>
+        [UnityTest, Timeout(300000)] public IEnumerator Sheep_KeepsItsFaceWhenShorn()
+        {
+            yield return Play();
+            var view = herd.ViewOf(herd.Agents[0]);
+            var renderers = view.model.GetComponentsInChildren<MeshRenderer>();
+            Assert.AreEqual(7, renderers.Length, "body, fleece, head and four legs");
+            var wool = new int[SheepRecord.WoolSegments];
+            for (var i = 0; i < wool.Length; i++) wool[i] = 1000;
+            var fleece = view.fleece;
+            var mesh = fleece.GetComponent<MeshFilter>().sharedMesh;
+            fleece.Show(wool, 1);
+            CollectionAssert.AreEqual(fleece.coat.vertices, mesh.vertices, "a full fleece is the untouched model");
+            for (var i = 0; i < wool.Length / 2; i++) wool[i] = 0;
+            fleece.Show(wool, 1);
+            Assert.AreEqual(0, fleece.Shown(0));
+            Assert.AreEqual(1, fleece.Shown(wool.Length - 1));
+            wool[0] = 1;
+            fleece.Show(wool, 1);
+            Assert.Greater(fleece.Shown(0), 0, "the last gram is still visible");
+            System.Array.Clear(wool, 0, wool.Length);
+            fleece.Show(wool, 1);
+            // шерсти не видно совсем: ни один треугольник не имеет площади
+            var now = mesh.vertices;
+            for (var i = 0; i < now.Length; i += 3) Assert.IsTrue(now[i] == now[i + 1] && now[i] == now[i + 2], "triangle " + i / 3);
+            for (var i = 0; i < wool.Length; i++) wool[i] = 1000;
+            fleece.Show(wool, 1);
+            CollectionAssert.AreEqual(fleece.coat.vertices, mesh.vertices, "the fleece grows back to the same shape");
+            foreach (var r in renderers) Assert.IsTrue(r.enabled && r.gameObject.activeInHierarchy, r.name);
+            CollectionAssert.AreEqual(new Renderer[] { fleece.GetComponent<MeshRenderer>() }, view.woolParts, "only the wool turns golden");
+        }
+
         /// <summary>Каждая вывеска на ферме читается целиком на обоих языках: не переносится и не обрезается.</summary>
         [UnityTest, Timeout(300000)] public IEnumerator Signs_ShowTheWholeName()
         {

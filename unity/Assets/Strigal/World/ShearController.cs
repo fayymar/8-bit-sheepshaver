@@ -127,11 +127,11 @@ namespace Strigal.World
             if (!armed || sheep == null) { StopCut(); return; }
 
             MotorRunning = !Tool.snips;
-            var body = sheep.fleece.transform;
-            var r = stroke.Advance(root.Farm, FleeceView.ToDomain(body.InverseTransformPoint(player.head.position)),
-                FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.right)), dt, table.stationId);
+            var look = sheep.fleece.Ray(player.head);
+            var r = stroke.Advance(root.Farm, look.Origin, look.Direction, look.Right, dt, table.stationId);
+            var reached = sheep.fleece.Metres(player.head, stroke.Distance);
             pulses = stroke.Pulses;
-            if (stroke.Contact) workTip.z = stroke.Distance - 0.03f;
+            if (stroke.Contact) workTip.z = reached - 0.03f;
             if (r.Finished)
             {
                 Puff(sheep.fleece.transform.position + Vector3.up * 0.2f, 6);
@@ -158,7 +158,7 @@ namespace Strigal.World
             if (r.Grams > 0 && Time.time >= nextTuft)
             {
                 nextTuft = Time.time + TuftEvery;
-                Puff(player.head.position + player.head.forward * stroke.Distance, r.Grams > 6 ? 2 : 1);
+                Puff(player.head.position + player.head.forward * reached, r.Grams > 6 ? 2 : 1);
             }
         }
 
@@ -242,10 +242,10 @@ namespace Strigal.World
             var gold = SheepAgent.Flat(player.transform.position, herd.goldTable.transform.position) < SheepAgent.Flat(player.transform.position, herd.table.transform.position);
             var sheep = herd.ViewOf(herd.Of(root.Farm.On(gold ? StationIds.GoldTable : StationIds.Table)));
             if (sheep == null || !sheep.Settled) return false;
-            var body = sheep.fleece.transform;
-            if (!Fleece.NextAim(FleeceView.ToDomain(body.InverseTransformPoint(player.head.position)), FleeceView.ToDomain(body.InverseTransformDirection(player.head.forward)),
+            var look = sheep.fleece.Ray(player.head);
+            if (!Fleece.NextAim(look.Origin, look.Direction,
                 sheep.Record.Wool, root.Farm.Zone, out var p)) return false;
-            point = body.TransformPoint(FleeceView.ToUnity(p));
+            point = sheep.fleece.rules.TransformPoint(FleeceView.ToUnity(p));
             return true;
         }
     }

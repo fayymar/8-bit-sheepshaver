@@ -159,6 +159,9 @@ namespace Strigal.World
             Settled = hop >= 1;
         }
 
-        public float Bob => IsWalking && !(riding && Record.State == SheepState.InTransit) ? Mathf.Abs(Mathf.Sin(Walked * 5f)) * 0.05f : 0;
+        bool OnFoot => IsWalking && !(riding && Record.State == SheepState.InTransit);
+        public float Bob => OnFoot ? Mathf.Abs(Mathf.Sin(Walked * 5f)) * 0.05f : 0;
+        /// <summary>Взмах ноги в градусах: передняя правая и задняя левая идут вместе.</summary>
+        public float Stride => OnFoot ? Mathf.Sin(Walked * 5f) * 20 : 0;
     }
 }

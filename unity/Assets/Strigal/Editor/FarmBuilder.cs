@@ -77,7 +77,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.10.0-m10";
+            PlayerSettings.bundleVersion = "0.10.1-models";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -183,16 +183,47 @@ namespace Strigal.EditorTools
         }
 
         /// <summary>Забор из столбов и двух жердей; коллайдер сплошной, чтобы не пролезть между жердями.</summary>
-        static void Fence(Transform parent, Vector3 a, Vector3 b, float colliderHeight, Material posts = null, Material rails = null)
+        static void Fence(Transform parent, Vector3 a, Vector3 b, float colliderHeight, Material posts = null, Material rails = null, bool sections = false)
         {
             posts = posts != null ? posts : darkWood; rails = rails != null ? rails : wood;
             var length = Vector3.Distance(a, b);
             var t = Group("Fence", parent, a);
             t.localRotation = Quaternion.LookRotation(b - a);
+            if (sections) Sections(t, length);
             var spans = Mathf.Max(1, Mathf.RoundToInt(length / 2f));
-            for (var i = 0; i <= spans; i++) Box("Post", t, new Vector3(0, 0.6f, length * i / spans), new Vector3(0.14f, 1.2f, 0.14f), posts, false);
-            foreach (var y in new[] { 0.45f, 0.9f }) Box("Rail", t, new Vector3(0, y, length / 2), new Vector3(0.06f, 0.13f, length), rails, false);
+            for (var i = 0; i <= spans && !sections; i++) Box("Post", t, new Vector3(0, 0.6f, length * i / spans), new Vector3(0.14f, 1.2f, 0.14f), posts, false);
+            foreach (var y in sections ? new float[0] : new[] { 0.45f, 0.9f }) Box("Rail", t, new Vector3(0, y, length / 2), new Vector3(0.06f, 0.13f, length), rails, false);
             Solid(t, new Vector3(0, colliderHeight / 2, length / 2), new Vector3(0.14f, colliderHeight, length));
+        }
+
+        static Mesh fencePost, fenceRails;
+        static Material fenceWood;
+        const float SectionSpan = 1.417f; // convert.py, строка SPAN
+
+        /// <summary>PEN-01 B: столбы и жерди набора. Столбы не растягиваются, жерди подгоняются под шаг на несколько процентов.</summary>
+        static void Sections(Transform fence, float length)
+        {
+            if (fencePost == null)
+            {
+                const string folder = "Assets/Strigal/Art/PEN-01-B/";
+                var model = SheepMeshes.Import(folder + "PEN-01-B.fbx");
+                // секция вдоль X, забор строится вдоль Z
+                Mesh Piece(string name, params string[] parts)
+                {
+                    var m = new Mesh();
+                    m.CombineMeshes(parts.Select(p => model.GetComponentsInChildren<MeshFilter>().Single(f => f.name == p))
+                        .Select(f => new CombineInstance { mesh = f.sharedMesh, transform = Matrix4x4.Rotate(Quaternion.Euler(0, 90, 0)) * f.transform.localToWorldMatrix }).ToArray(), true, true);
+                    return Save(m, name + ".asset");
+                }
+                fencePost = Piece("FencePost", "post");
+                fenceRails = Piece("FenceRails", "rail_low", "rail_high");
+                fenceWood = Mat("FenceWood", 0xFFFFFF);
+                fenceWood.mainTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "Trim_Sheet_diffuse.png");
+            }
+            var spans = Mathf.Max(1, Mathf.RoundToInt(length / SectionSpan));
+            var step = length / spans;
+            for (var i = 0; i <= spans; i++) Shape("Post", fencePost, fence, new Vector3(0, 0, step * i), Vector3.one, fenceWood);
+            for (var i = 0; i < spans; i++) Shape("Rails", fenceRails, fence, new Vector3(0, 0, step * (i + 0.5f)), new Vector3(1, 1, step / SectionSpan), fenceWood);
         }
 
         static void Sign(Transform parent, string stationId, Vector3 pos, float yaw, Vector2 size)
@@ -305,15 +336,15 @@ namespace Strigal.EditorTools
         }
 
         /// <summary>
-        /// Ограда одного размера; включается та, что куплена. До 40 овец — деревянная, от 70 — светлая с железными столбами:
-        /// временный кандидат, где менять вид, решает владелец.
+        /// Ограда одного размера; включается та, что куплена. До 40 овец — деревянные секции PEN-01 B, от 70 — светлая с железными столбами:
+        /// временный вид, где его менять, решает владелец.
         /// </summary>
         static GameObject PenSize(Transform pen, PenLayout.Size s)
         {
             var t = Group("Pen_" + s.Capacity, pen, Vector3.zero);
             float w = s.West, e = PenLayout.GateX, lo = PenLayout.AisleZ - s.Half, hi = PenLayout.AisleZ + s.Half;
             var modern = s.Capacity >= 70;
-            void Side(float ax, float az, float bx, float bz) => Fence(t, new Vector3(ax, 0, az), new Vector3(bx, 0, bz), 1.6f, modern ? metal : darkWood, modern ? cream : wood);
+            void Side(float ax, float az, float bx, float bz) => Fence(t, new Vector3(ax, 0, az), new Vector3(bx, 0, bz), 1.6f, modern ? metal : darkWood, modern ? cream : wood, !modern);
             Side(w, lo, e, lo); Side(e, hi, w, hi); Side(w, hi, w, lo); Side(e, lo, e, 3.2f); Side(e, 4.8f, e, hi);
             Box("Straw", t, new Vector3((w + e) / 2, 0.01f, PenLayout.AisleZ), new Vector3(s.Width - 0.4f, 0.02f, s.Half * 2 - 0.4f), dirt, false);
             Box("Trough", t, new Vector3(w + 0.45f, 0.25f, PenLayout.AisleZ), new Vector3(0.5f, 0.5f, 1.6f), darkWood);
@@ -321,10 +352,7 @@ namespace Strigal.EditorTools
             return t.gameObject;
         }
 
-        /// <summary>
-        /// Временная овца из примитивов. Для SHEEP-01 заменить детей Model, оставив Fleece в центре туловища (y = 0,62 м)
-        /// и подогнав Fleece.Radii под новое тело.
-        /// </summary>
+        /// <summary>SHEEP-01: шуба по сегментам, тело под ней, морда и ноги модели. Начало Fleece — центр туловища.</summary>
         static void Sheep(Transform parent)
         {
             var actor = Group("Sheep", parent, Vector3.zero).gameObject.AddComponent<SheepActor>();
@@ -332,23 +360,33 @@ namespace Strigal.EditorTools
             actor.herd = herd;
             actor.model = t;
             herd.template = actor;
-            Shape("Body", blob, t, new Vector3(0, 0.62f, 0), new Vector3(0.56f, 0.54f, 0.92f), shorn);
-            var fleece = Group("Fleece", t, new Vector3(0, 0.62f, 0)).gameObject.AddComponent<FleeceView>();
-            fleece.tuft = blob;
+            var source = SheepMeshes.Import(SheepMeshes.Model);
+            var colours = new Dictionary<string, Material> { ["dark"] = Mat("SheepFace", 0x353535), ["white"] = cream, ["nose"] = Mat("SheepNose", 0x141414), ["hoof"] = Mat("SheepHoof", 0x4B413C) };
+            var centre = new Vector3(0, SheepMeshes.CentreHeight, 0);
+            Transform Piece(string name)
+            {
+                var part = SheepMeshes.Take(source, name);
+                var p = Shape(name, Save(part.Mesh, "Sheep_" + name + ".asset"), t, centre + part.Pivot, Vector3.one, dark);
+                p.GetComponent<Renderer>().sharedMaterials = part.Materials.Select(m => colours[m]).ToArray();
+                return p;
+            }
+            var coat = Save(SheepMeshes.Split(SheepMeshes.Take(source, "coat").Mesh), "Sheep_coat.asset");
+            var skinMesh = Save(SheepMeshes.Skin(coat, "Sheep_skin"), "Sheep_skin.asset");
+            Shape("Body", skinMesh, t, centre, Vector3.one, shorn);
+            var fleece = Group("Fleece", t, centre).gameObject.AddComponent<FleeceView>();
+            fleece.coat = coat;
+            fleece.skin = skinMesh;
+            fleece.rules = Group("Rules", fleece.transform, Vector3.zero);
+            fleece.rules.localScale = new Vector3(SheepMeshes.Trunk.x / Fleece.Radii.X, SheepMeshes.Trunk.y / Fleece.Radii.Y, SheepMeshes.Trunk.z / Fleece.Radii.Z);
             fleece.GetComponent<MeshRenderer>().sharedMaterial = wool;
             actor.fleece = fleece;
-            Shape("Head", blob, t, new Vector3(0, 0.80f, 0.58f), new Vector3(0.28f, 0.34f, 0.42f), dark).localRotation = Quaternion.Euler(20, 0, 0);
-            Shape("Tuft", blob, t, new Vector3(0, 0.98f, 0.47f), new Vector3(0.32f, 0.2f, 0.28f), wool);
-            foreach (var x in new[] { -1, 1 })
-            {
-                Box("Ear", t, new Vector3(0.19f * x, 0.86f, 0.5f), new Vector3(0.16f, 0.05f, 0.09f), dark, false).localRotation = Quaternion.Euler(0, 0, -20 * x);
-                foreach (var z in new[] { -0.28f, 0.28f }) Box("Leg", t, new Vector3(0.18f * x, 0.18f, z), new Vector3(0.1f, 0.36f, 0.1f), dark, false);
-            }
+            Piece("head");
+            actor.legs = SheepMeshes.Legs.Select(Piece).ToArray();
             Solid(actor.transform, new Vector3(0, 0.6f, 0.08f), new Vector3(0.7f, 1.2f, 1.2f));
             actor.solid = actor.GetComponent<BoxCollider>();
             actor.wool = wool; actor.goldWool = goldWool;
-            actor.woolParts = t.GetComponentsInChildren<Renderer>().Where(x => x.sharedMaterial == wool).ToArray();
-            Flock(t);
+            actor.woolParts = new Renderer[] { fleece.GetComponent<MeshRenderer>() };
+            Flock(source, centre);
             actor.gameObject.SetActive(false);
         }
 
@@ -557,36 +595,19 @@ namespace Strigal.EditorTools
             return w;
         }
 
-        /// <summary>Дальняя овца из тех же частей: туловище с подмешами по материалам и грубое руно.</summary>
-        static void Flock(Transform model)
+        /// <summary>Дальняя овца: та же модель с меньшим числом треугольников, тело и шуба отдельно.</summary>
+        static void Flock(GameObject source, Vector3 centre)
         {
             var far = herd.far = herd.gameObject.AddComponent<FlockRenderer>();
             far.herd = herd;
-            var materials = new[] { shorn, dark, wool };
-            var parts = model.GetComponentsInChildren<MeshFilter>().Where(f => f.GetComponent<FleeceView>() == null).ToArray();
-            Mesh Merge(IEnumerable<CombineInstance> list, bool merge)
-            {
-                var m = new Mesh();
-                m.CombineMeshes(list.ToArray(), merge, true);
-                return m;
-            }
-            var bySkin = materials.Select(material => new CombineInstance
-            {
-                mesh = Merge(parts.Where(f => f.GetComponent<Renderer>().sharedMaterial == material)
-                    .Select(f => new CombineInstance { mesh = f.sharedMesh, transform = model.worldToLocalMatrix * f.transform.localToWorldMatrix }), true),
-                transform = Matrix4x4.identity,
-            });
-            far.body = Save(Merge(bySkin, false), "FarSheep.asset");
-            far.bodyMaterials = materials;
-            // плоский клочок: вытянутый наружу издали выглядит колючкой
-            var tuft = LowPolyMeshes.Octahedron();
-            far.wool = Save(Merge(Enumerable.Range(0, SheepRecord.WoolSegments).Select(i => new CombineInstance
-            {
-                mesh = tuft,
-                transform = Matrix4x4.TRS(FleeceView.ToUnity(Fleece.Position(i) * 0.93f), Quaternion.LookRotation(FleeceView.ToUnity(Fleece.Normal(i)), Vector3.up) * Quaternion.Euler(0, 0, i * 67), new Vector3(0.36f, 0.36f, 0.15f)),
-            }), true), "FarFleece.asset");
+            var coat = SheepMeshes.Take(source, "far_coat").Mesh;
+            List<Vector3> Raised(Mesh m) => m.vertices.Select(v => v + centre).ToList();
+            far.body = Save(SheepMeshes.Flat("FarSheep", Raised(SheepMeshes.Skin(coat, "FarSkin")), Raised(SheepMeshes.Take(source, "far_rest").Mesh)), "FarSheep.asset");
+            far.bodyMaterials = new[] { shorn, Mat("SheepFace", 0x353535) };
+            far.wool = Save(coat, "FarFleece.asset");
+            far.woolHeight = centre.y;
             far.woolMaterial = wool; far.goldMaterial = goldWool;
-            foreach (var m in materials) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
+            foreach (var m in new[] { shorn, wool, goldWool, far.bodyMaterials[1] }) { m.enableInstancing = true; EditorUtility.SetDirty(m); }
         }
 
         /// <summary>Навес со столом. Золотой стол отличается цветом столбов и крыши.</summary>

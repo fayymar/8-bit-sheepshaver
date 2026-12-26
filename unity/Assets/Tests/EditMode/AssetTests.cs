@@ -25,6 +25,47 @@ namespace Strigal.Tests.EditMode
             StringAssert.Contains("The above copyright notice and this permission notice shall be included", notice);
         }
 
+        static Mesh Generated(string name) => AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Strigal/Art/Generated/" + name + ".asset");
+
+        /// <summary>SHEEP-01: шерсть есть на каждом участке среза, тело спрятано под ней, а морда и ноги от шерсти не зависят.</summary>
+        [Test] public void Sheep01_CoatCoversEverySegmentAndHidesTheBody()
+        {
+            Mesh coat = Generated("Sheep_coat"), skin = Generated("Sheep_skin");
+            Assert.AreEqual(1298 * 4 * 3, coat.vertexCount);
+            Assert.AreEqual(coat.vertexCount, skin.vertexCount);
+            Vector3[] outer = coat.vertices, inner = skin.vertices;
+            // координаты правил: полуоси туловища модели растянуты до формы среза
+            var trunk = new Vector3(0.218f, 0.306f, 0.577f);
+            var area = new float[Strigal.Core.SheepRecord.WoolSegments];
+            for (var i = 0; i < outer.Length; i += 3)
+            {
+                var size = Vector3.Cross(outer[i + 1] - outer[i], outer[i + 2] - outer[i]).magnitude / 2;
+                for (var k = i; k < i + 3; k++)
+                {
+                    var p = outer[k];
+                    area[Strigal.World.FleeceView.SegmentAt(new Vector3(p.x / trunk.x * Strigal.Economy.Fleece.Radii.X, p.y / trunk.y * Strigal.Economy.Fleece.Radii.Y, p.z / trunk.z * Strigal.Economy.Fleece.Radii.Z))] += size / 3;
+                }
+            }
+            for (var i = 0; i < area.Length; i++) Assert.Greater(area[i], 0.002f, "segment " + i + " has no wool to cut");
+            for (var i = 0; i < outer.Length; i++) Assert.That((outer[i] - inner[i]).magnitude, Is.InRange(0.0002f, 0.046f), "vertex " + i);
+            Assert.AreEqual(1.21f, coat.bounds.size.z, 0.01f);
+            Assert.AreEqual(0.446f, coat.bounds.size.x, 0.01f);
+            foreach (var part in new[] { "head", "leg_front_R", "leg_front_L", "leg_back_R", "leg_back_L" }) Assert.Greater(Generated("Sheep_" + part).vertexCount, 0, part);
+            Assert.Greater(Generated("Sheep_head").bounds.max.z, coat.bounds.max.z + 0.1f, "the face looks forward out of the wool");
+        }
+
+        /// <summary>CC BY 4.0: автор, ссылка, лицензия и изменения обязаны быть в файле, который входит в обе сборки.</summary>
+        [Test] public void AttributionShipsWithTheGame()
+        {
+            var notice = System.IO.File.ReadAllText("Assets/StreamingAssets/CREDITS.txt");
+            foreach (var words in new[]
+            {
+                "\"Sheep\"", "DibArts", "https://sketchfab.com/3d-models/sheep-5b11b1aedc9a478eb5e2f3adcf0f4e2e",
+                "\"Low-Poly Fence Asset Pack\"", "Andrew Walsh", "https://sketchfab.com/3d-models/low-poly-fence-asset-pack-d242ecdbb1bc418d95058aeb79b69112",
+                "http://creativecommons.org/licenses/by/4.0/", "Changes:",
+            }) StringAssert.Contains(words, notice);
+        }
+
         /// <summary>TABLE-01: размеры источника, посадка на землю и цвета из model.glb (там они линейные).</summary>
         [Test] public void Table01_KeepsSizeAndColours()
         {

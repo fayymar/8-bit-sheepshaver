@@ -3,6 +3,17 @@ STRIGAL — third-party notices
 "shearing stand (Farm Animals and Barnyard)", 3DAssets.dev, CC0 1.0 Universal
 https://3dassets.dev/assets/farm-livestock-and-barnyard-shearing-stand-5a988848
 
+This work is based on "Sheep" (https://sketchfab.com/3d-models/sheep-5b11b1aedc9a478eb5e2f3adcf0f4e2e)
+by DibArts (https://sketchfab.com/youssefe22)
+licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Changes: scaled, legs separated for walking, new project colours for wool, shorn body added under the wool, wool split
+into shearing areas and turned gold for golden sheep, simplified copy for distant sheep.
+
+This work is based on "Low-Poly Fence Asset Pack" (https://sketchfab.com/3d-models/low-poly-fence-asset-pack-d242ecdbb1bc418d95058aeb79b69112)
+by Andrew Walsh (https://sketchfab.com/AndrewWalsh)
+licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Changes: only the wooden section is used, scaled, taken apart into a post and rails, rails slightly stretched to fit.
+
 Hand shears, geometry from makeSpringShears() in ScissorsClear (js/scissors.js), converted to a mesh
 https://github.com/bdeeps/scissorsclear
 

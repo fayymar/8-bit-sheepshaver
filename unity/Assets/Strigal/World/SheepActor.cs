@@ -14,6 +14,7 @@ namespace Strigal.World
         public FleeceView fleece;
         public Transform model;
         public BoxCollider solid;
+        [Tooltip("Передняя правая, передняя левая, задняя правая, задняя левая")] public Transform[] legs;
         [Tooltip("Что меняет цвет у золотой")] public Renderer[] woolParts;
         public Material wool, goldWool;
 
@@ -55,6 +56,7 @@ namespace Strigal.World
             if (!Agent.Stands) solid.enabled = false;
             else if (!solid.enabled && SheepAgent.Flat(Agent.Position, herd.player.transform.position) > 1.2f) solid.enabled = true;
             model.localPosition = Vector3.up * Agent.Bob;
+            for (var i = 0; i < legs.Length; i++) legs[i].localRotation = Quaternion.Euler(Agent.Stride * (i == 0 || i == 3 ? 1 : -1), 0, 0);
         }
     }
 }
