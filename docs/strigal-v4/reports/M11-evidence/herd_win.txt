@@ -1,0 +1,21 @@
+﻿SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.11.0-m11 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_HERD sheep=5 view=gate fps=988.00 frame_p50=0.97 frame_p99=2.80 frame_max=3.60 main_ms=0.66 gc=29 near=5 far=0 unity_mb=263 managed_mb=8 size=1280x720
+SMOKE_HERD sheep=5 view=middle fps=1035.68 frame_p50=0.92 frame_p99=2.62 frame_max=4.26 main_ms=0.63 gc=35 near=5 far=0 unity_mb=263 managed_mb=8 size=1280x720
+SMOKE_HERD sheep=5 view=corner fps=994.69 frame_p50=0.97 frame_p99=2.58 frame_max=4.39 main_ms=0.65 gc=29 near=5 far=0 unity_mb=263 managed_mb=8 size=1280x720
+SMOKE_HERD sheep=5 view=away fps=940.19 frame_p50=1.06 frame_p99=1.52 frame_max=4.99 main_ms=0.68 gc=28 near=5 far=0 unity_mb=263 managed_mb=8 size=1280x720
+SMOKE_OK frames=30643
+PROCESS_MEMORY sheep=5 peak_working_set_mb=648 exit=0
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.11.0-m11 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_HERD sheep=60 view=gate fps=753.00 frame_p50=1.32 frame_p99=1.80 frame_max=4.00 main_ms=0.79 gc=15 near=24 far=36 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_HERD sheep=60 view=middle fps=934.88 frame_p50=1.06 frame_p99=1.55 frame_max=4.61 main_ms=0.65 gc=21 near=24 far=36 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_HERD sheep=60 view=corner fps=738.59 frame_p50=1.35 frame_p99=1.82 frame_max=2.94 main_ms=0.79 gc=15 near=24 far=36 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_HERD sheep=60 view=away fps=844.15 frame_p50=1.18 frame_p99=1.73 frame_max=3.47 main_ms=0.72 gc=17 near=24 far=36 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_OK frames=25425
+PROCESS_MEMORY sheep=60 peak_working_set_mb=672 exit=0
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.11.0-m11 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_HERD sheep=250 view=gate fps=686.52 frame_p50=1.45 frame_p99=2.04 frame_max=3.49 main_ms=0.78 gc=14 near=24 far=226 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_HERD sheep=250 view=middle fps=847.98 frame_p50=1.20 frame_p99=1.65 frame_max=3.39 main_ms=0.63 gc=19 near=24 far=226 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_HERD sheep=250 view=corner fps=665.10 frame_p50=1.49 frame_p99=2.06 frame_max=3.87 main_ms=0.81 gc=13 near=24 far=226 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_HERD sheep=250 view=away fps=770.81 frame_p50=1.32 frame_p99=1.78 frame_max=5.69 main_ms=0.72 gc=15 near=24 far=226 unity_mb=279 managed_mb=15 size=1280x720
+SMOKE_OK frames=23157
+PROCESS_MEMORY sheep=250 peak_working_set_mb=672 exit=0

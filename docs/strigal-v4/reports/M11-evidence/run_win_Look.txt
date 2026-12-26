@@ -1,0 +1,13 @@
+SMOKE_FONT LiberationSans missing=0
+SMOKE_LOOK stage=1 sheep=5 pieces=3
+SMOKE_DOG clip=Gallop distance=10.1
+SMOKE_DOG clip=Idle distance=1.9
+SMOKE_DOG clip=Idle distance=1.9
+SMOKE_DOG clip=Idle_2 distance=1.9
+SMOKE_LOOK stage=2 sheep=17 pieces=4
+SMOKE_LOOK stage=3 sheep=35 pieces=5
+SMOKE_LOOK stage=4 sheep=65 pieces=7
+SMOKE_LOOK stage=5 sheep=105 pieces=8
+SMOKE_LOOK stage=6 sheep=205 pieces=10
+SMOKE_LOOK PASS
+SMOKE_OK frames=1587
