@@ -20,6 +20,12 @@ namespace Strigal.Gameplay
         public PlayState State { get; private set; } = PlayState.Paused;
         public bool Started { get; private set; }
         public bool LockFailed { get; private set; }
+        /// <summary>Какой экран открыт поверх игры: shop, mail, room.</summary>
+        public string Screen { get; private set; } = "";
+        /// <summary>Играть нельзя: идёт эпилог или прохождение закончено.</summary>
+        public bool Blocked;
+        /// <summary>Игрок в помещении №7: ферма ждёт.</summary>
+        public bool Indoors;
         public event Action Changed;
 
         public InputAction Move { get; private set; }
@@ -29,6 +35,7 @@ namespace Strigal.Gameplay
         public InputAction Rotate { get; private set; }
         public InputAction RotateStep { get; private set; }
         public InputAction Release { get; private set; }
+        public InputAction Mail { get; private set; }
         /// <summary>Клавиши 1–6.</summary>
         public InputAction[] Slots { get; private set; }
         InputActionMap player;
@@ -48,6 +55,7 @@ namespace Strigal.Gameplay
             Rotate = player.AddAction("Rotate", InputActionType.Value);
             Rotate.AddCompositeBinding("1DAxis").With("Negative", "<Keyboard>/z").With("Positive", "<Keyboard>/x");
             Release = player.AddAction("Release", InputActionType.Button, "<Keyboard>/q");
+            Mail = player.AddAction("Mail", InputActionType.Button, "<Keyboard>/l");
             Slots = new InputAction[6];
             for (var i = 0; i < Slots.Length; i++) Slots[i] = player.AddAction("Slot" + (i + 1), InputActionType.Button, "<Keyboard>/" + (i + 1));
             pause = player.AddAction("Pause", InputActionType.Button, "<Keyboard>/escape");
@@ -56,17 +64,20 @@ namespace Strigal.Gameplay
             close.AddBinding("<Keyboard>/escape");
         }
 
-        /// <summary>Ферма живёт: идёт игра или открыт магазин.</summary>
+        /// <summary>Время идёт: идёт игра или открыт экран поверх неё.</summary>
         public bool Running => State == PlayState.Playing || State == PlayState.Browsing;
+        /// <summary>Ферма живёт. В помещении №7 она стоит.</summary>
+        public bool FarmRuns => Running && !Indoors;
 
         void OnDestroy() { player.Dispose(); close.Dispose(); }
 
-        public void OpenScreen()
+        public void OpenScreen(string screen = "shop")
         {
             if (State != PlayState.Playing) return;
             // клавиши не сбрасываются: окно в фокусе, а сброшенная и всё ещё нажатая E сразу закрыла бы экран
             StopInput();
             close.Enable();
+            Screen = screen;
             Set(PlayState.Browsing);
         }
 
@@ -76,7 +87,7 @@ namespace Strigal.Gameplay
         /// <summary>Вызывать только из обработчика клика.</summary>
         public void RequestPlay()
         {
-            if (State == PlayState.Paused) StartRequest();
+            if (State == PlayState.Paused && !Blocked) StartRequest();
         }
 
         void StartRequest()

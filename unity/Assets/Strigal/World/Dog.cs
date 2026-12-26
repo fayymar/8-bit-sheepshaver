@@ -36,7 +36,7 @@ namespace Strigal.World
         public string Clip => clip;
 
         /// <summary>Хвост поверх движения из модели.</summary>
-        void LateUpdate() { if (model.gameObject.activeSelf && session.Running) tail.Rotate(Vector3.up, wag, Space.World); }
+        void LateUpdate() { if (model.gameObject.activeSelf && session.FarmRuns) tail.Rotate(Vector3.up, wag, Space.World); }
 
         public bool Leading => root.Farm.DogSheep != null;
         public bool IsMoving => path.Count > 0;
@@ -86,7 +86,7 @@ namespace Strigal.World
                 touch.enabled = owned;
                 transform.position = player.transform.position - player.transform.forward * 1.5f;
             }
-            if (!owned || !session.Running) return;
+            if (!owned || !session.FarmRuns) return;
             var dt = Mathf.Min(Time.deltaTime, 0.1f);
             petted += dt;
             Think(dt);

@@ -4,7 +4,7 @@
 
 | Файл | Название и автор | Страница | SHA-256 исходника | Что изменено |
 |---|---|---|---|---|
-| `source/INTAKE-01.glb` | «Open Barn», Quaternius | https://poly.pizza/m/ZIdWHxYsUv | `3a49b4ce98b433c5b75cf94bbc7e4545e3cfafbd7767c976e4354450516ce2c7` | перекрашен в бирюзу АК45, общая палитра, сжат по глубине |
+| `source/INTAKE-01.glb` | «Open Barn», Quaternius | https://poly.pizza/m/ZIdWHxYsUv | `3a49b4ce98b433c5b75cf94bbc7e4545e3cfafbd7767c976e4354450516ce2c7` | цвета автора, общая палитра, сжат по глубине |
 | `source/SHOP-01.glb` | «General Store», Grab3D | https://grab3d.com/models/buildings/general-store/ | `3f38c502cf382975d41ae3ef5a1631649edda68a6e6dcc7af569bb2000e3e368` | 37 266 → 8 955 треугольников, текстуры 2048 → 512, масштаб 0,5 |
 | `source/WOOL-01.glb` | «Bag», Quaternius | https://poly.pizza/m/VRfAODZ0Xk | `4f00b8e510b1f2f811b7f9fdbaef4a4acdb282c4cdf3363f8cc91462210aa959` | масштаб, общая палитра |
 | `source/DOG-01.glb` | «Shiba Inu», Quaternius | https://poly.pizza/m/y4wdQpg767 | `9cbd4f1e12f85024126eab6a2c5706c099196df1a10db74e6c8b67bac3fff54a` | масштаб 0,25, общая палитра; из 12 движений взяты Idle, Idle_2, Walk, Gallop и Eating |

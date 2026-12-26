@@ -46,12 +46,13 @@ namespace Strigal.Core
     /// Схема 6 (M8): шерсть в контейнерах станций и в руках работников.
     /// Схема 7 (M9): овцы и шерсть на автостанциях, лента подачи и конвейер шерсти.
     /// Схема 8 (M10): сколько событий планов уже показано игроку.
+    /// Схема 9 (M12): прочитанные письма, шаги в помещении №7 и финал.
     /// Недостающее заполняется:
     /// при чтении схемы 1 они пустые, стадо создаёт Farm. Планы по старому зачёту догоняет Farm.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 8, DogNameMax = 12;
+        public const int CurrentSchema = 9, DogNameMax = 12;
 
         public string BalanceVersion = "none";
         public long Coins;
@@ -79,6 +80,12 @@ namespace Strigal.Core
         public string DogName = "";
         /// <summary>Граммы в контейнерах станций и в руках работников, по их ID. Нулей здесь нет.</summary>
         public readonly SortedDictionary<string, long> Cargo = new SortedDictionary<string, long>(StringComparer.Ordinal);
+        /// <summary>ID прочитанных писем. Пришло ли письмо, следует из остального состояния.</summary>
+        public readonly SortedSet<string> LettersRead = new SortedSet<string>(StringComparer.Ordinal);
+        /// <summary>Что сделано в помещении №7, по RoomSteps.</summary>
+        public readonly SortedSet<string> Room = new SortedSet<string>(StringComparer.Ordinal);
+        /// <summary>Чем закончилось прохождение, по EndingIds; пусто — ещё идёт.</summary>
+        public string Ending = "";
         public readonly List<SheepRecord> Sheep = new List<SheepRecord>();
     }
 
@@ -108,6 +115,9 @@ namespace Strigal.Core
                 ["selectedTool"] = d.SelectedTool,
                 ["plansCompleted"] = d.PlansCompleted,
                 ["milestonesGiven"] = d.MilestonesGiven,
+                ["lettersRead"] = d.LettersRead.Cast<object>().ToList(),
+                ["room"] = d.Room.Cast<object>().ToList(),
+                ["ending"] = d.Ending,
                 ["upgrades"] = d.Upgrades.ToDictionary(x => x.Key, x => (object)x.Value),
                 ["goldRandom"] = d.GoldRandom,
                 ["goldenSeen"] = d.GoldenSeen,
@@ -181,6 +191,12 @@ namespace Strigal.Core
                 foreach (var x in Get<Dictionary<string, object>>(map, "cargo")) d.Cargo.Add(x.Key, x.Value is long grams ? grams : throw new FormatException("save: bad cargo"));
             // старый сейв событий не видел: они придут по одному после загрузки
             if (schema >= 8) d.MilestonesGiven = Get<long>(map, "milestonesGiven");
+            if (schema >= 9)
+            {
+                AddIds(map, "lettersRead", d.LettersRead);
+                AddIds(map, "room", d.Room);
+                d.Ending = Get<string>(map, "ending");
+            }
             Validate(d);
             return d;
         }
@@ -220,6 +236,9 @@ namespace Strigal.Core
             if (d.Cargo.Any(x => x.Value < 1 || !CrewIds.CanCarry(x.Key))) throw new FormatException("save: bad cargo");
             if (d.Sheep.Any(s => s.Golden && CrewIds.IsCrew(s.Owner))) throw new FormatException("save: golden sheep with the crew");
             if (d.PlansCompleted < 0 || d.MilestonesGiven < 0 || d.MilestonesGiven > d.PlansCompleted + 1) throw new FormatException("save: bad plan");
+            if (d.Room.Any(x => !RoomSteps.All.Contains(x)) || d.Room.Contains(RoomSteps.Units) && !d.Room.Contains(RoomSteps.Original)) throw new FormatException("save: bad room");
+            if (d.Ending != "" && (!EndingIds.All.Contains(d.Ending) || d.Ending == EndingIds.Secret && !d.Room.Contains(RoomSteps.Units) || d.Ending == EndingIds.Positive && !d.Room.Contains(RoomSteps.Report))) throw new FormatException("save: bad ending");
+            if ((d.Room.Count > 0 || d.Ending != "") && d.PlansCompleted < 1) throw new FormatException("save: room without plans");
             if (d.Upgrades.Any(x => x.Value < 1 || x.Key == UpgradeIds.ShearSpeed || x.Key == UpgradeIds.ShearWidth || !UpgradeIds.All.Contains(x.Key))) throw new FormatException("save: bad upgrades");
             if (d.Tools.Any(t => !ToolIds.All.Contains(t)) || !d.Tools.Contains(d.SelectedTool)) throw new FormatException("save: bad tools");
             if (d.BagGrams < 0 || d.Sheep.Any(s => s.GramsTaken < 0 || s.RegrowMsLeft < 0 || s.Id == "")) throw new FormatException("save: bad farm amount");

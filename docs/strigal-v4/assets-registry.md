@@ -68,7 +68,7 @@
 
 | id | assetName, author | sourceURL | changes |
 |---|---|---|---|
-| INTAKE-01 | «Open Barn», Quaternius | https://poly.pizza/m/ZIdWHxYsUv | перекрашен в бирюзу АК45, общая палитра, сжат по глубине |
+| INTAKE-01 | «Open Barn», Quaternius | https://poly.pizza/m/ZIdWHxYsUv | цвета автора, общая палитра, сжат по глубине |
 | SHOP-01 | «General Store», Grab3D | https://grab3d.com/models/buildings/general-store/ | 37 266 → 8 955 треугольников, текстуры 2048 → 512, масштаб 0,5 |
 | WOOL-01 | «Bag», Quaternius | https://poly.pizza/m/VRfAODZ0Xk | масштаб, общая палитра |
 | DOG-01 | «Shiba Inu», Quaternius | https://poly.pizza/m/y4wdQpg767 | масштаб 0,25, общая палитра; из 12 движений взяты Idle, Idle_2, Walk, Gallop и Eating |

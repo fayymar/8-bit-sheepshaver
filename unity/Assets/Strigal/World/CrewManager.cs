@@ -82,7 +82,7 @@ namespace Strigal.World
         void Update()
         {
             Hire();
-            if (!session.Running || Count == 0) return;
+            if (!session.FarmRuns || Count == 0) return;
             var dt = Mathf.Min(Time.deltaTime, 0.25f);
             ms += dt * 1000.0;
             var whole = (long)ms;

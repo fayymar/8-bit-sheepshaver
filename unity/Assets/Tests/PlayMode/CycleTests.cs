@@ -153,7 +153,7 @@ namespace Strigal.Tests.PlayMode
             Assert.IsFalse(shear.Cutting);
 
             yield return Load();
-            Assert.AreEqual(8, SaveData.CurrentSchema);
+            Assert.AreEqual(9, SaveData.CurrentSchema);
             CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool, "wool after reload");
             Assert.AreEqual(bag, root.Data.BagGrams);
             yield return Play();

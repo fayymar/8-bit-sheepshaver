@@ -46,7 +46,10 @@ namespace Strigal.Gameplay
         /// <summary>Проверка шести видов фермы: планы и покупки по видам выставляет проверка. Аргумент -strigalLook или ?look=1.</summary>
         public static bool? LookTestOverride;
         public bool LookTest { get; private set; }
-        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest || PlansTest || LookTest;
+        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest || PlansTest || LookTest || StoryTest;
+        /// <summary>Проверка сюжета: все планы закрыты, дверь №7 открыта, сейв и галерея игрока не читаются и не меняются. Аргумент -strigalStory или ?story=1.</summary>
+        public static bool? StoryTestOverride;
+        public bool StoryTest { get; private set; }
 
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
@@ -58,8 +61,11 @@ namespace Strigal.Gameplay
         public float Sensitivity { get; private set; }
         const float MinSaveInterval = 2f;
         SaveService saves;
+        MetaStore metaStore;
+        /// <summary>Открытые финалы: общие для всех прохождений.</summary>
+        public MetaData Meta { get; private set; }
         float lastSave = float.NegativeInfinity;
-        bool saveWanted;
+        bool saveWanted, restarting;
 
         void Awake()
         {
@@ -81,9 +87,12 @@ namespace Strigal.Gameplay
             PlansTest = PlansTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalPlans") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("plans=1")));
             LookTest = LookTestOverride ?? Asked("-strigalLook", "look=1");
+            StoryTest = StoryTestOverride ?? Asked("-strigalStory", "story=1");
             HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
-            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else if (PlansTest || LookTest) { Data = new SaveData(); SetStatus("save.test"); } else Load();
+            metaStore = new MetaStore(SaveDirectoryOverride ?? Application.persistentDataPath);
+            Meta = Sandbox ? new MetaData() : LoadMeta();
+            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else if (StoryTest) StartStoryTest(); else if (PlansTest || LookTest) { Data = new SaveData(); SetStatus("save.test"); } else Load();
             Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text, ToolTest));
             if (HerdTest > 0) MixHerd();
             if (GoldTest) { Data.Sheep[1].Golden = Data.Sheep[3].Golden = true; Data.GoldenSeen = 2; }
@@ -122,6 +131,52 @@ namespace Strigal.Gameplay
             Data.Coins += 1_000_000;
             if (Data.Upgrades.ContainsKey(UpgradeIds.Sheep)) Farm.TryBuy(UpgradeIds.Sheep);
         }
+
+        void StartStoryTest()
+        {
+            Data = new SaveData { PlansCompleted = 6, MilestonesGiven = 7, CreditedGrams = 100_000_000_000, FactGrams = 5_000_000_000, Coins = 1000 };
+            Data.Upgrades[UpgradeIds.Dog] = 1;
+            SetStatus("save.story");
+        }
+
+        MetaData LoadMeta()
+        {
+            try { return metaStore.Load(); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("gallery read failed: " + e.GetType().Name); return new MetaData(); }
+        }
+
+        /// <summary>
+        /// Закончить прохождение. Сначала галерея, потом сейв: если игру закрыть между ними, финал уже открыт, а выбор можно подтвердить снова.
+        /// </summary>
+        /// <returns>false, если этот финал сейчас недоступен или прохождение уже закончено.</returns>
+        public bool Finish(string ending)
+        {
+            if (!Farm.CanFinish(ending)) return false;
+            Meta.Endings.Add(ending);
+            Meta.LastDog = Farm.Shop.Level(UpgradeIds.Dog) > 0;
+            if (!Sandbox)
+                try { metaStore.Save(Meta); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Debug.LogWarning("gallery write failed: " + e.GetType().Name); }
+            Farm.Finish(ending);
+            Save();
+            return true;
+        }
+
+        /// <summary>Начать с чистой фермы. Прежний сейв остаётся на диске как *.previous, галерея и настройки не меняются.</summary>
+        public void NewGame()
+        {
+            if (!Sandbox)
+            {
+                try { saves.Archive(); }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { SetStatus("save.failed"); return; }
+                FileSync.Flush(_ => { });
+            }
+            restarting = true;
+            Restart();
+        }
+
+        /// <summary>Перечитать всё с диска: главное меню после финала и новая игра.</summary>
+        public void Restart() => UnityEngine.SceneManagement.SceneManager.LoadScene(gameObject.scene.name);
 
         void StartToolTest()
         {
@@ -209,7 +264,7 @@ namespace Strigal.Gameplay
         {
             saveWanted = false;
             lastSave = Time.unscaledTime;
-            if (SaveProtected || Sandbox) return;
+            if (SaveProtected || Sandbox || restarting) return;
             try
             {
                 if (!saves.Save(Data)) { SaveProtected = true; SetStatus("save." + saves.Load().State); return; }

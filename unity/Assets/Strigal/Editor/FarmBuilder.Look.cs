@@ -139,7 +139,8 @@ namespace Strigal.EditorTools
             // указатели нужны новичку, поэтому стоят всегда
             var always = Stage("LookAll", 0);
             Arrow(always, StationIds.Intake, new Vector3(2.5f, 0, 2.9f));
-            Arrow(always, StationIds.Shop, new Vector3(2.5f, 0, -5f));
+            // с места появления должны быть видны стол, приёмка и магазин: стрелка стоит в просвете между столом и приёмкой, правее дорожки
+            Arrow(always, StationIds.Shop, new Vector3(1.45f, 0, -4f));
 
             // 2. Штатный сотрудник: зелень и цветы
             var tidy = Stage("Look2_Tidy", 1);

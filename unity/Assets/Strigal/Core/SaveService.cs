@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Text;
 
 namespace Strigal.Core
 {
@@ -28,12 +27,10 @@ namespace Strigal.Core
     /// </summary>
     public sealed class SaveService
     {
-        readonly string dir;
         public string MainPath { get; }
         public string BackupPath => MainPath + ".bak";
-        string TempPath => MainPath + ".tmp";
 
-        public SaveService(string directory) { dir = directory; MainPath = Path.Combine(directory, "strigal_save.json"); }
+        public SaveService(string directory) { MainPath = Path.Combine(directory, "strigal_save.json"); }
 
         public LoadResult Load()
         {
@@ -52,28 +49,20 @@ namespace Strigal.Core
         {
             var json = SaveCodec.Encode(data);
             if (Load().Protected) return false;
-            Directory.CreateDirectory(dir);
-            using (var f = new FileStream(TempPath, FileMode.Create, FileAccess.Write))
-            {
-                var bytes = new UTF8Encoding(false).GetBytes(json);
-                f.Write(bytes, 0, bytes.Length);
-                f.Flush(true);
-            }
-            if (!File.Exists(MainPath)) File.Move(TempPath, MainPath);
-            else Replace();
+            AtomicFile.Write(MainPath, json);
             return true;
         }
 
-        void Replace()
+        /// <summary>Новая игра: прежнее прохождение остаётся рядом как *.previous, нечитаемое откладывается.</summary>
+        public void Archive()
         {
-#if UNITY_WEBGL && !UNITY_EDITOR
-            // Файлы Web живут в памяти страницы, в IndexedDB они уходят одной синхронизацией после записи.
-            File.Copy(MainPath, BackupPath, true);
-            File.Delete(MainPath);
-            File.Move(TempPath, MainPath);
-#else
-            File.Replace(TempPath, MainPath, BackupPath);
-#endif
+            SetAside();
+            foreach (var path in new[] { MainPath, BackupPath })
+            {
+                if (!File.Exists(path)) continue;
+                File.Delete(path + ".previous");
+                File.Move(path, path + ".previous");
+            }
         }
 
         /// <summary>Переименовывает нечитаемые файлы в *.aside-N. Ничего не удаляет; годная копия .bak остаётся на месте.</summary>
@@ -83,9 +72,7 @@ namespace Strigal.Core
             {
                 var state = Read(path, out _);
                 if (state != SaveState.Corrupt && state != SaveState.Newer) continue;
-                var n = 1;
-                while (File.Exists(path + ".aside-" + n)) n++;
-                File.Move(path, path + ".aside-" + n);
+                AtomicFile.MoveAside(path);
             }
         }
 

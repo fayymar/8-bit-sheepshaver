@@ -53,7 +53,7 @@ namespace Strigal.UI
         }
 
         void OnDestroy() { session.Changed -= OnSession; if (bought != null) Destroy(bought); }
-        void OnSession() => screen.SetActive(session.State == PlayState.Browsing);
+        void OnSession() => screen.SetActive(session.State == PlayState.Browsing && session.Screen == "shop");
 
         static AudioClip Chime()
         {

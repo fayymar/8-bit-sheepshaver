@@ -25,7 +25,11 @@ namespace Strigal.UI
         public Herd herd;
         public ShearController shear;
         public Strigal.World.FarmLook look;
+        public StoryScreen story;
+        public Strigal.World.RoomSeven seven;
         public Transform[] viewpoints;
+        /// <summary>Какой финал следующий: после каждого сцена загружается заново.</summary>
+        static int nextEnding, badEndings;
         string last;
 
         static string OutputDir()
@@ -66,6 +70,7 @@ namespace Strigal.UI
             else if (root.CrewTest) yield return Crew(dir);
             else if (root.PlansTest) yield return Plans(dir);
             else if (root.LookTest) yield return Look(dir);
+            else if (root.StoryTest) yield return Story(dir);
             else if (!web && root.ToolTest) yield return Tools(dir);
             else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
@@ -183,6 +188,47 @@ namespace Strigal.UI
             bot.Dispose();
             foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
             Debug.Log(bot.Error == null ? "SMOKE_PLANS PASS" : "SMOKE_PLANS FAIL " + bot.Error);
+        }
+
+        /// <summary>Пять финалов подряд, каждый с чистого помещения №7. После титров игра сама возвращается в меню.</summary>
+        IEnumerator Story(string dir)
+        {
+            if (dir != null) Directory.CreateDirectory(dir);
+            var id = EndingIds.All[nextEnding];
+            if (nextEnding > 0 && (!hud.MenuVisible || session.Started)) { badEndings++; Debug.Log("SMOKE_STORY_MISS no menu after the ending"); }
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            yield return new WaitForSecondsRealtime(0.5f);
+            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop) { KeepPlaying = true };
+            if (dir != null) bot.Shot = n => Capture(Path.Combine(dir, n + ".png"));
+            if (nextEnding == 0)
+            {
+                yield return bot.Press(UnityEngine.InputSystem.Key.L);
+                yield return bot.Frames(10);
+                if (story.Showing != "mail") badEndings++;
+                if (dir != null) yield return bot.Shot("mail");
+                yield return bot.Press(UnityEngine.InputSystem.Key.L);
+                yield return bot.Frames(10);
+                if (story.Showing != "") badEndings++;
+            }
+            yield return bot.EndingCycle(id, story, nextEnding == 0);
+            if (bot.Error != null) badEndings++;
+            if (!story.CreditsDrawn) { badEndings++; Debug.Log("SMOKE_STORY_MISS credits are not drawn"); }
+            Debug.Log("SMOKE_STORY ending=" + id + " " + (bot.Error == null ? "ok" : "FAIL " + bot.Error));
+            nextEnding++;
+            if (nextEnding < EndingIds.All.Count)
+            {
+                yield return bot.Click(story.CreditsBackRect);
+                bot.Dispose();
+                yield return new WaitForSecondsRealtime(60);
+                badEndings++;
+            }
+            bot.Dispose();
+            root.Meta.Endings.Add(EndingIds.Positive);
+            story.OpenGallery();
+            yield return new WaitForSecondsRealtime(0.5f);
+            if (dir != null) yield return Capture(Path.Combine(dir, "gallery.png"));
+            Debug.Log(badEndings == 0 ? "SMOKE_STORY PASS" : "SMOKE_STORY FAIL " + badEndings);
         }
 
         /// <summary>Шесть видов фермы: снимки с одних и тех же мест и проверка, что все точки взаимодействия достижимы.</summary>

@@ -43,6 +43,8 @@ namespace Strigal.Core
     }
     /// <summary>Событие плана выдано игроку: письмо или дверь №7. На это подпишется почта.</summary>
     public readonly struct MilestoneReached { public readonly string Id; public MilestoneReached(string id) { Id = id; } }
+    /// <summary>Игрок подошёл к предмету помещения №7: пора показать его экран.</summary>
+    public readonly struct DocumentOpened { public readonly string Id; public DocumentOpened(string id) { Id = id; } }
     public readonly struct LanguageChanged { }
     public readonly struct SaveStateChanged { }
 }

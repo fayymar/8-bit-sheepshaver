@@ -14,8 +14,6 @@ JOBS = {
     'DOG-01': ('DOG-01', None, 0),
 }
 
-# Краски приёмки: красный амбар становится бирюзовым зданием АК45.
-RECOLOUR = {'INTAKE-01': {'LightRed': (0.078, 0.212, 0.195), 'DarkRed': (0.050, 0.145, 0.133), 'White': (0.94, 0.87, 0.71), 'Brown': (0.195, 0.084, 0.030)}}
 palette = []    # общая палитра: у моделей без текстур один материал на всех
 GRID = 16
 
@@ -89,9 +87,6 @@ for name, (file, keep, tex) in JOBS.items():
             zs = [v.co.z for v in o.data.vertices]; xs = [v.co.x for v in o.data.vertices]
             parts.append((o, max(zs) - min(zs) > 1.2 and max(xs) - min(xs) < 0.4))
         objs = [join([o for o, post in parts if post], 'posts'), join([o for o, post in parts if not post], 'leaf')]
-    for m in bpy.data.materials:
-        b = m.node_tree.nodes.get('Principled BSDF') if m.node_tree else None
-        if b and m.name in RECOLOUR.get(name, {}): b.inputs['Base Color'].default_value = (*RECOLOUR[name][m.name], 1)
     lo, hi = preview(name, objs)
     colours = {}
     for m in bpy.data.materials:

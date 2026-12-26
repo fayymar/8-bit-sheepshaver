@@ -93,7 +93,7 @@ namespace Strigal.World
         void Update()
         {
             Sync();
-            if (session.Running) Step(Mathf.Min(Time.deltaTime, 0.25f));
+            if (session.FarmRuns) Step(Mathf.Min(Time.deltaTime, 0.25f));
             if (Time.time - sorted >= SortSeconds) Sort();
             foreach (var v in views.Values) v.Refresh();
         }

@@ -70,7 +70,7 @@ namespace Strigal.UI
             if (KeepPlaying)
             {
                 InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-                while (!session.Running) { session.RequestPlay(); yield return null; }
+                while (!session.Running && !session.Blocked) { session.RequestPlay(); yield return null; }
             }
             InputSystem.QueueStateEvent(keyboard, held == Key.None ? new KeyboardState() : new KeyboardState(held));
             var state = new MouseState { position = pointer, delta = delta, scroll = new Vector2(0, scroll) };
@@ -394,6 +394,75 @@ namespace Strigal.UI
             yield return Press(Key.E);
             yield return Snap("tool_shop");
             yield return CloseShop();
+        }
+
+        /// <summary>Помещение №7 целиком: войти, выбрать финал настоящими кнопками, досмотреть эпилог до титров.</summary>
+        /// <param name="tour">Ещё осмотреть предметы, выйти и вернуться.</param>
+        public IEnumerator EndingCycle(string id, StoryScreen story, bool tour)
+        {
+            IEnumerator Go(string station)
+            {
+                var (x, z, aim) = station == RoomIds.Terminal ? (3.3f, 1.9f, new Vector3(3.3f, -38.5f, 3.2f)) : station == RoomIds.Machine ? (0, 1.4f, new Vector3(0, -38.9f, 3))
+                    : station == RoomIds.Desk ? (2.6f, -0.6f, new Vector3(4.1f, -39.2f, -0.6f)) : station == RoomIds.Switch ? (-3.4f, -0.6f, new Vector3(-4.9f, -38.55f, -0.6f)) : (0f, -2.4f, new Vector3(0, -38.9f, -3.96f));
+                yield return WalkTo(x, z);
+                yield return Use(aim, station);
+                yield return Frames(3);
+                if (station != RoomIds.Exit) Check(story.Showing == "room", station + " is open");
+                yield return Snap("story_" + id + "_" + station);
+            }
+            IEnumerator Choose(string key)
+            {
+                if (Error != null) yield break;
+                if (!story.OptionKeys.Contains(key)) { Fail("no option " + key); yield break; }
+                yield return Click(story.OptionRect(key));
+                yield return Frames(3);
+            }
+            IEnumerator Enter()
+            {
+                yield return WalkTo(9.2f, -9.5f);
+                yield return WalkTo(13.2f, -9.5f);
+                yield return Use(new Vector3(14.65f, 1.2f, -9.5f), RoomIds.Enter);
+                yield return Frames(5);
+                Check(session.Indoors && player.transform.position.y < -30, "the player is in room 7");
+            }
+            const string Away = "room.leave.back", Yes = "room.confirm.yes", No = "room.confirm.back";
+            var (coins, fact, credited) = (Farm.State.Coins, Farm.State.FactGrams, Farm.State.CreditedGrams);
+            yield return Enter();
+            yield return Snap("story_room");
+            if (tour)
+            {
+                foreach (var s in new[] { RoomIds.Machine, RoomIds.Terminal, RoomIds.Desk, RoomIds.Switch }) { yield return Go(s); Check(!story.OptionKeys.Contains("room.machine.make") && !story.OptionKeys.Contains("room.terminal.compare"), "the hidden ending is not shown"); yield return Choose(Away); }
+                yield return Go(RoomIds.Exit);
+                Check(!session.Indoors && player.transform.position.y > -1, "the player is back on the farm");
+                yield return WalkTo(9.2f, -9.5f);
+                yield return Enter();
+            }
+            if (id == EndingIds.Positive) { yield return Go(RoomIds.Terminal); yield return Choose("room.terminal.report"); yield return Snap("story_report"); yield return Choose("room.report.stop"); yield return Choose(No); Check(!Farm.Ended, "cancel changes nothing"); yield return Choose("room.report.stop"); }
+            else if (id == EndingIds.Neutral || id == EndingIds.Negative) { yield return Go(RoomIds.Terminal); yield return Choose("room.terminal." + id); }
+            else if (id == EndingIds.Stay) { yield return Go(RoomIds.Switch); yield return Choose("room.switch.stay"); }
+            else
+            {
+                yield return Go(RoomIds.Desk); yield return Choose("room.desk.drawer"); yield return Snap("story_original"); yield return Choose("room.original.back"); yield return Choose(Away);
+                yield return Go(RoomIds.Terminal); yield return Choose("room.terminal.compare"); yield return Snap("story_compare"); yield return Choose("room.compare.fix"); yield return Choose(Away);
+                yield return Go(RoomIds.Machine); yield return Choose("room.machine.make");
+            }
+            yield return Snap("story_confirm");
+            Check(!Farm.Ended, "nothing ends before the confirmation");
+            yield return Choose(Yes);
+            if (Error != null) yield break;
+            Check(Farm.State.Ending == id && root.Meta.Endings.Contains(id), "ending " + id);
+            Check(!root.Finish(EndingIds.Neutral) && Farm.State.Ending == id, "only one ending");
+            for (var i = 0; i < 3 && Error == null; i++)
+            {
+                Check(story.Showing == "epilogue" && story.Playing == id && story.Frame == i, "epilogue frame " + (i + 1));
+                yield return Frames(20);
+                yield return Snap("epilogue_" + id + "_" + (i + 1));
+                yield return Press(Key.Space);
+            }
+            Check(story.Showing == "credits", "credits");
+            Check((coins, fact, credited) == (Farm.State.Coins, Farm.State.FactGrams, Farm.State.CreditedGrams), "the ending credits nothing");
+            yield return Snap("credits");
+            Log.Add("ending=" + id + " endings=" + root.Meta.Endings.Count);
         }
 
         static string Sec(float s) => s.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);

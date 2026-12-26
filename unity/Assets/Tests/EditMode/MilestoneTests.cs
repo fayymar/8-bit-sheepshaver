@@ -69,7 +69,7 @@ namespace Strigal.Tests.EditMode
         [Test] public void OldSave_GetsItsMissedEvents()
         {
             var f = new Farm(new SaveData { PlansCompleted = 2, CreditedGrams = 3_000_000 }, AutoTests.Balance());
-            var old = SaveCodec.Encode(f.State).Replace("\"schemaVersion\": 8", "\"schemaVersion\": 7").Replace("  \"milestonesGiven\": 0,\n", "");
+            var old = SaveCodec.Encode(f.State).Replace("\"schemaVersion\": " + SaveData.CurrentSchema, "\"schemaVersion\": 7").Replace("  \"milestonesGiven\": 0,\n", "");
             StringAssert.DoesNotContain("milestonesGiven", old);
             f = new Farm(SaveCodec.Decode(old), AutoTests.Balance());
             Assert.AreEqual(Expected.Take(2).ToArray(), TakeAll(f).ToArray());

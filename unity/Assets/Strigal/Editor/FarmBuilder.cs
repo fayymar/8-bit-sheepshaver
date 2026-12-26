@@ -62,6 +62,7 @@ namespace Strigal.EditorTools
             RoomSeven(farm);
             Scenery(farm);
             Looks(farm);
+            StoryRoom(farm, farm.Find("RoomSeven"));
             Player();
 
             foreach (var r in farm.GetComponentsInChildren<Renderer>())
@@ -78,7 +79,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.11.0-m11";
+            PlayerSettings.bundleVersion = "0.12.0-m12";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -680,7 +681,7 @@ namespace Strigal.EditorTools
         static void Intake(Transform farm)
         {
             var t = Group("Intake", farm, new Vector3(9, 0, 9));
-            // INTAKE-01: открытый амбар, перекрашенный в бирюзу АК45
+            // INTAKE-01: красный открытый амбар, цвета автора модели
             Solid(t, new Vector3(0, 1.5f, 0), new Vector3(4.6f, 3f, 3.2f));
             Put(Kit("INTAKE-01"), "Barn", t, Vector3.zero, 0, new Vector3(0.82f, 0.74f, 0.53f));
             Box("Back", t, new Vector3(0, 1.1f, 0.6f), new Vector3(4.2f, 2.2f, 0.06f), dark, false);
@@ -810,8 +811,13 @@ namespace Strigal.EditorTools
             var screen = hud.gameObject.AddComponent<ShopScreen>();
             screen.root = root; screen.session = session; screen.font = font;
 
+            seven.session = session; seven.player = player;
+            var tale = hud.gameObject.AddComponent<StoryScreen>();
+            tale.root = root; tale.session = session; tale.stage = story; tale.font = font;
+            hud.story = tale;
+
             var probe = hud.gameObject.AddComponent<SmokeProbe>();
-            probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud; probe.shop = screen; probe.herd = herd; probe.shear = shear; probe.look = look;
+            probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud; probe.shop = screen; probe.herd = herd; probe.shear = shear; probe.look = look; probe.story = tale; probe.seven = seven;
             var views = new GameObject("Viewpoints").transform;
             Transform View(string name, Vector3 pos, float yaw, float pitch)
             {

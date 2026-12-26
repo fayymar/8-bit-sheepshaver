@@ -19,7 +19,7 @@ namespace Strigal.World
 
         void Update()
         {
-            if (session.State != PlayState.Playing) return;
+            if (session.State != PlayState.Playing || session.Indoors) return;
             var farm = root.Farm;
             if (farm.NextMilestone == null) { wait = AfterDelivery; return; }
             wait -= Time.deltaTime;
