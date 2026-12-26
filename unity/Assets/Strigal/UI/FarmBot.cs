@@ -372,7 +372,8 @@ namespace Strigal.UI
             yield return LookAt(new Vector3(0, 1.28f, 6.8f));
             button = true;
             // короткий срез по боку, чтобы кадр застал инструмент в работе
-            for (var t = Clock; Clock - t < 0.55f && Farm.OnTable != null;) { if (shear.NextAim(out var p)) Turn(p, 25, 1); yield return Frame(); }
+            // под быстрым инструментом шерсть кончается раньше, чем бот доведёт прицел: ждём среза до полутора секунд
+            for (var t = Clock; (Clock - t < 0.55f || !shear.Cutting && Clock - t < 1.5f) && Farm.OnTable != null;) { if (shear.NextAim(out var p)) Turn(p, 25, 1); yield return Frame(); }
             if (!shear.Cutting && Farm.OnTable != null) Fail("tool " + (slot + 1) + " is not cutting");
             if (shear.MotorRunning != (slot > 0) && Farm.OnTable != null) Fail("motor state of tool " + (slot + 1));
             yield return Snap("tool_" + (slot + 1));

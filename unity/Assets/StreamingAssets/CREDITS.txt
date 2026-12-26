@@ -1,5 +1,7 @@
 STRIGAL — third-party notices
 
+Music "Meadow", sounds and the sky picture: original work made with code for this game, no third-party recordings.
+
 "shearing stand (Farm Animals and Barnyard)", 3DAssets.dev, CC0 1.0 Universal
 https://3dassets.dev/assets/farm-livestock-and-barnyard-shearing-stand-5a988848
 

@@ -46,6 +46,7 @@ namespace Strigal.EditorTools
             cone = Save(LowPolyMeshes.Cone(7), "Cone.asset");
             blob = Save(LowPolyMeshes.Blob(0.035f), "Blob.asset");
             Lighting();
+            Sky();
             root = new GameObject("Game").AddComponent<GameRoot>();
             herd = root.gameObject.AddComponent<Herd>();
             herd.root = root;
@@ -79,7 +80,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.13.0-m13";
+            PlayerSettings.bundleVersion = "0.14.0-m14";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -808,6 +809,7 @@ namespace Strigal.EditorTools
             Motor(tools[4]);
             var hud = new GameObject("Hud").AddComponent<Hud>();
             hud.root = root; hud.session = session; hud.player = player; hud.interactor = interactor; hud.font = font;
+            Sounds(session, player);
             var screen = hud.gameObject.AddComponent<ShopScreen>();
             screen.root = root; screen.session = session; screen.font = font;
 
