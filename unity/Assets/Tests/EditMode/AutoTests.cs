@@ -11,7 +11,7 @@ namespace Strigal.Tests.EditMode
     /// <summary>M9: автостанции, лента подачи, конвейер шерсти и долгая работа без человека.</summary>
     public class AutoTests
     {
-        static BalanceConfig Balance() => BalanceConfig.Parse(File.ReadAllText("Assets/Strigal/Data/Resources/balance.json"));
+        internal static BalanceConfig Balance() => BalanceConfig.Parse(File.ReadAllText("Assets/Strigal/Data/Resources/balance.json"));
         const int FirstAuto = CrewIds.MaxHelpers;
 
         /// <param name="autos">Уровни: автостанции, скорость, лента, конвейер.</param>
@@ -29,7 +29,7 @@ namespace Strigal.Tests.EditMode
         static long Total(Farm f) => f.State.FactGrams + f.State.BagGrams + f.State.Cargo.Values.Sum();
 
         /// <summary>Время в пути вместо сцены: лента 7 с, обратно в загон 8 с. Всё остальное — настоящие правила.</summary>
-        sealed class Run
+        internal sealed class Run
         {
             public Farm F;
             public long Shorn, Ms;

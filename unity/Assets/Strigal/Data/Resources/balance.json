@@ -1,5 +1,5 @@
 {
-  "balanceVersion": "m9-candidate-1",
+  "balanceVersion": "m10-candidate-1",
   "status": "CANDIDATE",
   "sheepCount": 5,
   "sheepYieldGrams": 2000,
@@ -17,7 +17,7 @@
   "plans": [
     {
       "id": "probation",
-      "thresholdGrams": 100000,
+      "thresholdGrams": 50000,
       "creditFactor": 1,
       "bonusCoins": 0
     },

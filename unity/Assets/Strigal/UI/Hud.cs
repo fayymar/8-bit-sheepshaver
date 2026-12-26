@@ -57,7 +57,7 @@ namespace Strigal.UI
             session.Changed -= Refresh;
         }
 
-        void Say(string key, object[] args) { if (key == null) return; toastKey = key; toastArgs = args; toastUntil = Time.unscaledTime + (key.EndsWith("plan_done") || key.EndsWith("all_plans") ? 9f : 3f); }
+        void Say(string key, object[] args) { if (key == null) return; toastKey = key; toastArgs = args; toastUntil = Time.unscaledTime + (key == "milestone.door" || key.EndsWith("plan_done") || key.EndsWith("all_plans") ? 9f : 3f); }
 
         string Kg(long grams) => Units.Kg(grams, root.Text.Language);
         Text[] slotTexts;

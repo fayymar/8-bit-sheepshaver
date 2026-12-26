@@ -41,6 +41,8 @@ namespace Strigal.Core
         public readonly object[] Args;
         public Notice(string messageKey, object[] args = null) { MessageKey = messageKey; Args = args; }
     }
+    /// <summary>Событие плана выдано игроку: письмо или дверь №7. На это подпишется почта.</summary>
+    public readonly struct MilestoneReached { public readonly string Id; public MilestoneReached(string id) { Id = id; } }
     public readonly struct LanguageChanged { }
     public readonly struct SaveStateChanged { }
 }

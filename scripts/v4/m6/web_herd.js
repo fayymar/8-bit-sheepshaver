@@ -1,4 +1,4 @@
-// Собственные проверки Web-сборки: node web_herd.js <webDir> <outDir> [chrome|edge] [headed|headless] 5 60 250 gold crew auto
+// Собственные проверки Web-сборки: node web_herd.js <webDir> <outDir> [chrome|edge] [headed|headless] 5 60 250 gold crew auto plans
 // Число — нагрузка стада: игра с ?smoke=1&herd=N сама обходит четыре вида и пишет SMOKE_HERD; gold, crew и auto — золото с собакой, работники и автоцех, итог SMOKE_GOLD и SMOKE_CREW.
 // Скрипт собирает строки и снимок. Окно держит кадр не чаще частоты экрана,
 // поэтому запас виден по main_ms, а не по fps.
@@ -35,7 +35,7 @@ async function measure(n, server) {
       if (d.method === 'Runtime.exceptionThrown') lines.push('ERROR ' + d.params.exceptionDetails.text);
       if (d.method !== 'Runtime.consoleAPICalled') return;
       const line = d.params.args.map(a => a.value ?? a.description).join(' ').split('\n')[0];
-      if (/^SMOKE_(START|HERD|GOLD|CREW|BOT)/.test(line)) { lines.push(line); console.log(line); }
+      if (/^SMOKE_(START|HERD|GOLD|CREW|PLANS|BOT)/.test(line)) { lines.push(line); console.log(line); }
       if (/Exception:/.test(line)) lines.push('ERROR ' + line);
       if (line.startsWith('SMOKE_OK')) done = true;
     };
@@ -66,7 +66,7 @@ async function measure(n, server) {
   for (const n of counts) all.push(...await measure(n, server));
   server.close();
   fs.writeFileSync(path.join(out, `${counts.every(n => +n) ? 'herd' : counts.join('_')}_${browserName}_${mode}.txt`), all.join('\n') + '\n');
-  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.filter(n => +n).length * 4 && all.filter(l => /^SMOKE_(GOLD|CREW) PASS/.test(l)).length === counts.filter(n => !+n).length && !all.some(l => l.startsWith('ERROR'));
+  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.filter(n => +n).length * 4 && all.filter(l => /^SMOKE_(GOLD|CREW|PLANS) PASS/.test(l)).length === counts.filter(n => !+n).length && !all.some(l => l.startsWith('ERROR'));
   console.log(ok ? 'RESULT DONE' : 'RESULT FAIL');
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(String(e)); process.exit(2); });

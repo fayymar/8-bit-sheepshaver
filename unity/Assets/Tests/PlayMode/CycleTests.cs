@@ -55,6 +55,7 @@ namespace Strigal.Tests.PlayMode
             GameRoot.HerdTestOverride = null;
             GameRoot.GoldTestOverride = null;
             GameRoot.CrewTestOverride = null;
+            GameRoot.PlansTestOverride = null;
             GameRoot.CrewTestUpgrades = GameRoot.FullCrew();
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
             input.TearDown();
@@ -152,7 +153,7 @@ namespace Strigal.Tests.PlayMode
             Assert.IsFalse(shear.Cutting);
 
             yield return Load();
-            Assert.AreEqual(7, SaveData.CurrentSchema);
+            Assert.AreEqual(8, SaveData.CurrentSchema);
             CollectionAssert.AreEqual(wool, root.Farm.OnTable.Wool, "wool after reload");
             Assert.AreEqual(bag, root.Data.BagGrams);
             yield return Play();
@@ -436,6 +437,45 @@ namespace Strigal.Tests.PlayMode
                 yield return Do(bot.WalkTo(x, z));
                 Assert.That(player.transform.position.y, Is.InRange(-0.05f, 0.15f), "the player stands on the ground at " + x + ", " + z);
             }
+        }
+
+        /// <summary>Шесть планов сдачей в приёмку на сцене: события по одному и по порядку, дверь №7 открывается на последнем и остаётся открытой.</summary>
+        [UnityTest, Timeout(900000)] public IEnumerator Plans_SixDeliveriesOpenDoorSeven()
+        {
+            GameRoot.PlansTestOverride = true;
+            yield return Load();
+            var door = UnityEngine.Object.FindFirstObjectByType<DoorSeven>();
+            var events = new System.Collections.Generic.List<string>();
+            using (root.Bus.Subscribe<MilestoneReached>(e => events.Add(e.Id)))
+            {
+                yield return Play();
+                yield return Do(bot.PlansCycle());
+                Assert.AreEqual(Milestones.All(root.Farm.Balance.Plans).ToArray(), events.ToArray());
+                Assert.IsTrue(door.IsOpen && door.Settled);
+                yield return Do(bot.WalkTo(9.5f, -9.5f));
+                yield return Do(bot.WalkTo(13.2f, -9.5f));
+                Assert.Greater(player.transform.position.x, 12.5f, "the player walks through the open door");
+                yield return bot.Frames(30 * 60);
+                Assert.AreEqual(7, events.Count, "nothing is repeated");
+            }
+        }
+
+        /// <summary>Каждая вывеска на ферме читается целиком на обоих языках: не переносится и не обрезается.</summary>
+        [UnityTest, Timeout(300000)] public IEnumerator Signs_ShowTheWholeName()
+        {
+            yield return Play();
+            var signs = UnityEngine.Object.FindObjectsByType<LocalizedLabel>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            Assert.GreaterOrEqual(signs.Length, 6);
+            foreach (var language in Localizer.Languages)
+            {
+                if (root.Text.Language != language) root.ToggleLanguage();
+                foreach (var sign in signs)
+                {
+                    sign.label.text = root.Text[sign.key];
+                    Assert.LessOrEqual(sign.label.preferredWidth, sign.label.rectTransform.rect.width, language + " " + sign.key);
+                }
+            }
+            if (root.Text.Language != "ru") root.ToggleLanguage();
         }
 
         /// <summary>Строка о работниках и машинах помещается в рамку на обоих языках (в M8 её край обрезало).</summary>

@@ -32,6 +32,9 @@ namespace Strigal.Gameplay
         public bool GoldTest { get; private set; }
         /// <summary>Проверка работников: все станции, погонщики и грузчики, 60 овец. Аргумент -strigalCrew или ?crew=1.</summary>
         public static bool? CrewTestOverride;
+        /// <summary>Проверка шести планов и двери №7: зачёт подводит к порогам бот. Аргумент -strigalPlans или ?plans=1.</summary>
+        public static bool? PlansTestOverride;
+        public bool PlansTest { get; private set; }
         public static System.Collections.Generic.Dictionary<string, long> CrewTestUpgrades = FullCrew();
         public bool CrewTest { get; private set; }
         /// <summary>Проверка автоматики: полный цех, ленты и 250 овец без людей. Аргумент -strigalAuto или ?auto=1.</summary>
@@ -40,7 +43,7 @@ namespace Strigal.Gameplay
             [UpgradeIds.Sheep] = 245, [UpgradeIds.Pen] = 6, [UpgradeIds.Pasture] = 5, [UpgradeIds.Containers] = 3,
             [UpgradeIds.AutoStations] = 16, [UpgradeIds.AutoSpeed] = 4, [UpgradeIds.FeedConveyor] = 4, [UpgradeIds.WoolConveyor] = 3,
         };
-        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest;
+        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest || PlansTest;
 
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
@@ -71,9 +74,11 @@ namespace Strigal.Gameplay
                 CrewTest = true;
                 CrewTestUpgrades = FullAuto();
             }
+            PlansTest = PlansTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalPlans") >= 0
+                || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("plans=1")));
             HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
-            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else Load();
+            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else if (PlansTest) { Data = new SaveData(); SetStatus("save.test"); } else Load();
             Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text, ToolTest));
             if (HerdTest > 0) MixHerd();
             if (GoldTest) { Data.Sheep[1].Golden = Data.Sheep[3].Golden = true; Data.GoldenSeen = 2; }

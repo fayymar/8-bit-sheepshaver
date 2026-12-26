@@ -63,6 +63,7 @@ namespace Strigal.UI
             if (root.HerdTest > 0) yield return HerdLoad(dir);
             else if (root.GoldTest) yield return Gold(dir);
             else if (root.CrewTest) yield return Crew(dir);
+            else if (root.PlansTest) yield return Plans(dir);
             else if (!web && root.ToolTest) yield return Tools(dir);
             else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
@@ -163,6 +164,23 @@ namespace Strigal.UI
             bot.Dispose();
             foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
             Debug.Log(bot.Error == null ? "SMOKE_GOLD PASS" : "SMOKE_GOLD FAIL " + bot.Error);
+        }
+
+        /// <summary>Шесть планов подряд до двери №7.</summary>
+        IEnumerator Plans(string dir)
+        {
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            yield return new WaitForSecondsRealtime(0.5f);
+            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop) { KeepPlaying = true };
+            if (dir != null) bot.Shot = n => Capture(Path.Combine(dir, n + ".png"));
+            player.Teleport(new Vector3(6, 0.05f, -9.5f), 90, 0);
+            yield return bot.Frames(30);
+            if (bot.Shot != null) yield return bot.Shot("door_locked");
+            yield return bot.PlansCycle();
+            bot.Dispose();
+            foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
+            Debug.Log(bot.Error == null ? "SMOKE_PLANS PASS" : "SMOKE_PLANS FAIL " + bot.Error);
         }
 
         /// <summary>Работа всех станций две минуты: снимки, выпуск за минуту и что его сдерживает.</summary>

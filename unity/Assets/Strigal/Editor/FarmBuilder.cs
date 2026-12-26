@@ -59,11 +59,12 @@ namespace Strigal.EditorTools
             Crew();
             Intake(farm);
             Shop(farm);
+            RoomSeven(farm);
             Scenery(farm);
             Player();
 
             foreach (var r in farm.GetComponentsInChildren<Renderer>())
-                if (r.GetComponentInParent<PenGate>() == null && r.GetComponentInParent<SheepActor>() == null && r.GetComponentInParent<ShearingTable>() == null && !r.transform.IsChildOf(herd.goldTable.transform.parent) && !r.transform.IsChildOf(motorPost)) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
+                if (r.GetComponentInParent<PenGate>() == null && r.GetComponentInParent<DoorSeven>() == null && r.GetComponentInParent<SheepActor>() == null && r.GetComponentInParent<ShearingTable>() == null && !r.transform.IsChildOf(herd.goldTable.transform.parent) && !r.transform.IsChildOf(motorPost)) GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic);
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
@@ -76,7 +77,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.9.0-m9";
+            PlayerSettings.bundleVersion = "0.10.0-m10";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -265,6 +266,7 @@ namespace Strigal.EditorTools
             Path("PathIntake", 4.6f, 4, 9.2f, 1.6f);
             Path("PathIntakeDoor", 9, 5, 1.8f, 3.6f);
             Path("PathShop", 3.8f, -3, 6, 1.6f);
+            Path("PathDoor", 5.6f, -9.5f, 11.2f, 1.4f);
             // граница участка
             Vector3 sw = new Vector3(-29, 0, -13), se = new Vector3(17, 0, -13), ne = new Vector3(17, 0, 17), nw = new Vector3(-29, 0, 17);
             Fence(t, sw, se, 3); Fence(t, se, ne, 3); Fence(t, nw, sw, 3);
@@ -677,6 +679,32 @@ namespace Strigal.EditorTools
             Sign(t, StationIds.Shop, new Vector3(0, 2.6f, -1.56f), 0, new Vector2(2f, 0.45f));
         }
 
+        /// <summary>Временное помещение №7 из примитивов: глухая постройка с дверью на дорожку. Внутри пусто до сюжета.</summary>
+        static void RoomSeven(Transform farm)
+        {
+            var t = Group("RoomSeven", farm, new Vector3(13.2f, 0, -9.5f), 90); // фасад смотрит на дорожку (−X)
+            const float Front = -1.7f, Half = 0.6f, High = 2.1f;
+            Box("Floor", t, new Vector3(0, 0.02f, 0), new Vector3(4, 0.04f, 3.4f), metal, false);
+            Box("Back", t, new Vector3(0, 1.4f, 1.62f), new Vector3(4, 2.8f, 0.16f), metal);
+            foreach (var s in new[] { -1, 1 })
+            {
+                Box("Side", t, new Vector3(1.92f * s, 1.4f, 0), new Vector3(0.16f, 2.8f, 3.4f), metal);
+                Box("Front", t, new Vector3((2 + Half) / 2 * s, 1.4f, Front + 0.08f), new Vector3(2 - Half, 2.8f, 0.16f), metal);
+                Box("Jamb", t, new Vector3((Half + 0.05f) * s, High / 2, Front - 0.02f), new Vector3(0.1f, High, 0.1f), cream, false);
+            }
+            Box("Lintel", t, new Vector3(0, (2.8f + High) / 2, Front + 0.08f), new Vector3(Half * 2, 2.8f - High, 0.16f), metal);
+            Box("Roof", t, new Vector3(0, 2.88f, 0), new Vector3(4.4f, 0.16f, 3.8f), dark);
+            Sign(t, StationIds.Door, new Vector3(0, 2.42f, Front - 0.03f), 0, new Vector2(2.2f, 0.42f));
+            var door = StationOn<DoorSeven>(Group("Door", t, Vector3.zero), StationIds.Door);
+            door.root = root;
+            door.hinge = Group("Hinge", door.transform, new Vector3(-Half, 0, Front + 0.08f));
+            Box("Leaf", door.hinge, new Vector3(Half, High / 2, 0), new Vector3(Half * 2 - 0.02f, High - 0.02f, 0.09f), teal);
+            foreach (var y in new[] { 0.5f, 1.6f }) Box("Band", door.hinge, new Vector3(Half, y, -0.05f), new Vector3(Half * 2 - 0.06f, 0.1f, 0.03f), dark, false);
+            Box("Handle", door.hinge, new Vector3(Half * 2 - 0.16f, 1.05f, -0.09f), new Vector3(0.06f, 0.26f, 0.08f), cream, false);
+            door.locked = Lamp("LampFull", 0xE0523B); door.open = Lamp("LampWork", 0x6FCF5B);
+            door.lamp = Shape("Lamp", blob, door.transform, new Vector3(1.28f, 2.42f, Front - 0.08f), Vector3.one * 0.2f, door.locked).GetComponent<Renderer>();
+        }
+
         static void Scenery(Transform farm)
         {
             var t = Group("Scenery", farm, Vector3.zero);
@@ -732,6 +760,8 @@ namespace Strigal.EditorTools
             dog.session = session; dog.player = player;
             root.GetComponent<GoldSignal>().session = session;
             herd.crew.session = session;
+            var feed = root.gameObject.AddComponent<MilestoneFeed>();
+            feed.root = root; feed.session = session;
             foreach (var gate in Object.FindObjectsByType<PenGate>(FindObjectsSortMode.None)) gate.visitor = player;
 
             var interactor = go.AddComponent<Interactor>();

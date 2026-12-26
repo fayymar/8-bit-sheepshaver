@@ -45,12 +45,13 @@ namespace Strigal.Core
     /// Схема 5 (M7): золотые овцы, их случайный ряд и имя собаки.
     /// Схема 6 (M8): шерсть в контейнерах станций и в руках работников.
     /// Схема 7 (M9): овцы и шерсть на автостанциях, лента подачи и конвейер шерсти.
+    /// Схема 8 (M10): сколько событий планов уже показано игроку.
     /// Недостающее заполняется:
     /// при чтении схемы 1 они пустые, стадо создаёт Farm. Планы по старому зачёту догоняет Farm.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 7, DogNameMax = 12;
+        public const int CurrentSchema = 8, DogNameMax = 12;
 
         public string BalanceVersion = "none";
         public long Coins;
@@ -66,6 +67,8 @@ namespace Strigal.Core
         public string SelectedTool = ToolIds.Shears;
         /// <summary>Сколько производственных планов выполнено. Не уменьшается, поэтому план не выполняется дважды.</summary>
         public long PlansCompleted;
+        /// <summary>Сколько событий планов выдано, по порядку Milestones. Не уменьшается, поэтому событие не повторяется.</summary>
+        public long MilestonesGiven;
         /// <summary>Купленные уровни улучшений, кроме инструментов, скорости и ширины. Нулевых уровней здесь нет.</summary>
         public readonly SortedDictionary<string, long> Upgrades = new SortedDictionary<string, long>(StringComparer.Ordinal);
         /// <summary>Состояние случайного ряда золота. Хранится в сейве: перезагрузка не даёт новой попытки.</summary>
@@ -104,6 +107,7 @@ namespace Strigal.Core
                 ["tools"] = d.Tools.Cast<object>().ToList(),
                 ["selectedTool"] = d.SelectedTool,
                 ["plansCompleted"] = d.PlansCompleted,
+                ["milestonesGiven"] = d.MilestonesGiven,
                 ["upgrades"] = d.Upgrades.ToDictionary(x => x.Key, x => (object)x.Value),
                 ["goldRandom"] = d.GoldRandom,
                 ["goldenSeen"] = d.GoldenSeen,
@@ -175,6 +179,8 @@ namespace Strigal.Core
             else d.GoldRandom = d.FactGrams * 31 + d.Coins + 1;
             if (schema >= 6)
                 foreach (var x in Get<Dictionary<string, object>>(map, "cargo")) d.Cargo.Add(x.Key, x.Value is long grams ? grams : throw new FormatException("save: bad cargo"));
+            // старый сейв событий не видел: они придут по одному после загрузки
+            if (schema >= 8) d.MilestonesGiven = Get<long>(map, "milestonesGiven");
             Validate(d);
             return d;
         }
@@ -213,7 +219,7 @@ namespace Strigal.Core
             if (d.Sheep.Any(s => s.Golden && (s.State == SheepState.Growing || s.Owner == StationIds.Table))) throw new FormatException("save: golden sheep in a wrong place");
             if (d.Cargo.Any(x => x.Value < 1 || !CrewIds.CanCarry(x.Key))) throw new FormatException("save: bad cargo");
             if (d.Sheep.Any(s => s.Golden && CrewIds.IsCrew(s.Owner))) throw new FormatException("save: golden sheep with the crew");
-            if (d.PlansCompleted < 0) throw new FormatException("save: bad plan");
+            if (d.PlansCompleted < 0 || d.MilestonesGiven < 0 || d.MilestonesGiven > d.PlansCompleted + 1) throw new FormatException("save: bad plan");
             if (d.Upgrades.Any(x => x.Value < 1 || x.Key == UpgradeIds.ShearSpeed || x.Key == UpgradeIds.ShearWidth || !UpgradeIds.All.Contains(x.Key))) throw new FormatException("save: bad upgrades");
             if (d.Tools.Any(t => !ToolIds.All.Contains(t)) || !d.Tools.Contains(d.SelectedTool)) throw new FormatException("save: bad tools");
             if (d.BagGrams < 0 || d.Sheep.Any(s => s.GramsTaken < 0 || s.RegrowMsLeft < 0 || s.Id == "")) throw new FormatException("save: bad farm amount");

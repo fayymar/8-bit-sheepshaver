@@ -43,6 +43,7 @@ namespace Strigal.Core
         public const string Dog = "dog";
         public const string Intake = "intake_ak45";
         public const string Shop = "shop_main";
+        public const string Door = "door_7";
         public static readonly IReadOnlyList<string> All = new[] { Pen, Table, Intake, Shop };
     }
 

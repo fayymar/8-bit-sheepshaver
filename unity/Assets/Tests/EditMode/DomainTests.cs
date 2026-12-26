@@ -80,6 +80,7 @@ namespace Strigal.Tests.EditMode
         static string As(int version, SaveData d)
         {
             var text = SaveCodec.Encode(d).Replace("\"schemaVersion\": " + SaveData.CurrentSchema, "\"schemaVersion\": " + version);
+            if (version < 8) text = text.Replace("  \"milestonesGiven\": 0,\n", "");
             if (version < 6) text = text.Replace("  \"cargo\": {},\n", "");
             if (version < 5) text = System.Text.RegularExpressions.Regex.Replace(text, "\n +\"(goldRandom|goldenSeen|dogName|golden)\": [^\n]*", "");
             if (version < 4) text = text.Replace("  \"plansCompleted\": 0,\n  \"upgrades\": {},\n", "");
@@ -170,7 +171,7 @@ namespace Strigal.Tests.EditMode
             var d = SaveCodec.Decode(text);
             Assert.AreEqual((4500L, 6000L, 2000L), (d.Cargo["helper_1"], d.Cargo["loader_1"], d.Cargo["apprentice_2"]));
             Assert.AreEqual("helper_1", d.Sheep[3].Owner);
-            Assert.AreEqual(text.Replace("\"schemaVersion\": 6", "\"schemaVersion\": 7"), SaveCodec.Encode(d));
+            Assert.AreEqual(text, As(6, d));
             foreach (var (from, to) in new[] { ("\"helper_1\": 4500", "\"helper_1\": 0"), ("\"helper_1\": 4500", "\"drover_1\": 4500"), ("\"helper_1\": 4500", "\"helper_10\": 4500"), ("\"owner\": \"table_gold\"", "\"owner\": \"helper_2\"") })
             {
                 StringAssert.Contains(from, text);
@@ -178,13 +179,13 @@ namespace Strigal.Tests.EditMode
             }
         }
 
-        [Test] public void FixtureV7_LoadsAndReencodesIdentically()
+        [Test] public void FixtureV7_LoadsAndNothingIsLost()
         {
             var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v7.json").Replace("\r\n", "\n");
             var d = SaveCodec.Decode(text);
             Assert.AreEqual((5000L, 800L), (d.Cargo["auto_3"], d.Cargo[CrewIds.WoolBelt]));
             Assert.AreEqual(("belt_2", "auto_3"), (d.Sheep[0].Owner, d.Sheep[3].Owner));
-            Assert.AreEqual(text, SaveCodec.Encode(d));
+            Assert.AreEqual(text, As(7, d));
             foreach (var (from, to) in new[] { ("\"auto_3\": 5000", "\"auto_17\": 5000"), ("\"wool_belt\": 800", "\"belt_1\": 800"), ("\"wool_belt\": 800", "\"wool_belt\": 0"), ("\"owner\": \"table_gold\"", "\"owner\": \"auto_1\""), ("\"owner\": \"table_gold\"", "\"owner\": \"belt_1\""), ("\"owner\": \"belt_2\"", "\"owner\": \"auto_3\"") })
             {
                 StringAssert.Contains(from, text);
@@ -194,6 +195,16 @@ namespace Strigal.Tests.EditMode
             var f = new Farm(d, BalanceConfig.Parse(File.ReadAllText("Assets/Strigal/Data/Resources/balance.json")));
             Assert.AreEqual((SheepState.ReadyNormal, ""), (d.Sheep[0].State, d.Sheep[0].Owner));
             Assert.AreEqual(d.Sheep[3], f.On("auto_3"));
+        }
+
+        [Test] public void FixtureV8_LoadsAndReencodesIdentically()
+        {
+            var text = File.ReadAllText("Assets/Tests/EditMode/Fixtures/save_v8.json").Replace("\r\n", "\n");
+            var d = SaveCodec.Decode(text);
+            Assert.AreEqual((1L, 1L), (d.PlansCompleted, d.MilestonesGiven));
+            Assert.AreEqual(text, SaveCodec.Encode(d));
+            foreach (var bad in new[] { "-1", "3", "\"1\"" })
+                Assert.Throws<FormatException>(() => SaveCodec.Decode(text.Replace("\"milestonesGiven\": 1", "\"milestonesGiven\": " + bad)), bad);
         }
 
         [TestCase("\"selectedTool\": \"clipper_electric\"", "\"selectedTool\": \"clipper_pro\"", TestName = "CorruptV3_SelectedNotOwned")]

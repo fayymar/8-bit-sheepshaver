@@ -61,6 +61,7 @@ namespace Strigal.UI
             InputSystem.RemoveDevice(mouse);
         }
 
+        void Check(bool ok, string what) { if (!ok) Fail("expected: " + what); }
         void Fail(string why) => Error ??= why + " at " + player.transform.position + " target " + (interactor.Target != null ? interactor.Target.stationId : "-");
 
         /// <summary>Отправить ввод и прожить один кадр.</summary>
@@ -235,6 +236,37 @@ namespace Strigal.UI
             }
             button = false;
             yield return Frames(3);
+        }
+
+        /// <summary>Только для проверочного режима планов: перед каждой сдачей зачёт подводится к порогу, последние граммы сдаёт бот.</summary>
+        public IEnumerator PlansCycle()
+        {
+            var farm = root.Farm;
+            var door = UnityEngine.Object.FindFirstObjectByType<DoorSeven>();
+            yield return WalkTo(2, -7);
+            yield return WalkTo(2, 2);
+            for (var i = 0; i < farm.Balance.Plans.Plans.Count; i++)
+            {
+                Check(!door.IsOpen, "door 7 is locked before plan " + (i + 1));
+                farm.State.CreditedGrams = Math.Max(farm.State.CreditedGrams, farm.Plan.ThresholdGrams - farm.Plan.CreditFactor * 1500);
+                farm.State.BagGrams = 2000;
+                yield return Deliver();
+                Check(farm.State.PlansCompleted == i + 1, "plan " + (i + 1) + " is complete");
+                for (var t = Clock; farm.NextMilestone != null && Clock - t < 30;) yield return Frame();
+                Check(farm.NextMilestone == null, "event of plan " + (i + 1) + " is given");
+                Log.Add("plan=" + (i + 1) + " credited_t=" + farm.State.CreditedGrams / 1_000_000 + " events=" + farm.State.MilestonesGiven);
+                yield return Frames(20);
+                if (Shot != null) yield return Shot("plan_" + (i + 1));
+            }
+            yield return WalkTo(2, 2);
+            yield return WalkTo(2, -9.5f);
+            yield return LookAt(new Vector3(11.5f, 1.4f, -9.5f));
+            for (var t = Clock; !door.Settled && Clock - t < 10;) yield return Frame();
+            Check(door.IsOpen && door.Settled, "door 7 is open");
+            if (Shot != null) yield return Shot("door_open_far");
+            yield return WalkTo(9.2f, -9.5f);
+            yield return LookAt(new Vector3(12.5f, 1.2f, -9.5f));
+            if (Shot != null) yield return Shot("door_open");
         }
 
         public IEnumerator Deliver()

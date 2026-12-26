@@ -11,7 +11,8 @@ namespace Strigal.Tests.EditMode
     /// <summary>ADR-005: сдача делится по порогам планов, результат не зависит от размера партий.</summary>
     public class PlanTests
     {
-        static readonly string Json = File.ReadAllText("Assets/Strigal/Data/Resources/balance.json");
+        /// <summary>Примеры ADR-005 посчитаны от порога 100 кг. Сам порог первого плана — кандидат и может меняться, поэтому здесь он закреплён.</summary>
+        static readonly string Json = File.ReadAllText("Assets/Strigal/Data/Resources/balance.json").Replace("\"thresholdGrams\": 50000,", "\"thresholdGrams\": 100000,");
         static BalanceConfig Balance() => BalanceConfig.Parse(Json);
         const long Kg = 1000, T = 1_000_000;
 
