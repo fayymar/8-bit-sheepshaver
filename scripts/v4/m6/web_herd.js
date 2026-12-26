@@ -27,7 +27,7 @@ async function measure(n, server) {
     if (!page) throw new Error('DevTools not available');
     const ws = new WebSocket(page.webSocketDebuggerUrl);
     await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error('websocket failed')); });
-    let id = 0, done = false;
+    let id = 0, done = false, started = 0;
     const pending = new Map();
     ws.onmessage = e => {
       const d = JSON.parse(e.data);
@@ -37,11 +37,13 @@ async function measure(n, server) {
       const line = d.params.args.map(a => a.value ?? a.description).join(' ').split('\n')[0];
       if (/^SMOKE_(START|HERD|PERF|GOLD|CREW|PLANS|LOOK|STORY|UI|BOT)/.test(line)) { lines.push(line); console.log(line); }
       if (/Exception:/.test(line)) lines.push('ERROR ' + line);
+      if (line.startsWith('SMOKE_START')) lines.push('LOAD_MS ' + (Date.now() - started));
       if (line.startsWith('SMOKE_OK')) done = true;
     };
     const send = (method, params = {}) => new Promise(ok => { pending.set(++id, ok); ws.send(JSON.stringify({ id, method, params })); });
     await send('Runtime.enable'); await send('Page.enable'); await send('Page.bringToFront');
-    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?smoke=1&${+n ? 'herd=' + n : n + '=1'}` });
+    await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/index.html?smoke=1&${+n ? 'herd=' + n : n.startsWith('perf') ? 'perf=1' + (+n.slice(4) ? '&herd=' + n.slice(4) : n.slice(4) ? '&' + n.slice(4) + '=1' : '') : n + '=1'}` });
+    started = Date.now();
     let shot = false;
     for (let t = Date.now(); !done && Date.now() - t < (+n ? 180000 : 420000);) {
       await sleep(200);
@@ -66,7 +68,7 @@ async function measure(n, server) {
   for (const n of counts) all.push(...await measure(n, server));
   server.close();
   fs.writeFileSync(path.join(out, `${counts.every(n => +n) ? 'herd' : counts.join('_')}_${browserName}_${mode}.txt`), all.join('\n') + '\n');
-  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.filter(n => +n).length * 4 && all.filter(l => /^SMOKE_(GOLD|CREW|PLANS|LOOK|STORY|UI) PASS/.test(l)).length === counts.filter(n => !+n).length && !all.some(l => l.startsWith('ERROR'));
+  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.filter(n => +n).length * 4 && all.filter(l => /^SMOKE_(GOLD|CREW|PLANS|LOOK|STORY|UI) PASS/.test(l)).length === counts.filter(n => !+n && !n.startsWith('perf')).length && all.filter(l => l.startsWith('SMOKE_PERF')).length === counts.filter(n => n.startsWith('perf')).length * 3 && !all.some(l => l.startsWith('ERROR'));
   console.log(ok ? 'RESULT DONE' : 'RESULT FAIL');
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(String(e)); process.exit(2); });

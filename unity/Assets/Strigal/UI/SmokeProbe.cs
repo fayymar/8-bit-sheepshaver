@@ -65,7 +65,8 @@ namespace Strigal.UI
                     if (c > ' ' && !hud.font.HasCharacter(c) && missing.IndexOf(c) < 0) missing += c;
             Debug.Log("SMOKE_FONT " + hud.font.name + " missing=" + missing.Length);
             yield return new WaitForSecondsRealtime(1f);
-            if (root.UiTest) yield return Screens(dir);
+            if (Asked("-strigalPerf", "perf=1")) yield return Perf(dir);
+            else if (root.UiTest) yield return Screens(dir);
             else if (root.HerdTest > 0) yield return HerdLoad(dir);
             else if (root.GoldTest) yield return Gold(dir);
             else if (root.CrewTest) yield return Crew(dir);
@@ -76,6 +77,48 @@ namespace Strigal.UI
             else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
             if (!web) Application.Quit(0);
+        }
+
+        static bool Asked(string argument, string query) => Array.IndexOf(Environment.GetCommandLineArgs(), argument) >= 0 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains(query));
+
+        /// <summary>
+        /// Скорость: 20 секунд прогрева, затем три прогона по 60 секунд. Камера переходит по четырём местам фермы каждые 15 секунд.
+        /// low1 — средняя скорость самого медленного процента кадров. Без вертикальной синхронизации.
+        /// </summary>
+        IEnumerator Perf(string dir)
+        {
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            QualitySettings.vSyncCount = 0;
+            var pen = herd.Pen;
+            var spots = new[]
+            {
+                (new Vector3(-3, 0.05f, 4), -90f, 8f), (new Vector3(-3.6f, 0.05f, pen.min.z - 1.2f), -50f, 10f), (new Vector3(0, 0.05f, -10), 0f, 2f), (new Vector3(0, 0.05f, -8), 40f, 2f),
+            };
+            player.Teleport(spots[0].Item1, spots[0].Item2, spots[0].Item3);
+            yield return new WaitForSecondsRealtime(20);
+            var name = root.HerdTest > 0 ? root.HerdTest.ToString() : root.CrewTest ? "auto" : "new";
+            for (var run = 1; run <= 3; run++)
+            {
+                var frames = new System.Collections.Generic.List<float>(200_000);
+                var gc = GC.CollectionCount(0);
+                float t0 = Time.realtimeSinceStartup, elapsed;
+                var spot = -1;
+                while ((elapsed = Time.realtimeSinceStartup - t0) < 60f)
+                {
+                    var now = Mathf.Min(3, (int)(elapsed / 15));
+                    if (now != spot) { spot = now; player.Teleport(spots[spot].Item1, spots[spot].Item2, spots[spot].Item3); }
+                    yield return null;
+                    frames.Add(Time.unscaledDeltaTime * 1000);
+                }
+                frames.Sort();
+                var worst = Mathf.Max(1, frames.Count / 100);
+                float sum = 0;
+                for (var i = frames.Count - worst; i < frames.Count; i++) sum += frames[i];
+                Debug.Log("SMOKE_PERF case=" + name + " run=" + run + " sheep=" + root.Data.Sheep.Count + " seconds=" + elapsed.ToString("F1") + " frames=" + frames.Count + " avg_fps=" + (frames.Count / elapsed).ToString("F1")
+                    + " low1_fps=" + (1000 * worst / sum).ToString("F1") + " p99_ms=" + frames[frames.Count * 99 / 100].ToString("F2") + " max_ms=" + frames[frames.Count - 1].ToString("F2") + " gc=" + (GC.CollectionCount(0) - gc)
+                    + " unity_mb=" + UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong() / 1048576 + " managed_mb=" + GC.GetTotalMemory(false) / 1048576 + " size=" + Screen.width + "x" + Screen.height + " focus=" + Application.isFocused);
+            }
         }
 
         IEnumerator Shoot(string dir)
