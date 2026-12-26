@@ -80,6 +80,7 @@ namespace Strigal.Tests.EditMode
         static string As(int version, SaveData d)
         {
             var text = SaveCodec.Encode(d).Replace("\"schemaVersion\": " + SaveData.CurrentSchema, "\"schemaVersion\": " + version);
+            text = System.Text.RegularExpressions.Regex.Replace(text, ",\n  \"check\": \"[0-9a-f]{16}\"", "");
             if (version < 9) text = text.Replace("  \"lettersRead\": [],\n  \"room\": [],\n  \"ending\": \"\",\n", "");
             if (version < 8) text = text.Replace("  \"milestonesGiven\": 0,\n", "");
             if (version < 6) text = text.Replace("  \"cargo\": {},\n", "");
@@ -214,7 +215,7 @@ namespace Strigal.Tests.EditMode
             var d = SaveCodec.Decode(text);
             Assert.IsTrue(d.LettersRead.Contains("start") && d.Room.Contains(RoomSteps.Report));
             Assert.AreEqual(EndingIds.Positive, d.Ending);
-            Assert.AreEqual(text, SaveCodec.Encode(d));
+            Assert.AreEqual(text, As(9, d));
         }
 
         [TestCase("\"selectedTool\": \"clipper_electric\"", "\"selectedTool\": \"clipper_pro\"", TestName = "CorruptV3_SelectedNotOwned")]

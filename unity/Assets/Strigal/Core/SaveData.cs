@@ -47,12 +47,13 @@ namespace Strigal.Core
     /// Схема 7 (M9): овцы и шерсть на автостанциях, лента подачи и конвейер шерсти.
     /// Схема 8 (M10): сколько событий планов уже показано игроку.
     /// Схема 9 (M12): прочитанные письма, шаги в помещении №7 и финал.
+    /// Схема 10 (M15): контрольная сумма: изменённая цифра замечается, и вместо испорченного файла берётся резервный.
     /// Недостающее заполняется:
     /// при чтении схемы 1 они пустые, стадо создаёт Farm. Планы по старому зачёту догоняет Farm.
     /// </summary>
     public sealed class SaveData
     {
-        public const int CurrentSchema = 9, DogNameMax = 12;
+        public const int CurrentSchema = 10, DogNameMax = 12;
 
         public string BalanceVersion = "none";
         public long Coins;
@@ -99,7 +100,7 @@ namespace Strigal.Core
         public static string Encode(SaveData d)
         {
             Validate(d);
-            return MiniJson.Write(new Dictionary<string, object>
+            return Seal(MiniJson.Write(new Dictionary<string, object>
             {
                 ["schemaVersion"] = SaveData.CurrentSchema,
                 ["balanceVersion"] = d.BalanceVersion,
@@ -134,7 +135,19 @@ namespace Strigal.Core
                     // нетронутое руно не расписываем по сегментам
                     ["wool"] = s.Wool.All(w => w == SheepRecord.FullSegment) ? new List<object>() : s.Wool.Cast<object>().ToList(),
                 }).ToList(),
-            });
+            }));
+        }
+
+        const string CheckKey = "check";
+        /// <summary>Дописать контрольную сумму последним полем.</summary>
+        static string Seal(string text) => text.Substring(0, text.Length - 3) + ",\n  \"" + CheckKey + "\": \"" + Sum(text) + "\"\n}\n";
+
+        /// <summary>FNV-1a, 64 бита. Это защита от порчи файла, а не от намеренной правки.</summary>
+        static string Sum(string text)
+        {
+            var h = 14695981039346656037UL;
+            foreach (var c in text) h = unchecked((h ^ c) * 1099511628211UL);
+            return h.ToString("x16");
         }
 
         /// <exception cref="NewerSchemaException">Сейв из более новой версии игры.</exception>
@@ -145,6 +158,12 @@ namespace Strigal.Core
             var schema = Get<long>(map, "schemaVersion");
             if (schema > SaveData.CurrentSchema) throw new NewerSchemaException(schema);
             if (schema < 1) throw new FormatException("save: bad schemaVersion " + schema);
+            if (schema >= 10)
+            {
+                var check = Get<string>(map, CheckKey);
+                map.Remove(CheckKey);
+                if (check != Sum(MiniJson.Write(map))) throw new FormatException("save: checksum");
+            }
             var d = new SaveData
             {
                 BalanceVersion = Get<string>(map, "balanceVersion"),

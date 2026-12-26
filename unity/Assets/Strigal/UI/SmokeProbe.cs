@@ -213,7 +213,9 @@ namespace Strigal.UI
                 yield return bot.Press(UnityEngine.InputSystem.Key.Escape);
                 Check(!settings.Visible && hud.MenuVisible, "back to menu");
                 session.RequestPlay();
-                yield return new WaitForSecondsRealtime(n == 0 ? 62 : 2);
+                // минута измерения идёт по часам игры: на занятом компьютере они отстают от настоящих
+                if (n == 0) for (var t = Time.realtimeSinceStartup; !root.Farm.Flow.Measured && Time.realtimeSinceStartup - t < 150;) yield return null;
+                yield return new WaitForSecondsRealtime(2);
                 Check(session.State == PlayState.Playing, "play");
                 foreach (var size in new[] { 80, 100, 120 }) { GameSettings.SetHud(size); settings.Close(); yield return Shot("hud" + size); }
                 yield return bot.Press(UnityEngine.InputSystem.Key.Tab);
