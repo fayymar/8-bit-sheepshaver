@@ -1,0 +1,5 @@
+SMOKE_FONT LiberationSans missing=0
+SMOKE_UI_STATS 675,05 кг | 1 350,11 / 100 000 т | ×2000 | 6328 мон. в минуту | 0,00 кг в минуту | 632,86 кг в минуту | 1 мин 4 с | 0 из 250 | 91 | 15 | 144 | 15 из 16 | 12,32 кг
+SMOKE_UI_STATS 717.32 kg | 1 434.64 / 100 000 t | ×2000 | 6329 coins per minute | 0.00 kg per minute | 632.92 kg per minute | 1 min 8 s | 0 of 250 | 92 | 16 | 142 | 16 of 16 | 15.09 kg
+SMOKE_UI PASS
+SMOKE_OK frames=4297

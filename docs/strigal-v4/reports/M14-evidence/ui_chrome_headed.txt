@@ -1,0 +1,7 @@
+browser=chrome mode=headed
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.14.0-m14 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_UI_MISS flow
+SMOKE_UI_STATS 621,98 кг | 1 243,96 / 100 000 т | ×2000 | измеряется | измеряется | измеряется | 0 мин 59 с | 1 из 250 | 105 | 14 | 130 | 14 из 16 | 22,05 кг
+SMOKE_UI_STATS 654.67 kg | 1 309.34 / 100 000 t | ×2000 | 6334 coins per minute | 0.00 kg per minute | 633.55 kg per minute | 1 min 2 s | 0 of 250 | 95 | 14 | 141 | 14 of 16 | 16.18 kg
+SMOKE_UI FAIL 1
+BROWSER_MEMORY sheep=ui working_set_mb=948

@@ -1,0 +1,6 @@
+browser=edge mode=headed
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.14.0-m14 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_UI_STATS 633,41 кг | 1 266,82 / 100 000 т | ×2000 | 6334 мон. в минуту | 0,00 кг в минуту | 633,41 кг в минуту | 1 мин 0 с | 0 из 250 | 105 | 13 | 132 | 13 из 16 | 13,58 кг
+SMOKE_UI_STATS 654.43 kg | 1 308.87 / 100 000 t | ×2000 | 6332 coins per minute | 0.00 kg per minute | 633.32 kg per minute | 1 min 2 s | 0 of 250 | 92 | 15 | 143 | 15 of 16 | 19.93 kg
+SMOKE_UI PASS
+BROWSER_MEMORY sheep=ui working_set_mb=927
