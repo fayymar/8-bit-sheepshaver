@@ -1,0 +1,5 @@
+ending=negative game_minutes=1937 letters=14 sheep=250
+ending=neutral game_minutes=1937 letters=14 sheep=250
+ending=positive game_minutes=1937 letters=14 sheep=250
+ending=secret game_minutes=1937 letters=14 sheep=250
+ending=stay game_minutes=1937 letters=14 sheep=250

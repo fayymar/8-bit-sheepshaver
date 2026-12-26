@@ -1,0 +1,11 @@
+SMOKE_FONT LiberationSans missing=0
+SMOKE_CREW sec=15 sheep_per_min=49 grams_per_min=100053 limit=Feed fact=100053 coins=1000 cargo=11698
+SMOKE_CREW sec=30 sheep_per_min=141 grams_per_min=279013 limit=Shearing fact=279013 coins=2790 cargo=17498
+SMOKE_CREW sec=45 sheep_per_min=233 grams_per_min=458663 limit=Shearing fact=458663 coins=4586 cargo=21590
+SMOKE_CREW sec=60 sheep_per_min=303 grams_per_min=603668 limit=Shearing fact=643611 coins=6436 cargo=13243
+SMOKE_CREW sec=75 sheep_per_min=325 grams_per_min=642913 limit=Shearing fact=802608 coins=8026 cargo=18739
+SMOKE_CREW sec=90 sheep_per_min=290 grams_per_min=581635 limit=Shearing fact=980396 coins=9803 cargo=13325
+SMOKE_CREW sec=105 sheep_per_min=323 grams_per_min=641593 limit=Shearing fact=1159401 coins=11594 cargo=18695
+SMOKE_CREW sec=120 sheep_per_min=300 grams_per_min=586503 limit=Shearing fact=1326247 coins=13262 cargo=22552
+SMOKE_CREW PASS
+SMOKE_OK frames=7414

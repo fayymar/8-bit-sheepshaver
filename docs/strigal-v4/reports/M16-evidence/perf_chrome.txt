@@ -1,0 +1,25 @@
+browser=chrome mode=headed
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+LOAD_MS 3997
+SMOKE_PERF case=5 run=1 sheep=5 seconds=60.0 frames=3390 avg_fps=56.5 low1_fps=52.4 p99_ms=19.00 max_ms=21.00 gc=13 unity_mb=52 managed_mb=10 size=1280x713 focus=True
+SMOKE_PERF case=5 run=2 sheep=5 seconds=60.0 frames=3386 avg_fps=56.4 low1_fps=52.6 p99_ms=19.00 max_ms=19.00 gc=12 unity_mb=52 managed_mb=10 size=1280x713 focus=True
+SMOKE_PERF case=5 run=3 sheep=5 seconds=60.0 frames=3389 avg_fps=56.5 low1_fps=52.6 p99_ms=19.00 max_ms=19.00 gc=12 unity_mb=52 managed_mb=11 size=1280x713 focus=True
+BROWSER_MEMORY sheep=perf5 working_set_mb=874
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+LOAD_MS 3917
+SMOKE_PERF case=60 run=1 sheep=60 seconds=60.0 frames=3389 avg_fps=56.5 low1_fps=52.0 p99_ms=19.00 max_ms=24.00 gc=8 unity_mb=60 managed_mb=18 size=1280x713 focus=True
+SMOKE_PERF case=60 run=2 sheep=60 seconds=60.0 frames=3392 avg_fps=56.5 low1_fps=52.6 p99_ms=19.00 max_ms=19.00 gc=8 unity_mb=60 managed_mb=18 size=1280x713 focus=True
+SMOKE_PERF case=60 run=3 sheep=60 seconds=60.0 frames=3389 avg_fps=56.5 low1_fps=52.6 p99_ms=19.00 max_ms=19.00 gc=8 unity_mb=60 managed_mb=18 size=1280x713 focus=True
+BROWSER_MEMORY sheep=perf60 working_set_mb=937
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+LOAD_MS 4014
+SMOKE_PERF case=250 run=1 sheep=250 seconds=60.0 frames=3388 avg_fps=56.5 low1_fps=52.0 p99_ms=19.00 max_ms=24.00 gc=8 unity_mb=60 managed_mb=18 size=1280x713 focus=True
+SMOKE_PERF case=250 run=2 sheep=250 seconds=60.0 frames=3389 avg_fps=56.5 low1_fps=52.6 p99_ms=19.00 max_ms=19.00 gc=8 unity_mb=60 managed_mb=18 size=1280x713 focus=True
+SMOKE_PERF case=250 run=3 sheep=250 seconds=60.0 frames=3388 avg_fps=56.5 low1_fps=52.6 p99_ms=19.00 max_ms=19.00 gc=8 unity_mb=60 managed_mb=17 size=1280x713 focus=True
+BROWSER_MEMORY sheep=perf250 working_set_mb=906
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+LOAD_MS 3888
+SMOKE_PERF case=auto run=1 sheep=250 seconds=60.0 frames=3350 avg_fps=55.8 low1_fps=24.1 p99_ms=19.00 max_ms=747.00 gc=20 unity_mb=62 managed_mb=18 size=1280x713 focus=True
+SMOKE_PERF case=auto run=2 sheep=250 seconds=60.0 frames=3390 avg_fps=56.5 low1_fps=52.3 p99_ms=19.00 max_ms=22.00 gc=21 unity_mb=62 managed_mb=17 size=1280x713 focus=True
+SMOKE_PERF case=auto run=3 sheep=250 seconds=60.0 frames=3388 avg_fps=56.5 low1_fps=51.3 p99_ms=19.00 max_ms=23.00 gc=21 unity_mb=62 managed_mb=17 size=1280x713 focus=True
+BROWSER_MEMORY sheep=perfauto working_set_mb=962

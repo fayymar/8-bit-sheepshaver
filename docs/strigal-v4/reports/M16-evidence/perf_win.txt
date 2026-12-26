@@ -1,0 +1,24 @@
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_PERF case=5 run=1 sheep=5 seconds=60.0 frames=25429 avg_fps=423.8 low1_fps=230.7 p99_ms=4.11 max_ms=5.69 gc=123 unity_mb=263 managed_mb=11 size=1280x720 focus=True
+SMOKE_PERF case=5 run=2 sheep=5 seconds=60.0 frames=25379 avg_fps=423.0 low1_fps=227.5 p99_ms=4.10 max_ms=23.45 gc=120 unity_mb=263 managed_mb=11 size=1280x720 focus=True
+SMOKE_PERF case=5 run=3 sheep=5 seconds=60.0 frames=25364 avg_fps=422.7 low1_fps=229.9 p99_ms=4.12 max_ms=11.09 gc=120 unity_mb=263 managed_mb=11 size=1280x720 focus=True
+SMOKE_OK frames=84829
+PROCESS_MEMORY case=5 peak_working_set_mb=649 exit=0
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_PERF case=60 run=1 sheep=60 seconds=60.0 frames=22868 avg_fps=381.1 low1_fps=217.0 p99_ms=4.39 max_ms=5.56 gc=66 unity_mb=279 managed_mb=18 size=1280x720 focus=True
+SMOKE_PERF case=60 run=2 sheep=60 seconds=60.0 frames=22923 avg_fps=382.0 low1_fps=213.2 p99_ms=4.43 max_ms=15.08 gc=64 unity_mb=279 managed_mb=19 size=1280x720 focus=True
+SMOKE_PERF case=60 run=3 sheep=60 seconds=60.0 frames=22444 avg_fps=374.1 low1_fps=210.8 p99_ms=4.51 max_ms=10.46 gc=63 unity_mb=279 managed_mb=18 size=1280x720 focus=True
+SMOKE_OK frames=75877
+PROCESS_MEMORY case=60 peak_working_set_mb=674 exit=0
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_PERF case=250 run=1 sheep=250 seconds=60.0 frames=21393 avg_fps=356.5 low1_fps=204.3 p99_ms=4.52 max_ms=17.81 gc=60 unity_mb=279 managed_mb=18 size=1280x720 focus=True
+SMOKE_PERF case=250 run=2 sheep=250 seconds=60.0 frames=21471 avg_fps=357.8 low1_fps=210.8 p99_ms=4.48 max_ms=13.19 gc=59 unity_mb=279 managed_mb=18 size=1280x720 focus=True
+SMOKE_PERF case=250 run=3 sheep=250 seconds=60.0 frames=21488 avg_fps=358.1 low1_fps=210.5 p99_ms=4.49 max_ms=9.46 gc=59 unity_mb=279 managed_mb=18 size=1280x720 focus=True
+SMOKE_OK frames=71377
+PROCESS_MEMORY case=250 peak_working_set_mb=675 exit=0
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.16.0-m16 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_PERF case=auto run=1 sheep=250 seconds=60.0 frames=15910 avg_fps=265.2 low1_fps=158.4 p99_ms=5.66 max_ms=25.43 gc=206 unity_mb=281 managed_mb=19 size=1280x720 focus=True
+SMOKE_PERF case=auto run=2 sheep=250 seconds=60.0 frames=15652 avg_fps=260.8 low1_fps=150.9 p99_ms=5.74 max_ms=27.28 gc=201 unity_mb=281 managed_mb=18 size=1280x720 focus=True
+SMOKE_PERF case=auto run=3 sheep=250 seconds=60.0 frames=15621 avg_fps=260.3 low1_fps=150.5 p99_ms=5.74 max_ms=23.95 gc=204 unity_mb=281 managed_mb=19 size=1280x720 focus=True
+SMOKE_OK frames=53253
+PROCESS_MEMORY case=auto peak_working_set_mb=680 exit=0
