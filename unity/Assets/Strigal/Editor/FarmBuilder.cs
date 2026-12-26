@@ -80,7 +80,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.16.0-m16";
+            PlayerSettings.bundleVersion = "0.17.0-m17";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
