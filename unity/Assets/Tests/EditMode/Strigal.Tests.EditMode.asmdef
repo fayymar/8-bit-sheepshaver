@@ -1,7 +1,9 @@
 {
   "name": "Strigal.Tests.EditMode",
   "rootNamespace": "Strigal.Tests.EditMode",
-  "references": ["Strigal.Core", "Strigal.Economy", "Strigal.World", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["Strigal.Core", "Strigal.Economy", "Strigal.World",
+        "Strigal.Gameplay",
+        "Strigal.UI", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "autoReferenced": true,
   "noEngineReferences": false,
   "overrideReferences": true,

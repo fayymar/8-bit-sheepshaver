@@ -74,7 +74,7 @@ namespace Strigal.UI
         void Buy()
         {
             if (root.Farm.TryBuy(Selected) != ShopBlock.None) return;
-            sound.PlayOneShot(bought);
+            sound.PlayOneShot(bought, GameSettings.Effects);
             root.Save();
         }
 

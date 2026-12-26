@@ -64,6 +64,19 @@ namespace Strigal.UI
         public IEnumerable<string> OptionKeys => shown.Select(o => o.key);
         public RectTransform OptionRect(string key) => options[shown.FindIndex(o => o.key == key)].box.rectTransform;
         public RectTransform NextRect { get; private set; }
+        /// <summary>Сколько пикселей титров ещё ниже окна: ноль, когда виден самый конец.</summary>
+        public float CreditsLeft => Mathf.Max(0, creditsText.preferredHeight - 520) - creditsBody.anchoredPosition.y;
+        /// <summary>Видна ли сейчас в окне титров строка с этими словами.</summary>
+        public bool CreditsShow(string words)
+        {
+            var at = creditsText.text.IndexOf(words, System.StringComparison.Ordinal);
+            if (at < 0 || !CreditsDrawn) return false;
+            var lines = creditsText.cachedTextGenerator.lines;
+            var n = 0;
+            while (n + 1 < lines.Count && lines[n + 1].startCharIdx <= at) n++;
+            var y = -lines[n].topY / creditsText.pixelsPerUnit - creditsBody.anchoredPosition.y;
+            return at < creditsText.cachedTextGenerator.characterCountVisible && y >= 0 && y < 510;
+        }
         /// <summary>Титры открыты и текст действительно рисуется, а не спрятан маской.</summary>
         public bool CreditsDrawn => credits.activeInHierarchy && !creditsText.canvasRenderer.cull && creditsText.rectTransform.rect.height > 200;
         public RectTransform CreditsBackRect { get; private set; }

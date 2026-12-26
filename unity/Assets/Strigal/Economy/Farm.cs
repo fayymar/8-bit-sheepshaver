@@ -271,6 +271,7 @@ namespace Strigal.Economy
         {
             var grown = 0;
             if (ms < 0) throw new ArgumentOutOfRangeException(nameof(ms));
+            Flow.Advance(ms);
             foreach (var s in State.Sheep)
             {
                 if (s.State != SheepState.Growing) continue;
@@ -283,18 +284,20 @@ namespace Strigal.Economy
         /// <summary>Сдать весь мешок. Второй вызов подряд ничего не начисляет.</summary>
         public Delivery Deliver()
         {
-            var d = Accept(State.BagGrams);
+            var d = Accept(State.BagGrams, true);
             State.BagGrams = 0;
             return d;
         }
 
         /// <summary>Приёмка партии, от игрока или от работника: одни и те же монеты и зачёт.</summary>
-        Delivery Accept(long grams)
+        Delivery Accept(long grams, bool byHand = false)
         {
             long before = State.Coins, credited = State.CreditedGrams, plans = State.PlansCompleted;
             if (grams == 0) return default;
             ledger.Deliver(grams, Balance.PriceCoinsPerKg, Balance.Plans);
-            return new Delivery(grams, State.Coins - before, State.CreditedGrams - credited, plans, State.PlansCompleted);
+            var d = new Delivery(grams, State.Coins - before, State.CreditedGrams - credited, plans, State.PlansCompleted);
+            Flow.Add(d, byHand);
+            return d;
         }
     }
 }

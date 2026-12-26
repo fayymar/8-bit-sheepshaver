@@ -52,7 +52,7 @@ namespace Strigal.World
             if (place.activeSelf != root.Farm.GoldOpen) { place.SetActive(root.Farm.GoldOpen); herd.crew.routes.Changed(); }
             if (root.Data.GoldenSeen > seen)
             {
-                sound.PlayOneShot(chime);
+                sound.PlayOneShot(chime, GameSettings.Effects);
                 root.Bus.Publish(new Notice(seen == 0 ? "gold.first" : "gold.appeared"));
             }
             seen = root.Data.GoldenSeen;

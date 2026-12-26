@@ -73,7 +73,7 @@ namespace Strigal.World
         {
             petted = 0;
             MessageArgs = new object[] { Name };
-            sound.PlayOneShot(bark);
+            sound.PlayOneShot(bark, GameSettings.Effects);
             return "dog.petted";
         }
 
@@ -121,7 +121,7 @@ namespace Strigal.World
             }
             if (gold != null)
             {
-                if (gold != found) { found = gold; sound.PlayOneShot(bark); reroute = 0; }
+                if (gold != found) { found = gold; sound.PlayOneShot(bark, GameSettings.Effects); reroute = 0; }
                 Approach(Beside(gold), 0.3f);
                 return;
             }
@@ -152,7 +152,7 @@ namespace Strigal.World
             if (s.State == SheepState.InTransit && path.Count == 0 && SheepAgent.Flat(herd.Of(s).Position, transform.position) < 2.4f)
             {
                 if (!farm.TryPlace(StationIds.GoldTable, Farm.DogOwner)) GiveUp(s);
-                else { root.Bus.Publish(new Notice("gold.delivered", new object[] { Name })); sound.PlayOneShot(bark); }
+                else { root.Bus.Publish(new Notice("gold.delivered", new object[] { Name })); sound.PlayOneShot(bark, GameSettings.Effects); }
                 root.Save();
             }
             else if (job > JobTimeout) GiveUp(s);

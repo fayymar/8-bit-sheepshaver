@@ -153,7 +153,7 @@ namespace Strigal.World
             if (Tool.snips && pulses > 0)
             {
                 sound.pitch = Random.Range(0.92f, 1.08f);
-                sound.PlayOneShot(snip);
+                sound.PlayOneShot(snip, GameSettings.Effects);
             }
             if (r.Grams > 0 && Time.time >= nextTuft)
             {
@@ -189,7 +189,7 @@ namespace Strigal.World
             Tool.Animate(Tool.snips ? (Cutting ? 1 : 0) : power, pulses, dt);
             if (MotorRunning && !motor.isPlaying) motor.Play();
             if (!MotorRunning && motor.isPlaying) motor.Stop();
-            motor.volume = 0.16f * power;
+            motor.volume = 0.16f * power * GameSettings.Effects;
             motor.pitch = Mathf.Lerp(0.6f, stroke.Contact ? 0.94f : 1f, power); // под нагрузкой обороты чуть падают
         }
 

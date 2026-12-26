@@ -35,7 +35,7 @@ async function measure(n, server) {
       if (d.method === 'Runtime.exceptionThrown') lines.push('ERROR ' + d.params.exceptionDetails.text);
       if (d.method !== 'Runtime.consoleAPICalled') return;
       const line = d.params.args.map(a => a.value ?? a.description).join(' ').split('\n')[0];
-      if (/^SMOKE_(START|HERD|PERF|GOLD|CREW|PLANS|LOOK|STORY|BOT)/.test(line)) { lines.push(line); console.log(line); }
+      if (/^SMOKE_(START|HERD|PERF|GOLD|CREW|PLANS|LOOK|STORY|UI|BOT)/.test(line)) { lines.push(line); console.log(line); }
       if (/Exception:/.test(line)) lines.push('ERROR ' + line);
       if (line.startsWith('SMOKE_OK')) done = true;
     };
@@ -66,7 +66,7 @@ async function measure(n, server) {
   for (const n of counts) all.push(...await measure(n, server));
   server.close();
   fs.writeFileSync(path.join(out, `${counts.every(n => +n) ? 'herd' : counts.join('_')}_${browserName}_${mode}.txt`), all.join('\n') + '\n');
-  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.filter(n => +n).length * 4 && all.filter(l => /^SMOKE_(GOLD|CREW|PLANS|LOOK|STORY) PASS/.test(l)).length === counts.filter(n => !+n).length && !all.some(l => l.startsWith('ERROR'));
+  const ok = all.filter(l => l.startsWith('SMOKE_HERD')).length === counts.filter(n => +n).length * 4 && all.filter(l => /^SMOKE_(GOLD|CREW|PLANS|LOOK|STORY|UI) PASS/.test(l)).length === counts.filter(n => !+n).length && !all.some(l => l.startsWith('ERROR'));
   console.log(ok ? 'RESULT DONE' : 'RESULT FAIL');
   process.exit(ok ? 0 : 1);
 })().catch(e => { console.error(String(e)); process.exit(2); });

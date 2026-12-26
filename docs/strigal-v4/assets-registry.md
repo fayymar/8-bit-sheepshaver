@@ -71,7 +71,7 @@
 | INTAKE-01 | «Open Barn», Quaternius | https://poly.pizza/m/ZIdWHxYsUv | цвета автора, общая палитра, сжат по глубине |
 | SHOP-01 | «General Store», Grab3D | https://grab3d.com/models/buildings/general-store/ | 37 266 → 8 955 треугольников, текстуры 2048 → 512, масштаб 0,5 |
 | WOOL-01 | «Bag», Quaternius | https://poly.pizza/m/VRfAODZ0Xk | масштаб, общая палитра |
-| DOG-01 | «Shiba Inu», Quaternius | https://poly.pizza/m/y4wdQpg767 | масштаб 0,25, общая палитра; из 12 движений взяты Idle, Idle_2, Walk, Gallop и Eating |
+| DOG-01 | «Shiba Inu», Quaternius | https://poly.pizza/m/y4wdQpg767 | масштаб 0,25, общая палитра; из 12 движений взяты Idle, Idle_2, Walk, Gallop и Eating; лежащая поза для эпилога собрана по костям в convert.py |
 | TREE-birch | «Birch Tree» (лёгкий вариант), Grab3D | https://grab3d.com/models/nature/birch-tree/ | 11 456 → 2 997 треугольников, текстура 512 |
 | TREE-oak | «Oak Tree» (лёгкий вариант), Grab3D | https://grab3d.com/models/nature/oak-tree/ | 10 489 → 1 600 треугольников, текстура 512 |
 | PEN-C-fence | «Wooden Fence», Grab3D | https://grab3d.com/models/props/wooden-fence/ | 2 144 → 410 треугольников, текстура 512 |

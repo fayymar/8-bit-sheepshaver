@@ -1,7 +1,7 @@
 {
   "name": "Strigal.UI",
   "rootNamespace": "Strigal.UI",
-  "references": ["Strigal.Core", "Strigal.Economy", "Strigal.Gameplay", "Strigal.World", "Unity.InputSystem", "UnityEngine.UI"],
+  "references": ["Strigal.Core", "Strigal.Economy", "Strigal.Gameplay", "Strigal.World", "Unity.InputSystem", "UnityEngine.UI", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
   "autoReferenced": true,
   "noEngineReferences": false
 }

@@ -65,7 +65,8 @@ namespace Strigal.UI
                     if (c > ' ' && !hud.font.HasCharacter(c) && missing.IndexOf(c) < 0) missing += c;
             Debug.Log("SMOKE_FONT " + hud.font.name + " missing=" + missing.Length);
             yield return new WaitForSecondsRealtime(1f);
-            if (root.HerdTest > 0) yield return HerdLoad(dir);
+            if (root.UiTest) yield return Screens(dir);
+            else if (root.HerdTest > 0) yield return HerdLoad(dir);
             else if (root.GoldTest) yield return Gold(dir);
             else if (root.CrewTest) yield return Crew(dir);
             else if (root.PlansTest) yield return Plans(dir);
@@ -188,6 +189,50 @@ namespace Strigal.UI
             bot.Dispose();
             foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
             Debug.Log(bot.Error == null ? "SMOKE_PLANS PASS" : "SMOKE_PLANS FAIL " + bot.Error);
+        }
+
+        /// <summary>Меню, настройки, статистика и экран игры на обоих языках; всё нажимает бот мышью и клавишами.</summary>
+        IEnumerator Screens(string dir)
+        {
+            if (dir != null) Directory.CreateDirectory(dir);
+            var bad = 0;
+            void Check(bool ok, string what) { if (!ok) { bad++; Debug.Log("SMOKE_UI_MISS " + what); } }
+            var settings = hud.settings;
+            var stats = hud.GetComponent<StatsScreen>();
+            var was = (root.Text.Language, GameSettings.Hud);
+            session.CursorLock = new AlwaysLocked();
+            var bot = new FarmBot(root, session, player, interactor, herd, shear, shop);
+            IEnumerator Shot(string name) { yield return bot.Frames(5); if (dir != null) yield return Capture(Path.Combine(dir, "ui_" + root.Text.Language + "_" + name + ".png")); }
+            for (var n = 0; n < 2; n++)
+            {
+                Check(hud.MenuVisible, "menu");
+                yield return Shot("menu");
+                yield return bot.Click(hud.MenuItem("menu.settings"));
+                Check(settings.Visible, "settings");
+                yield return Shot("settings");
+                yield return bot.Press(UnityEngine.InputSystem.Key.Escape);
+                Check(!settings.Visible && hud.MenuVisible, "back to menu");
+                session.RequestPlay();
+                yield return new WaitForSecondsRealtime(n == 0 ? 62 : 2);
+                Check(session.State == PlayState.Playing, "play");
+                foreach (var size in new[] { 80, 100, 120 }) { GameSettings.SetHud(size); settings.Close(); yield return Shot("hud" + size); }
+                yield return bot.Press(UnityEngine.InputSystem.Key.Tab);
+                yield return bot.Frames(5);
+                Check(stats.Visible, "stats");
+                Check(root.Farm.Flow.Measured && root.Farm.Flow.AutoGramsPerMinute > 0 && root.Farm.Flow.ManualGramsPerMinute == 0, "flow");
+                yield return Shot("stats");
+                Debug.Log("SMOKE_UI_STATS " + stats.Values.Replace("\n", " | "));
+                yield return bot.Press(UnityEngine.InputSystem.Key.Tab);
+                yield return bot.Frames(5);
+                Check(!stats.Visible && session.State == PlayState.Playing, "stats closed");
+                session.Pause();
+                yield return bot.Frames(5);
+                root.ToggleLanguage();
+            }
+            bot.Dispose();
+            GameSettings.SetHud(was.Hud);
+            if (root.Text.Language != was.Language) root.ToggleLanguage();
+            Debug.Log(bad == 0 ? "SMOKE_UI PASS" : "SMOKE_UI FAIL " + bad);
         }
 
         /// <summary>Пять финалов подряд, каждый с чистого помещения №7. После титров игра сама возвращается в меню.</summary>

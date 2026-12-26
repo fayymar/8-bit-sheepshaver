@@ -462,7 +462,26 @@ namespace Strigal.UI
             Check(story.Showing == "credits", "credits");
             Check((coins, fact, credited) == (Farm.State.Coins, Farm.State.FactGrams, Farm.State.CreditedGrams), "the ending credits nothing");
             yield return Snap("credits");
+            if (tour) yield return ReadCredits(story);
             Log.Add("ending=" + id + " endings=" + root.Meta.Endings.Count);
+        }
+
+        /// <summary>Прокрутить титры колесом до самого конца и убедиться, что обязательные имена и лицензии были на экране.</summary>
+        IEnumerator ReadCredits(StoryScreen story)
+        {
+            var names = new List<string> { "DibArts", "Andrew Walsh", "CC-BY-4.0", "Changes: scaled", "Deepankar Biswas", "MIT License" };
+            var started = Clock;
+            while (story.CreditsLeft > 0.5f && Clock - started < 60)
+            {
+                scroll = -1;
+                yield return Frame();
+                yield return Frame();
+                if (names.Contains("Deepankar Biswas") && story.CreditsShow("DibArts") && story.CreditsShow("Andrew Walsh") && story.CreditsShow("Deepankar Biswas")) yield return Snap("credits_authors");
+                names.RemoveAll(story.CreditsShow);
+            }
+            Check(names.Count == 0, "credits do not show " + string.Join(", ", names));
+            Check(story.CreditsLeft <= 0.5f && story.CreditsShow("DEALINGS IN THE FONT SOFTWARE"), "credits scroll to the very end");
+            yield return Snap("credits_end");
         }
 
         static string Sec(float s) => s.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);

@@ -46,7 +46,9 @@ namespace Strigal.Gameplay
         /// <summary>Проверка шести видов фермы: планы и покупки по видам выставляет проверка. Аргумент -strigalLook или ?look=1.</summary>
         public static bool? LookTestOverride;
         public bool LookTest { get; private set; }
-        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest || PlansTest || LookTest || StoryTest;
+        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest || PlansTest || LookTest || StoryTest || UiTest;
+        /// <summary>Проверка меню, настроек и статистики на работающей автоферме. Аргумент -strigalUi или ?ui=1, сейв и настройки игрока не меняются.</summary>
+        public bool UiTest { get; private set; }
         /// <summary>Проверка сюжета: все планы закрыты, дверь №7 открыта, сейв и галерея игрока не читаются и не меняются. Аргумент -strigalStory или ?story=1.</summary>
         public static bool? StoryTestOverride;
         public bool StoryTest { get; private set; }
@@ -70,6 +72,7 @@ namespace Strigal.Gameplay
         void Awake()
         {
             Bus = new EventBus();
+            GameSettings.Load();
             Text = new Localizer(lang => Resources.Load<TextAsset>("Localization/" + lang).text, PlayerPrefs.GetString(LanguageKey, "ru"));
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), MinSensitivity, MaxSensitivity);
             CurlyWool = PlayerPrefs.GetInt(CurlyKey, 0) == 1 || Asked("-strigalCurly", "curly=1");
@@ -87,6 +90,8 @@ namespace Strigal.Gameplay
             PlansTest = PlansTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalPlans") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("plans=1")));
             LookTest = LookTestOverride ?? Asked("-strigalLook", "look=1");
+            UiTest = Asked("-strigalUi", "ui=1");
+            if (UiTest) { CrewTest = true; CrewTestUpgrades = FullAuto(); }
             StoryTest = StoryTestOverride ?? Asked("-strigalStory", "story=1");
             HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);

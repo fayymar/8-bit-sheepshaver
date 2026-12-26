@@ -1,7 +1,7 @@
 """Готовит скачанные CC0-модели для Unity: облегчает сетку, уменьшает текстуры, пишет FBX без личных путей.
 blender -b --factory-startup --python convert.py -- <папка source> <папка FBX> <папка превью>"""
 import bpy, os, sys, math
-from mathutils import Vector
+from mathutils import Matrix, Vector
 src, out, prev = [os.path.abspath(a) for a in sys.argv[sys.argv.index('--') + 1:]]
 os.makedirs(out, exist_ok=True); os.makedirs(prev, exist_ok=True)
 
@@ -50,6 +50,30 @@ def preview(name, objs):
     s.render.filepath = os.path.join(prev, name + '.png'); bpy.ops.render.render(write_still=True)
     for o in (cam, sun): bpy.data.objects.remove(o)
     return lo, hi
+
+def lie():
+    """Лежащая собака для эпилога: та же модель, поза собрана по костям (в исходнике такого движения нет)."""
+    arm = next(o for o in bpy.data.objects if o.type == 'ARMATURE'); dog = bpy.data.objects['ShibaInu']
+    if arm.animation_data: arm.animation_data_clear()
+    for b in arm.pose.bones: b.matrix_basis = Matrix()
+    W = arm.matrix_world; I = W.inverted()
+    def move(name, d, deg=0):
+        """сдвиг и поворот кости вокруг поперечной оси, в координатах мира"""
+        bpy.context.view_layer.update(); b = arm.pose.bones[name]; m = W @ b.matrix; p = m.to_translation()
+        b.matrix = I @ (Matrix.Translation(p + Vector(d)) @ Matrix.Rotation(math.radians(deg), 4, 'X') @ Matrix.Translation(-p) @ m)
+    move('Back', (0, 0, -1.08))
+    move('Neck1', (0, 0, 0), 12)
+    for s in 'LR':
+        move('FrontUpperLeg.' + s, (0, 0, 0), 8)
+        move('FrontLowerLeg.' + s, (0, 0, 0), -84)
+        move('IKFrontLeg.' + s, (0, -0.72, -0.08), -8)
+        move('BackLeg.' + s, (0, 0, 0), -38)
+        move('BackUpperLeg.' + s, (0, 0, 0), 66)
+        move('IKBackLeg.' + s, (0, -0.35, 0), 0)
+    bpy.context.view_layer.update()
+    mesh = bpy.data.meshes.new_from_object(dog.evaluated_get(bpy.context.evaluated_depsgraph_get())); mesh.transform(dog.matrix_world)
+    o = bpy.data.objects.new('DogLie', mesh); bpy.context.scene.collection.objects.link(o)
+    return o
 
 for name, (file, keep, tex) in JOBS.items():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -122,6 +146,9 @@ for name, (file, keep, tex) in JOBS.items():
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.fbx(filepath=os.path.join(out, name + '.fbx'), use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL', object_types={'MESH', 'ARMATURE', 'EMPTY'},
                              bake_anim=animated, bake_anim_use_nla_strips=False, bake_anim_use_all_actions=animated, add_leaf_bones=False, path_mode='STRIP', mesh_smooth_type='FACE')
+    if animated:
+        o = lie(); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        bpy.ops.export_scene.fbx(filepath=os.path.join(out, 'DOG-lie.fbx'), use_selection=True, apply_unit_scale=True, apply_scale_options='FBX_SCALE_ALL', object_types={'MESH'}, bake_anim=False, path_mode='STRIP', mesh_smooth_type='FACE')
 
 img = bpy.data.images.new('palette', GRID * 4, GRID * 4)
 srgb = lambda c: 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055

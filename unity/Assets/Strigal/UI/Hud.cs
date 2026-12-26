@@ -24,13 +24,17 @@ namespace Strigal.UI
         public PlayerController player;
         public Interactor interactor;
         public StoryScreen story;
+        public SettingsScreen settings;
         [Tooltip("Шрифт проекта: во встроенном шрифте Unity в Web нет кириллицы")] public Font font;
 
         readonly List<IDisposable> subscriptions = new List<IDisposable>();
-        GameObject menu, playHud, promptBox, toastBox, debugBox, shornBox;
+        GameObject menu, playHud, hintBox, promptBox, toastBox, debugBox, shornBox;
         RectTransform shornFill;
-        Text prompt, toast, debug, title, status, sensitivityText, playText, languageText, saveText, controls, lockHint, asideText, quitText, newGameText, galleryText, creditsText, mail, coins, plan, bag, herd, crew, shorn;
-        Button play, save, setAside;
+        Text prompt, toast, debug, title, status, playText, controls, lockHint, hint, mail, coins, plan, bag, herd, crew, shorn;
+        Button play;
+        CanvasScaler hudScaler;
+        sealed class Entry { public string Key; public RectTransform Rect; public Text Text; public Func<bool> Visible; }
+        readonly List<Entry> entries = new List<Entry>();
         float newGameAsked = float.NegativeInfinity;
         int arrived = -1;
         float letterNotice = float.PositiveInfinity;
@@ -41,6 +45,9 @@ namespace Strigal.UI
 
         public Button PlayButton => play;
         public bool MenuVisible => menu.activeSelf;
+        public string HintText => hintBox.activeSelf ? hint.text : "";
+        /// <summary>Пункт меню по ключу строки: для проверок, которые нажимают его мышью.</summary>
+        public RectTransform MenuItem(string key) => entries.First(e => e.Key == key).Rect;
         public string PromptText => promptBox.activeSelf ? prompt.text : "";
         public string ToastText => toastBox.activeSelf ? toast.text : "";
 
@@ -54,6 +61,7 @@ namespace Strigal.UI
             subscriptions.Add(root.Bus.Subscribe<Notice>(e => Say(e.MessageKey, e.Args)));
             session.Changed += Refresh;
             story.MenuChanged += Refresh;
+            settings.Changed += Refresh;
             Refresh();
         }
 
@@ -62,6 +70,7 @@ namespace Strigal.UI
             foreach (var s in subscriptions) s.Dispose();
             session.Changed -= Refresh;
             story.MenuChanged -= Refresh;
+            settings.Changed -= Refresh;
         }
 
         void Say(string key, object[] args) { if (key == null) return; toastKey = key; toastArgs = args; toastUntil = Time.unscaledTime + (key == "milestone.door" || key.EndsWith("plan_done") || key.EndsWith("all_plans") ? 9f : 3f); }
@@ -90,6 +99,10 @@ namespace Strigal.UI
             if (ready == 0 && farm.Count(SheepState.Growing) > 0)
                 herd.text += "\n" + root.Text.Format("hud.next", (farm.State.Sheep.Where(s => s.State == SheepState.Growing).Min(s => s.RegrowMsLeft) + 999) / 1000);
             if (farm.GoldenWaiting > 0) herd.text += "\n" + root.Text.Format("hud.gold", farm.GoldenWaiting);
+            if (farm.Flow.CoinsPerMinute > 0) herd.text += "\n" + root.Text.Format("hud.income", farm.Flow.CoinsPerMinute);
+            var key = GameSettings.Hints ? Hints.Current(farm) : null;
+            hintBox.SetActive(key != null && !session.Indoors);
+            if (key != null) hint.text = root.Text[key];
             crew.transform.parent.gameObject.SetActive(farm.Apprentices > 0 || farm.AutoStations > 0);
             crew.text = root.Text.Format("hud.crew", farm.Crew.SheepPerMinute, Kg(farm.Crew.GramsPerMinute)) + "\n" + root.Text["crew.limit." + farm.Crew.Main];
             for (var i = 0; i < slotBoxes.Length; i++)
@@ -127,7 +140,7 @@ namespace Strigal.UI
         void NewGame()
         {
             // у начатой игры спрашиваем второй раз той же кнопкой
-            if (!root.Farm.Ended && root.Farm.State.FactGrams > 0 && Time.unscaledTime - newGameAsked > 5) { newGameAsked = Time.unscaledTime; newGameText.text = root.Text["menu.new_game_sure"]; return; }
+            if (!root.Farm.Ended && root.Farm.State.FactGrams > 0 && Time.unscaledTime - newGameAsked > 5) { newGameAsked = Time.unscaledTime; Refresh(); return; }
             root.NewGame();
         }
 
@@ -136,6 +149,8 @@ namespace Strigal.UI
             UpdateFarm();
             UpdateMail();
             if (session.State == PlayState.Playing && session.Mail.WasPressedThisFrame()) session.OpenScreen(StoryScreen.MailScreen);
+            else if (session.State == PlayState.Playing && session.Stats.WasPressedThisFrame()) session.OpenScreen(StatsScreen.ScreenId);
+            else if (session.State == PlayState.Browsing && session.Screen == StatsScreen.ScreenId && Keyboard.current != null && Keyboard.current.tabKey.wasPressedThisFrame) session.CloseScreen();
             else if (session.State == PlayState.Browsing && session.Screen == StoryScreen.MailScreen && Keyboard.current != null && Keyboard.current.lKey.wasPressedThisFrame) session.CloseScreen();
             var target = interactor.Target;
             // во время стрижки подсказка закрывала бы овцу
@@ -159,25 +174,34 @@ namespace Strigal.UI
         {
             var t = root.Text;
             var playing = session.State == PlayState.Playing;
-            menu.SetActive(!playing && session.State != PlayState.Browsing && !story.CoversMenu);
+            menu.SetActive(!playing && session.State != PlayState.Browsing && !story.CoversMenu && !settings.Visible);
             playHud.SetActive(playing);
             title.text = t[session.Started ? "menu.title.pause" : "menu.title.start"];
             playText.text = t[root.Farm.Ended ? "menu.ended" : session.Started || root.Farm.State.FactGrams > 0 ? "menu.continue" : "menu.start"];
             play.interactable = !root.Farm.Ended;
-            newGameText.text = t["menu.new_game"];
-            galleryText.text = t["menu.gallery"];
-            creditsText.text = t["menu.credits"];
-            lockHint.text = session.LockFailed ? t["menu.click_again"] : "";
             controls.text = t["menu.controls"];
-            sensitivityText.text = t.Format("menu.sensitivity", root.Sensitivity.ToString("0.0"));
-            languageText.text = t["menu.language"];
-            saveText.text = t["menu.save"];
-            asideText.text = t["menu.save_set_aside"];
-            if (quitText != null) quitText.text = t["menu.quit"];
             status.text = t[root.SaveStatusKey];
-            save.gameObject.SetActive(!root.SaveProtected);
-            setAside.gameObject.SetActive(root.SaveProtected);
+            // видимые пункты идут подряд сверху вниз
+            var y = 52f;
+            foreach (var e in entries)
+            {
+                var on = e.Visible();
+                e.Rect.gameObject.SetActive(on);
+                if (!on) continue;
+                e.Rect.anchoredPosition = new Vector2(0, y);
+                y -= 52;
+                e.Text.text = t[e.Key == "menu.new_game" && Time.unscaledTime - newGameAsked <= 5 ? "menu.new_game_sure" : e.Key];
+            }
+            var size = GameSettings.Hud / 100f;
+            hudScaler.referenceResolution = new Vector2(1280, 800) / size;
+            // крупные плашки в один ряд с инструментами не помещаются и встают над ними
+            var lift = size > 1 ? 66 : 0;
+            Place(bag, 36 + lift); Place(herd, 60 + lift); Place(crew, 104 + lift);
+            ((RectTransform)toastBox.transform).anchoredPosition = new Vector2(0, size > 1 ? -236 : -194);
+            ((RectTransform)shornBox.transform).anchoredPosition = new Vector2(0, size > 1 ? -176 : -36);
         }
+
+        static void Place(Text stat, float y) { var r = (RectTransform)stat.transform.parent; r.anchoredPosition = new Vector2(r.anchoredPosition.x, y); }
 
         void BuildEventSystem()
         {
@@ -186,25 +210,32 @@ namespace Strigal.UI
             go.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
         }
 
-        void BuildCanvas()
+        Transform MakeCanvas(string name, int order, out CanvasScaler scaler)
         {
-            var canvasGo = new GameObject("Canvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasGo.transform.SetParent(transform, false);
-            canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvasGo.GetComponent<CanvasScaler>();
+            var go = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            go.transform.SetParent(transform, false);
+            go.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            go.GetComponent<Canvas>().sortingOrder = order;
+            scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 800);
             scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            var canvas = canvasGo.transform;
+            return go.transform;
+        }
+
+        void BuildCanvas()
+        {
+            var canvas = MakeCanvas("Canvas", 0, out hudScaler);
+            var over = MakeCanvas("MenuCanvas", 1, out _);
 
             playHud = Rect("PlayHud", canvas, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).gameObject;
             Box("CrosshairEdge", playHud.transform, Center, Vector2.zero, new Vector2(9, 9), new Color(0, 0, 0, 0.45f));
             Box("Crosshair", playHud.transform, Center, Vector2.zero, new Vector2(5, 5), Cream);
             coins = Stat("Coins", new Vector2(0, 1), new Vector2(136, -36), 240);
-            plan = Stat("Plan", new Vector2(1, 1), new Vector2(-206, -50), 380, 68);
+            plan = Stat("Plan", new Vector2(1, 1), new Vector2(-241, -50), 460, 68);
             mail = Stat("Mail", new Vector2(0, 1), new Vector2(136, -80), 240, 36);
             bag = Stat("Bag", new Vector2(0, 0), new Vector2(156, 36), 280);
-            herd = Stat("Herd", new Vector2(1, 0), new Vector2(-166, 46), 300, 68);
+            herd = Stat("Herd", new Vector2(1, 0), new Vector2(-166, 60), 300, 96);
             crew = Stat("Crew", new Vector2(0, 0), new Vector2(246, 104), 460, 62);
             var progress = Box("Shorn", playHud.transform, new Vector2(0.5f, 1), new Vector2(0, -36), new Vector2(320, 40), new Color(0.16f, 0.13f, 0.10f, 0.82f));
             shornBox = progress.gameObject;
@@ -221,7 +252,9 @@ namespace Strigal.UI
             testBox = Box("Test", playHud.transform, new Vector2(0.5f, 1), new Vector2(0, -70), new Vector2(480, 26), Panel);
             testLabel = Label(testBox.transform, 15, TextAnchor.MiddleCenter, new Color(1f, 0.85f, 0.5f));
             (promptBox, prompt) = Bubble("Prompt", new Vector2(0.5f, 0.5f), new Vector2(0, -90), 24);
-            (toastBox, toast) = Bubble("Toast", new Vector2(0.5f, 0f), new Vector2(0, 116), 22);
+            (toastBox, toast) = Bubble("Toast", new Vector2(0.5f, 1), new Vector2(0, -194), 22); // сверху: внизу рука с инструментом
+
+            (hintBox, hint) = Bubble("Hint", new Vector2(0.5f, 1), new Vector2(0, -128), 19);
 
             debugBox = Box("Debug", canvas, new Vector2(0, 1), new Vector2(200, -186), new Vector2(380, 148), Panel).gameObject;
             debug = Label(debugBox.transform, 17, TextAnchor.UpperLeft, Cream);
@@ -229,26 +262,28 @@ namespace Strigal.UI
             debug.rectTransform.offsetMax = new Vector2(-12, -8);
             debugBox.SetActive(false);
 
-            var shade = Rect("Menu", canvas, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var shade = Rect("Menu", over, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             shade.gameObject.AddComponent<Image>().color = Shade;
             menu = shade.gameObject;
             var panel = Box("Panel", menu.transform, Center, Vector2.zero, new Vector2(660, 690), Panel).transform;
             title = Line(panel, 228, 60, 44, Cream);
             play = MakeButton(panel, 148, 380, 64, Accent, 28, out playText, session.RequestPlay);
             lockHint = Line(panel, 98, 28, 18, new Color(1f, 0.78f, 0.45f));
-            sensitivityText = Line(panel, 62, 30, 20, Cream);
-            BuildSlider(panel, 30);
-            MakeButton(panel, -24, 380, 46, Muted, 20, out languageText, root.ToggleLanguage);
-            save = MakeButton(panel, -82, 380, 46, Muted, 20, out saveText, root.Save);
-            setAside = MakeButton(panel, -82, 480, 46, Accent, 20, out asideText, root.SetAsideAndSave);
-            status = Line(panel, -130, 44, 17, Cream);
-            Ui.Button("NewGame", panel, font, new Vector2(-205, -182), new Vector2(200, 46), Muted, 18, NewGame, out newGameText);
-            Ui.Button("Gallery", panel, font, new Vector2(0, -182), new Vector2(190, 46), Muted, 18, story.OpenGallery, out galleryText);
-            Ui.Button("Credits", panel, font, new Vector2(205, -182), new Vector2(200, 46), Muted, 18, story.OpenCredits, out creditsText);
+            void Item(string key, Color color, Func<bool> visible, Action click) =>
+                entries.Add(new Entry { Key = key, Visible = visible, Rect = (RectTransform)Ui.Button(key, panel, font, Vector2.zero, new Vector2(420, 44), color, 20, click, out var text).transform, Text = text });
+            bool Fresh() => !session.Started;
+            Item("menu.save_set_aside", Accent, () => root.SaveProtected, root.SetAsideAndSave);
+            Item("menu.new_game", Muted, () => Fresh() && (root.Farm.Ended || root.Farm.State.FactGrams > 0), NewGame);
+            Item("menu.settings", Muted, () => true, settings.Open);
+            Item("menu.gallery", Muted, Fresh, story.OpenGallery);
+            Item("menu.credits", Muted, Fresh, story.OpenCredits);
+            Item("menu.save", Muted, () => session.Started && !root.SaveProtected, root.Save);
+            Item("menu.main", Muted, () => session.Started, () => { root.Save(); root.Restart(); });
 #if !UNITY_WEBGL
-            MakeButton(panel, -238, 380, 46, Muted, 20, out quitText, () => { root.Save(); Application.Quit(); });
+            Item("menu.quit", Muted, () => true, () => { root.Save(); Application.Quit(); });
 #endif
-            controls = Line(panel, -302, 70, 16, new Color(0.86f, 0.80f, 0.70f));
+            status = Line(panel, -264, 44, 17, Cream);
+            controls = Line(panel, -312, 56, 16, new Color(0.86f, 0.80f, 0.70f));
         }
 
         static readonly Vector2 Center = new Vector2(0.5f, 0.5f);
@@ -301,21 +336,6 @@ namespace Strigal.UI
             button.onClick.AddListener(() => click());
             label = Label(image.transform, size, TextAnchor.MiddleCenter, Cream);
             return button;
-        }
-
-        void BuildSlider(Transform panel, float y)
-        {
-            var bar = Box("Sensitivity", panel, Center, new Vector2(0, y), new Vector2(380, 14), Muted);
-            var area = Rect("Area", bar.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-18, 0));
-            var handle = Box("Handle", area, Center, Vector2.zero, new Vector2(18, 14), Cream);
-            var slider = bar.gameObject.AddComponent<Slider>();
-            slider.navigation = new Navigation { mode = Navigation.Mode.None };
-            slider.targetGraphic = handle;
-            slider.handleRect = handle.rectTransform;
-            slider.minValue = GameRoot.MinSensitivity;
-            slider.maxValue = GameRoot.MaxSensitivity;
-            slider.value = root.Sensitivity;
-            slider.onValueChanged.AddListener(v => { root.SetSensitivity(v); Refresh(); });
         }
     }
 }

@@ -139,6 +139,16 @@ namespace Strigal.EditorTools
             }
             var onTray = Pair("SocksOnTray", RoomAt + new Vector3(0, 0.9f, 2.5f), 60);
             var onBench = Pair("SocksOnBench", new Vector3(4.4f, 0.5f, -11.9f), 160);
+            // «Рядом лежит пёс»: та же модель собаки, поза приготовлена в convert.py
+            Transform Dog(string name, Vector3 at, float yaw)
+            {
+                var p = Group(name, t, at, yaw);
+                Put(Kit("DOG-lie"), "Body", p, new Vector3(0, 0.02f, 0), 0, Vector3.one * 0.25f);
+                p.gameObject.SetActive(false);
+                return p;
+            }
+            var byFence = Dog("DogByFence", new Vector3(-4.7f, 0, -8.2f), 60);
+            var byBench = Dog("DogByBench", new Vector3(4.2f, 0, -10.75f), 150);
             StoryStage.View View(string name, Vector3 from, Vector3 to, bool evening = false, Transform prop = null)
             {
                 var v = Group(name, t, from);
@@ -155,8 +165,8 @@ namespace Strigal.EditorTools
                 View("road", new Vector3(1.6f, 2.1f, -17.5f), new Vector3(-0.4f, 1.2f, -8), true),
                 View("farm", new Vector3(-0.6f, 2.6f, -4), new Vector3(-9, 0.4f, 5)),
                 View("door", new Vector3(7.6f, 1.75f, -8), new Vector3(11.6f, 1.4f, -9.6f)),
-                View("evening", new Vector3(3, 2.4f, -9), new Vector3(-9, 0.6f, 4), true),
-                View("bench", new Vector3(6.2f, 1.7f, -12.4f), new Vector3(1, 0.7f, -6), true),
+                View("evening", new Vector3(-4.1f, 1.35f, -11.5f), new Vector3(-8.1f, -1.3f, -1.2f), true, byFence),
+                View("bench", new Vector3(6.5f, 1.5f, -8.2f), new Vector3(4.1f, 0.35f, -11.8f), true, byBench),
                 View("bench_socks", new Vector3(3.7f, 1.35f, -10.2f), new Vector3(4.5f, 0.6f, -12), true, onBench),
             };
             var eye = Group("StoryEye", t, Vector3.zero).gameObject.AddComponent<Camera>();

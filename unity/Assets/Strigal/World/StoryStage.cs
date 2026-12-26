@@ -12,9 +12,11 @@ namespace Strigal.World
         public Light sun;
         public GameObject interior;
         public View[] views;
+        [Tooltip("Руки и инструмент игрока: в кадрах эпилога их нет")] public Transform hands;
         public Color eveningSun = new Color(1f, 0.62f, 0.32f), eveningSky = new Color(0.98f, 0.72f, 0.50f), eveningAmbient = new Color(0.92f, 0.68f, 0.62f);
 
         bool on, interiorWas;
+        Renderer[] hidden = Array.Empty<Renderer>();
         Color sunColor, fog, sky, equator, earth;
         Quaternion sunTurn;
         Vector3 from;
@@ -30,6 +32,8 @@ namespace Strigal.World
                 interiorWas = interior.activeSelf;
                 sunColor = sun.color; sunTurn = sun.transform.rotation; fog = RenderSettings.fogColor; sky = RenderSettings.ambientSkyColor; equator = RenderSettings.ambientEquatorColor; earth = RenderSettings.ambientGroundColor;
                 interior.SetActive(true);
+                hidden = hands.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToArray();
+                foreach (var r in hidden) r.enabled = false;
                 eye.gameObject.SetActive(true);
             }
             Current = name;
@@ -49,6 +53,7 @@ namespace Strigal.World
             foreach (var x in views) if (x.prop != null) x.prop.SetActive(false);
             sun.color = sunColor; sun.transform.rotation = sunTurn; RenderSettings.fogColor = fog; Ambient(Color.white);
             interior.SetActive(interiorWas);
+            foreach (var r in hidden) if (r != null) r.enabled = true;
             eye.gameObject.SetActive(false);
         }
 

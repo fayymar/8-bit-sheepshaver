@@ -79,7 +79,7 @@ namespace Strigal.EditorTools
         {
             PlayerSettings.companyName = "Strigal";
             PlayerSettings.productName = "Strigal";
-            PlayerSettings.bundleVersion = "0.12.0-m12";
+            PlayerSettings.bundleVersion = "0.13.0-m13";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
@@ -815,6 +815,12 @@ namespace Strigal.EditorTools
             var tale = hud.gameObject.AddComponent<StoryScreen>();
             tale.root = root; tale.session = session; tale.stage = story; tale.font = font;
             hud.story = tale;
+            story.hands = player.head;
+            var options = hud.gameObject.AddComponent<SettingsScreen>();
+            options.root = root; options.font = font; options.sun = RenderSettings.sun;
+            hud.settings = options;
+            var stats = hud.gameObject.AddComponent<StatsScreen>();
+            stats.root = root; stats.session = session; stats.font = font;
 
             var probe = hud.gameObject.AddComponent<SmokeProbe>();
             probe.root = root; probe.session = session; probe.player = player; probe.interactor = interactor; probe.hud = hud; probe.shop = screen; probe.herd = herd; probe.shear = shear; probe.look = look; probe.story = tale; probe.seven = seven;
