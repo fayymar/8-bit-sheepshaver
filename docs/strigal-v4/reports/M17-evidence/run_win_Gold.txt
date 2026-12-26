@@ -1,0 +1,5 @@
+SMOKE_FONT LiberationSans missing=0
+SMOKE_BOT dog_delivery_s=2.1
+SMOKE_BOT gold_sheep_s=28.8 grams=20000 coins=200
+SMOKE_GOLD PASS
+SMOKE_OK frames=2590

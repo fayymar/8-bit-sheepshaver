@@ -1,0 +1,6 @@
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.17.0-m17 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_FONT LiberationSans missing=0
+SMOKE_UI_STATS 675,11 кг | 1 350,22 / 100 000 т | ×2000 | 6329 мон. в минуту | 0,00 кг в минуту | 632,91 кг в минуту | 1 мин 4 с | 0 из 250 | 94 | 14 | 142 | 14 из 16 | 12,48 кг
+SMOKE_UI_STATS 717.05 kg | 1 434.10 / 100 000 t | ×2000 | 6326 coins per minute | 0.00 kg per minute | 632.69 kg per minute | 1 min 8 s | 0 of 250 | 93 | 15 | 142 | 15 of 16 | 15.79 kg
+SMOKE_UI PASS
+SMOKE_OK frames=4292

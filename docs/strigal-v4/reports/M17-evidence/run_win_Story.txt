@@ -1,0 +1,12 @@
+SMOKE_FONT LiberationSans missing=0
+SMOKE_STORY ending=positive ok
+SMOKE_FONT LiberationSans missing=0
+SMOKE_STORY ending=neutral ok
+SMOKE_FONT LiberationSans missing=0
+SMOKE_STORY ending=negative ok
+SMOKE_FONT LiberationSans missing=0
+SMOKE_STORY ending=stay ok
+SMOKE_FONT LiberationSans missing=0
+SMOKE_STORY ending=secret ok
+SMOKE_STORY PASS
+SMOKE_OK frames=5253
