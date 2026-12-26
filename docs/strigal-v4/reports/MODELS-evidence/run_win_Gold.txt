@@ -1,0 +1,3 @@
+SMOKE_BOT dog_delivery_s=0.7
+SMOKE_BOT gold_sheep_s=35.6 grams=20000 coins=200
+SMOKE_GOLD PASS

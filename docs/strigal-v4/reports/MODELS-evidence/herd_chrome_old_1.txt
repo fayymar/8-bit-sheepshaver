@@ -1,0 +1,19 @@
+browser=chrome mode=headed
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_HERD sheep=5 view=gate fps=59.97 frame_p50=17.00 frame_p99=17.00 frame_max=17.00 main_ms=2.00 gc=1 near=5 far=0 unity_mb=44 managed_mb=6 size=1280x713
+SMOKE_HERD sheep=5 view=middle fps=58.82 frame_p50=17.00 frame_p99=17.00 frame_max=141.00 main_ms=1.57 gc=1 near=5 far=0 unity_mb=44 managed_mb=6 size=1280x713
+SMOKE_HERD sheep=5 view=corner fps=59.97 frame_p50=17.00 frame_p99=17.00 frame_max=17.00 main_ms=1.91 gc=1 near=5 far=0 unity_mb=44 managed_mb=6 size=1280x713
+SMOKE_HERD sheep=5 view=away fps=59.97 frame_p50=17.00 frame_p99=17.00 frame_max=27.00 main_ms=2.13 gc=1 near=5 far=0 unity_mb=44 managed_mb=6 size=1280x713
+BROWSER_MEMORY sheep=5 working_set_mb=802
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_HERD sheep=60 view=gate fps=59.96 frame_p50=17.00 frame_p99=17.00 frame_max=17.00 main_ms=3.99 gc=1 near=24 far=36 unity_mb=53 managed_mb=10 size=1280x713
+SMOKE_HERD sheep=60 view=middle fps=59.97 frame_p50=17.00 frame_p99=17.00 frame_max=31.00 main_ms=2.67 gc=1 near=24 far=36 unity_mb=53 managed_mb=10 size=1280x713
+SMOKE_HERD sheep=60 view=corner fps=59.97 frame_p50=17.00 frame_p99=19.00 frame_max=24.00 main_ms=4.58 gc=1 near=24 far=36 unity_mb=53 managed_mb=10 size=1280x713
+SMOKE_HERD sheep=60 view=away fps=59.97 frame_p50=17.00 frame_p99=20.00 frame_max=29.00 main_ms=2.94 gc=1 near=24 far=36 unity_mb=53 managed_mb=10 size=1280x713
+BROWSER_MEMORY sheep=60 working_set_mb=825
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_HERD sheep=250 view=gate fps=59.96 frame_p50=17.00 frame_p99=17.00 frame_max=17.00 main_ms=3.18 gc=1 near=24 far=226 unity_mb=53 managed_mb=10 size=1280x713
+SMOKE_HERD sheep=250 view=middle fps=59.97 frame_p50=17.00 frame_p99=17.00 frame_max=18.00 main_ms=2.37 gc=1 near=24 far=226 unity_mb=53 managed_mb=10 size=1280x713
+SMOKE_HERD sheep=250 view=corner fps=59.95 frame_p50=17.00 frame_p99=17.00 frame_max=17.00 main_ms=4.07 gc=1 near=24 far=226 unity_mb=53 managed_mb=10 size=1280x713
+SMOKE_HERD sheep=250 view=away fps=59.98 frame_p50=17.00 frame_p99=17.00 frame_max=19.00 main_ms=2.76 gc=2 near=24 far=226 unity_mb=53 managed_mb=10 size=1280x713
+BROWSER_MEMORY sheep=250 working_set_mb=852

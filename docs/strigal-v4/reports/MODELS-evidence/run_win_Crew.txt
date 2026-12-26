@@ -1,0 +1,9 @@
+SMOKE_CREW sec=15 sheep_per_min=0 grams_per_min=0 limit=Feed fact=0 coins=0 cargo=3255
+SMOKE_CREW sec=30 sheep_per_min=1 grams_per_min=0 limit=Feed fact=0 coins=0 cargo=11052
+SMOKE_CREW sec=45 sheep_per_min=6 grams_per_min=0 limit=Shearing fact=0 coins=0 cargo=17425
+SMOKE_CREW sec=60 sheep_per_min=10 grams_per_min=0 limit=Shearing fact=0 coins=0 cargo=25339
+SMOKE_CREW sec=75 sheep_per_min=12 grams_per_min=20300 limit=Shearing fact=20300 coins=203 cargo=11098
+SMOKE_CREW sec=90 sheep_per_min=10 grams_per_min=25438 limit=Shearing fact=25438 coins=254 cargo=13901
+SMOKE_CREW sec=105 sheep_per_min=16 grams_per_min=30654 limit=Shearing fact=30654 coins=306 cargo=15367
+SMOKE_CREW sec=120 sheep_per_min=10 grams_per_min=10354 limit=Shearing fact=30654 coins=306 cargo=22626
+SMOKE_CREW PASS

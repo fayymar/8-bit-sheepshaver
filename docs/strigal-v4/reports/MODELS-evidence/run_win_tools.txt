@@ -1,0 +1,16 @@
+﻿SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.10.1-models api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_FONT LiberationSans missing=0
+SMOKE_BOT tool1=shears_spring upgrades=none sheep_s=45.9
+SMOKE_BOT tool2=clipper_mechanical upgrades=none sheep_s=29.7
+SMOKE_BOT tool3=clipper_electric upgrades=none sheep_s=19.8
+SMOKE_BOT tool4=clipper_pro upgrades=none sheep_s=13.1
+SMOKE_BOT tool5=clipper_industrial upgrades=none sheep_s=9.4
+SMOKE_BOT tool6=shearing_system upgrades=none sheep_s=5.9
+SMOKE_BOT tool1=shears_spring upgrades=max sheep_s=25.7
+SMOKE_BOT tool2=clipper_mechanical upgrades=max sheep_s=16.6
+SMOKE_BOT tool3=clipper_electric upgrades=max sheep_s=11.2
+SMOKE_BOT tool4=clipper_pro upgrades=max sheep_s=8.6
+SMOKE_BOT tool5=clipper_industrial upgrades=max sheep_s=5.0
+SMOKE_BOT tool6=shearing_system upgrades=max sheep_s=3.0
+SMOKE_TOOLS PASS
+SMOKE_OK frames=4660
