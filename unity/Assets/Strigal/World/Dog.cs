@@ -22,14 +22,21 @@ namespace Strigal.World
         public Routes routes;
         public ShearingTable goldTable;
         public Transform model, tail;
+        [Tooltip("Движения модели: Idle, Idle_2, Walk, Gallop, Eating")] public Animation body;
         public Collider touch;
 
         List<Vector3> path = new List<Vector3>();
         SheepAgent found;
-        float job, rest, reroute, petted = 10, walked;
+        float job, rest, reroute, petted = 10;
         AudioSource sound;
         AudioClip bark;
         SheepState step;
+        string clip = "";
+        float wag;
+        public string Clip => clip;
+
+        /// <summary>Хвост поверх движения из модели.</summary>
+        void LateUpdate() { if (model.gameObject.activeSelf && session.Running) tail.Rotate(Vector3.up, wag, Space.World); }
 
         public bool Leading => root.Farm.DogSheep != null;
         public bool IsMoving => path.Count > 0;
@@ -88,8 +95,11 @@ namespace Strigal.World
             if (Leading && root.Farm.DogSheep.State == SheepState.InTransit && SheepAgent.Flat(herd.Of(root.Farm.DogSheep).Position, transform.position) > 3.5f) speed = 0;
             Walk(speed * dt, dt);
             var happy = petted < 2;
-            tail.localRotation = Quaternion.Euler(-35, Mathf.Sin(Time.time * (happy ? 28 : 9)) * (happy ? 40 : 18), 0);
-            model.localPosition = Vector3.up * (happy ? Mathf.Abs(Mathf.Sin(petted * 9)) * 0.12f : IsMoving ? Mathf.Abs(Mathf.Sin(walked * 4)) * 0.05f : 0);
+            wag = Mathf.Sin(Time.time * (happy ? 26 : 8)) * (happy ? 34 : 12);
+            model.localPosition = Vector3.up * (happy ? Mathf.Abs(Mathf.Sin(petted * 9)) * 0.1f : 0);
+            var move = happy ? "Idle_2" : !IsMoving || speed <= 0 ? "Idle" : speed > 3.6f ? "Gallop" : "Walk";
+            if (move != clip) { clip = move; body.CrossFade(move, 0.18f); }
+            body[clip].speed = clip == "Walk" ? speed / 1.6f : clip == "Gallop" ? speed / 5.5f : 1;
         }
 
         void Think(float dt)
@@ -175,7 +185,6 @@ namespace Strigal.World
                 var step = Mathf.Min(left, d.magnitude);
                 transform.position += d.normalized * step;
                 transform.position = new Vector3(transform.position.x, 0, transform.position.z);
-                walked += step;
                 left -= step;
                 if (step >= d.magnitude - 1e-4f) path.RemoveAt(0);
                 else break;

@@ -7,8 +7,17 @@ namespace Strigal.World
     public sealed class IntakeCounter : Station
     {
         public GameRoot root;
+        public UnityEngine.Transform marker;
         public override string PromptKey => Key(root.Data.BagGrams > 0 ? "deliver" : "prompt");
         public override object[] PromptArgs => new object[] { new Grams(root.Data.BagGrams) };
+
+        /// <summary>Стрелка над прилавком: есть что сдавать.</summary>
+        void Update()
+        {
+            var on = root.Data.BagGrams > 0;
+            if (marker.gameObject.activeSelf != on) marker.gameObject.SetActive(on);
+            if (on) marker.localPosition = new UnityEngine.Vector3(0, 1.8f + UnityEngine.Mathf.Sin(UnityEngine.Time.time * 3) * 0.1f, -0.1f);
+        }
 
         public override string Use(PlayerController player)
         {

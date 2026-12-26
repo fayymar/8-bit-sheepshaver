@@ -10,3 +10,16 @@
 
 Использовано по CC0 1.0 (указание добровольное):
 - «shearing stand (Farm Animals and Barnyard)», 3DAssets.dev — https://3dassets.dev/assets/farm-livestock-and-barnyard-shearing-stand-5a988848
+- «Open Barn», Quaternius — https://poly.pizza/m/ZIdWHxYsUv
+- «General Store», Grab3D — https://grab3d.com/models/buildings/general-store/
+- «Bag», Quaternius — https://poly.pizza/m/VRfAODZ0Xk
+- «Shiba Inu», Quaternius — https://poly.pizza/m/y4wdQpg767
+- «Birch Tree» (лёгкий вариант), Grab3D — https://grab3d.com/models/nature/birch-tree/
+- «Oak Tree» (лёгкий вариант), Grab3D — https://grab3d.com/models/nature/oak-tree/
+- «Wooden Fence», Grab3D — https://grab3d.com/models/props/wooden-fence/
+- «Farm Gate», Grab3D — https://grab3d.com/models/props/farm-gate/
+- «Harvest Hearth Cross Braced Field Gate», 3DAssets.dev — https://3dassets.dev/assets/harvest-hearth-cross-braced-field-gate
+- «Arrow Sign», Quaternius — https://poly.pizza/m/dwmvPHHCdq
+- «Signpost», Kenney — https://poly.pizza/m/3U2lj1gpeH
+- «Sign», Quaternius — https://poly.pizza/m/4MSsNFk5fc
+- «Grassy Cobblestone», Dario Barresi, Poly Haven — https://polyhaven.com/a/grassy_cobblestone

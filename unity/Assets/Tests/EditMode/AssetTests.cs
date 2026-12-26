@@ -54,6 +54,27 @@ namespace Strigal.Tests.EditMode
             Assert.Greater(Generated("Sheep_head").bounds.max.z, coat.bounds.max.z + 0.1f, "the face looks forward out of the wool");
         }
 
+        /// <summary>MODELS-M11: каждый файл есть, лёгкий и на своём материале, а авторы и лицензии названы в сборке.</summary>
+        [Test] public void Models11_AreLightAndCredited()
+        {
+            foreach (var (file, most) in new[] { ("INTAKE-01", 1700), ("SHOP-01", 9000), ("WOOL-01", 310), ("TREE-birch", 3000), ("TREE-oak", 1700), ("PEN-C-fence", 430), ("PEN-C-gate", 1200), ("GATE-01_leaf", 250), ("GATE-01_posts", 100), ("SIGN-arrow", 120), ("SIGN-post", 90), ("SIGN-plate", 300) })
+            {
+                var mesh = Generated("Kit_" + file);
+                Assert.IsNotNull(mesh, file);
+                Assert.That(mesh.triangles.Length / 3, Is.InRange(10, most), file);
+            }
+            var clips = System.Linq.Enumerable.OfType<AnimationClip>(AssetDatabase.LoadAllAssetsAtPath("Assets/Strigal/Art/M11/DOG-01.fbx"));
+            foreach (var name in new[] { "Idle", "Idle_2", "Walk", "Gallop" }) Assert.IsTrue(System.Linq.Enumerable.Any(clips, c => c.name == name && c.legacy && c.length > 0.2f), name);
+            var notice = System.IO.File.ReadAllText("Assets/StreamingAssets/CREDITS.txt");
+            foreach (var words in new[] { "Open Barn", "General Store", "Shiba Inu", "Quaternius", "Grab3D", "Kenney", "Harvest Hearth", "Dario Barresi", "CC0 1.0" }) StringAssert.Contains(words, notice);
+        }
+
+        /// <summary>Вид фермы растёт с планами и не выходит за шесть.</summary>
+        [Test] public void FarmLook_StageFollowsPlans()
+        {
+            for (var plans = 0; plans <= 6; plans++) Assert.AreEqual(Mathf.Min(plans, 5), Strigal.World.FarmLook.StageFor(plans));
+        }
+
         /// <summary>CC BY 4.0: автор, ссылка, лицензия и изменения обязаны быть в файле, который входит в обе сборки.</summary>
         [Test] public void AttributionShipsWithTheGame()
         {

@@ -16,6 +16,8 @@ namespace Strigal.World
         const float UnderSkin = 0.006f;
 
         [Tooltip("Шуба: у каждого треугольника свои вершины")] public Mesh coat;
+        [Tooltip("Шуба «пушистее»: сначала вершины обычной шубы, за ними завитки")] public Mesh curly;
+        [Tooltip("Куда уходит каждая вершина «пушистой» шубы под кожу")] public Mesh curlySkin;
         [Tooltip("Тело: те же вершины в том же порядке")] public Mesh skin;
         [Tooltip("Координаты правил среза: туловище модели, растянутое до Fleece.Radii")] public Transform rules;
 
@@ -27,8 +29,8 @@ namespace Strigal.World
             /// <summary>Треугольники, которых касается сегмент.</summary>
             public int[][] Faces;
         }
-        static Layout layout;
-        static Mesh laidOut;
+        static readonly Dictionary<Mesh, Layout> layouts = new Dictionary<Mesh, Layout>();
+        Layout layout;
 
         Vector3[] vertices, normals;
         Mesh mesh;
@@ -53,9 +55,10 @@ namespace Strigal.World
             return best;
         }
 
-        Layout Lay()
+        /// <summary>Участки среза всегда берутся по обычной шубе, поэтому у обоих видов они одни и те же.</summary>
+        Layout Lay(Mesh look, Mesh under)
         {
-            Vector3[] outer = coat.vertices, inner = skin.vertices, flat = coat.normals, skinNormals = skin.normals;
+            Vector3[] plain = coat.vertices, outer = look.vertices, inner = under.vertices, flat = look.normals, skinNormals = skin.normals;
             var l = new Layout { Outer = outer, Hidden = new Vector3[outer.Length], Normals = flat, Segment = new int[outer.Length], Faces = new int[SheepRecord.WoolSegments][] };
             var known = new Dictionary<Vector3, int>();
             var faces = new HashSet<int>[l.Faces.Length];
@@ -63,8 +66,9 @@ namespace Strigal.World
             for (var i = 0; i < outer.Length; i++)
             {
                 var into = inner[i] - outer[i];
-                l.Hidden[i] = inner[i] + (into.sqrMagnitude > 1e-10f ? into.normalized * Mathf.Min(UnderSkin, into.magnitude * 0.4f) : -skinNormals[i] * UnderSkin);
-                if (!known.TryGetValue(outer[i], out var s)) known.Add(outer[i], s = SegmentAt(rules.InverseTransformPoint(transform.TransformPoint(outer[i]))));
+                l.Hidden[i] = inner[i] + (into.sqrMagnitude > 1e-10f ? into.normalized * Mathf.Min(UnderSkin, into.magnitude * 0.4f) : i < plain.Length ? -skinNormals[i] * UnderSkin : Vector3.zero);
+                var at = i < plain.Length ? plain[i] : inner[i];
+                if (!known.TryGetValue(at, out var s)) known.Add(at, s = SegmentAt(rules.InverseTransformPoint(transform.TransformPoint(at))));
                 l.Segment[i] = s;
                 faces[s].Add(i / 3);
             }
@@ -74,14 +78,29 @@ namespace Strigal.World
 
         void Awake()
         {
-            if (laidOut != coat || layout == null) { layout = Lay(); laidOut = coat; }
-            vertices = (Vector3[])layout.Outer.Clone();
-            normals = (Vector3[])layout.Normals.Clone();
-            for (var i = 0; i < shown.Length; i++) shown[i] = Steps;
             mesh = Instantiate(coat);
             mesh.name = "Fleece";
             mesh.MarkDynamic();
             GetComponent<MeshFilter>().sharedMesh = mesh;
+            Wear(false);
+        }
+
+        public bool Curly { get; private set; }
+
+        /// <summary>Обычная шуба или «пушистее». Это только вид: шерсть на участках не меняется.</summary>
+        public void Wear(bool curlyLook)
+        {
+            if (layout != null && Curly == curlyLook) return;
+            Curly = curlyLook;
+            var look = curlyLook ? curly : coat;
+            if (!layouts.TryGetValue(look, out layout)) layouts.Add(look, layout = Lay(look, curlyLook ? curlySkin : skin));
+            vertices = (Vector3[])layout.Outer.Clone();
+            normals = (Vector3[])layout.Normals.Clone();
+            for (var i = 0; i < shown.Length; i++) shown[i] = Steps;
+            mesh.Clear();
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetTriangles(look.triangles, 0);
         }
 
         void OnDestroy() => Destroy(mesh);

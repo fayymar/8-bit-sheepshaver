@@ -14,6 +14,7 @@ namespace Strigal.World
         [Tooltip("Туловище, голова и ноги: подмеши по материалам")] public Mesh body;
         public Material[] bodyMaterials;
         [Tooltip("Руно вокруг центра туловища")] public Mesh wool;
+        [Tooltip("Руно «пушистее»")] public Mesh curly;
         public Material woolMaterial, goldMaterial;
         public float woolHeight = 0.607f;
         [Tooltip("Размер шубы, когда шерсти почти нет: чуть больше тела")] public Vector3 thinWool = new Vector3(0.84f, 0.89f, 0.95f);
@@ -21,6 +22,7 @@ namespace Strigal.World
         readonly List<Matrix4x4> bodies = new List<Matrix4x4>(), fleeces = new List<Matrix4x4>(), golden = new List<Matrix4x4>();
         float refreshed = float.NegativeInfinity;
 
+        Mesh Wool => herd.root.CurlyWool ? curly : wool;
         public int Drawn => bodies.Count;
         /// <summary>Состав ближних и дальних изменился.</summary>
         public void MarkDirty() => refreshed = float.NegativeInfinity;
@@ -34,8 +36,8 @@ namespace Strigal.World
                 for (var i = 0; i < bodyMaterials.Length; i++) Graphics.RenderMeshInstanced(Params(bodyMaterials[i]), body, i, bodies, n, from);
             }
             for (var from = 0; from < fleeces.Count; from += Batch)
-                Graphics.RenderMeshInstanced(Params(woolMaterial), wool, 0, fleeces, Mathf.Min(Batch, fleeces.Count - from), from);
-            if (golden.Count > 0) Graphics.RenderMeshInstanced(Params(goldMaterial), wool, 0, golden);
+                Graphics.RenderMeshInstanced(Params(woolMaterial), Wool, 0, fleeces, Mathf.Min(Batch, fleeces.Count - from), from);
+            if (golden.Count > 0) Graphics.RenderMeshInstanced(Params(goldMaterial), Wool, 0, golden);
         }
 
         static RenderParams Params(Material m) => new RenderParams(m)

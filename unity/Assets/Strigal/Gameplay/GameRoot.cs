@@ -11,7 +11,7 @@ namespace Strigal.Gameplay
     [DefaultExecutionOrder(-100)]
     public sealed class GameRoot : MonoBehaviour
     {
-        const string LanguageKey = "strigal.language", SensitivityKey = "strigal.sensitivity";
+        const string LanguageKey = "strigal.language", SensitivityKey = "strigal.sensitivity", CurlyKey = "strigal.curly";
         public const float MinSensitivity = 0.2f, MaxSensitivity = 3f;
 
         /// <summary>Папка сейва для тестов; null — обычная.</summary>
@@ -43,7 +43,10 @@ namespace Strigal.Gameplay
             [UpgradeIds.Sheep] = 245, [UpgradeIds.Pen] = 6, [UpgradeIds.Pasture] = 5, [UpgradeIds.Containers] = 3,
             [UpgradeIds.AutoStations] = 16, [UpgradeIds.AutoSpeed] = 4, [UpgradeIds.FeedConveyor] = 4, [UpgradeIds.WoolConveyor] = 3,
         };
-        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest || PlansTest;
+        /// <summary>Проверка шести видов фермы: планы и покупки по видам выставляет проверка. Аргумент -strigalLook или ?look=1.</summary>
+        public static bool? LookTestOverride;
+        public bool LookTest { get; private set; }
+        public bool Sandbox => ToolTest || HerdTest > 0 || GoldTest || CrewTest || PlansTest || LookTest;
 
         public EventBus Bus { get; private set; }
         public Localizer Text { get; private set; }
@@ -63,6 +66,7 @@ namespace Strigal.Gameplay
             Bus = new EventBus();
             Text = new Localizer(lang => Resources.Load<TextAsset>("Localization/" + lang).text, PlayerPrefs.GetString(LanguageKey, "ru"));
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(SensitivityKey, 1f), MinSensitivity, MaxSensitivity);
+            CurlyWool = PlayerPrefs.GetInt(CurlyKey, 0) == 1 || Asked("-strigalCurly", "curly=1");
             ToolTest = ToolTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalTools") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("tools=1")));
             GoldTest = GoldTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalGold") >= 0
@@ -76,13 +80,47 @@ namespace Strigal.Gameplay
             }
             PlansTest = PlansTestOverride ?? (Array.IndexOf(Environment.GetCommandLineArgs(), "-strigalPlans") >= 0
                 || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains("plans=1")));
+            LookTest = LookTestOverride ?? Asked("-strigalLook", "look=1");
             HerdTest = HerdTestOverride ?? HerdArgument();
             saves = new SaveService(SaveDirectoryOverride ?? Application.persistentDataPath);
-            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else if (PlansTest) { Data = new SaveData(); SetStatus("save.test"); } else Load();
+            if (ToolTest) StartToolTest(); else if (HerdTest > 0) StartHerdTest(); else if (GoldTest) StartGoldTest(); else if (CrewTest) StartCrewTest(); else if (PlansTest || LookTest) { Data = new SaveData(); SetStatus("save.test"); } else Load();
             Farm = new Farm(Data, BalanceConfig.Parse(Resources.Load<TextAsset>("balance").text, ToolTest));
             if (HerdTest > 0) MixHerd();
             if (GoldTest) { Data.Sheep[1].Golden = Data.Sheep[3].Golden = true; Data.GoldenSeen = 2; }
             Bus.Subscribe<StationUsed>(e => { if (StationIds.All.Contains(e.StationId) && Data.StationsUsed.Add(e.StationId)) Save(); });
+        }
+
+        static bool Asked(string argument, string query) => Array.IndexOf(Environment.GetCommandLineArgs(), argument) >= 0
+            || (Application.platform == RuntimePlatform.WebGLPlayer && Application.absoluteURL.Contains(query));
+
+        /// <summary>Покупки, с которыми обычно приходят к плану с этим номером (с нуля): только для проверок и снимков.</summary>
+        public static System.Collections.Generic.Dictionary<string, long> LookUpgrades(int stage)
+        {
+            var u = new System.Collections.Generic.Dictionary<string, long>();
+            void Set(string id, params long[] byStage) { if (byStage[stage] > 0) u[id] = byStage[stage]; }
+            Set(UpgradeIds.Pen, 0, 1, 2, 3, 4, 6);
+            Set(UpgradeIds.Sheep, 0, 12, 30, 60, 100, 200);
+            Set(UpgradeIds.Pasture, 0, 1, 2, 3, 4, 5);
+            Set(UpgradeIds.TableLight, 0, 1, 1, 1, 1, 1);
+            Set(UpgradeIds.Dog, 0, 1, 1, 1, 1, 1);
+            Set(UpgradeIds.Apprentices, 0, 0, 2, 4, 6, 6);
+            Set(UpgradeIds.Drovers, 0, 0, 1, 2, 3, 4);
+            Set(UpgradeIds.Loaders, 0, 0, 1, 2, 3, 3);
+            Set(UpgradeIds.AutoStations, 0, 0, 0, 0, 6, 16);
+            Set(UpgradeIds.FeedConveyor, 0, 0, 0, 0, 1, 4);
+            Set(UpgradeIds.WoolConveyor, 0, 0, 0, 0, 1, 3);
+            return u;
+        }
+
+        /// <summary>Только в проверке вида: перейти к виду фермы, будто столько планов уже закрыто.</summary>
+        public void ShowStage(int stage)
+        {
+            if (!LookTest) throw new InvalidOperationException("look test only");
+            Data.PlansCompleted = stage;
+            foreach (var x in LookUpgrades(stage)) Data.Upgrades[x.Key] = x.Key == UpgradeIds.Sheep ? x.Value - 1 : x.Value;
+            // последняя овца покупается по-настоящему: вместе с ней приходит всё стадо
+            Data.Coins += 1_000_000;
+            if (Data.Upgrades.ContainsKey(UpgradeIds.Sheep)) Farm.TryBuy(UpgradeIds.Sheep);
         }
 
         void StartToolTest()
@@ -197,6 +235,14 @@ namespace Strigal.Gameplay
         }
 
         void SetStatus(string key) { SaveStatusKey = key; Bus.Publish(new SaveStateChanged()); }
+
+        /// <summary>Вид шерсти: обычный или «пушистее». Временный выбор до решения владельца, на правила не влияет.</summary>
+        public bool CurlyWool { get; private set; }
+        public void SetCurlyWool(bool on)
+        {
+            CurlyWool = on;
+            PlayerPrefs.SetInt(CurlyKey, on ? 1 : 0);
+        }
 
         public void ToggleLanguage()
         {

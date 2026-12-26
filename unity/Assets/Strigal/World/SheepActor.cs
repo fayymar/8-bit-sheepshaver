@@ -49,6 +49,7 @@ namespace Strigal.World
         public void Refresh()
         {
             transform.SetPositionAndRotation(Agent.Position, Agent.Rotation);
+            fleece.Wear(herd.root.CurlyWool);
             fleece.Show(Record.Wool, herd.root.Farm.GrowthPermille(Record) / 1000f);
             var material = Record.Golden ? goldWool : wool;
             if (woolParts[0].sharedMaterial != material) foreach (var p in woolParts) p.sharedMaterial = material;

@@ -64,6 +64,23 @@ namespace Strigal.EditorTools
             return Build("Octahedron", t);
         }
 
+        /// <summary>Двадцатигранник диаметра 1.</summary>
+        public static Mesh Icosahedron()
+        {
+            var g = (1 + Mathf.Sqrt(5)) / 2;
+            var p = new List<Vector3>();
+            foreach (var x in new[] { -1f, 1f }) foreach (var y in new[] { -g, g }) { p.Add(new Vector3(0, x, y)); p.Add(new Vector3(x, y, 0)); p.Add(new Vector3(y, 0, x)); }
+            var t = new List<Vector3>();
+            for (var i = 0; i < 12; i++) for (var j = i + 1; j < 12; j++) for (var k = j + 1; k < 12; k++)
+            {
+                Vector3 a = p[i], b = p[j], c = p[k];
+                if (Vector3.Distance(a, b) > 2.1f || Vector3.Distance(b, c) > 2.1f || Vector3.Distance(c, a) > 2.1f) continue;
+                t.AddRange(Vector3.Dot(Vector3.Cross(b - a, c - a), a + b + c) > 0 ? new[] { a, b, c } : new[] { a, c, b });
+            }
+            var half = 0.5f / p[0].magnitude;
+            return Build("Icosahedron", t.ConvertAll(q => q * half));
+        }
+
         static Mesh Build(string name, List<Vector3> triangles)
         {
             var index = new int[triangles.Count];

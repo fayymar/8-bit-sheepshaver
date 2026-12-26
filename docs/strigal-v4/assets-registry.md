@@ -61,3 +61,25 @@
 | path | `art-src/SHEEP-01/`, `unity/Assets/Strigal/Art/SHEEP-01/SHEEP-01.fbx` (SHA-256 `6b63ee4650524c369a165bf492d95fe78493a348fa88b1a73939b8983c46aa08`) | `art-src/PEN-01-B/`, `unity/Assets/Strigal/Art/PEN-01-B/` (FBX SHA-256 `f72f346d2056998a9fb2006b4bea13e03296fb93e9f4c9b422c4644cd4811aed`) |
 | importSettings | bakeAxisConversion, чтение сетки включено, без анимации, камер и света; материалы назначает `FarmBuilder` | так же |
 | дата проверки | 2026-12-26 | 2026-12-26 |
+
+## Вид фермы (добавлены 2026-12-26)
+
+Все позиции: лицензия CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/, проверена на странице 2026-12-26; requiredCredits — нет, но авторы названы добровольно в титрах и `StreamingAssets/CREDITS.txt`. Хеши исходников и команда пересборки — `art-src/MODELS-M11/SOURCE.md`. Путь в игре — `unity/Assets/Strigal/Art/M11/`; importSettings: bakeAxisConversion, без камер и света, у собаки включены движения (Legacy).
+
+| id | assetName, author | sourceURL | changes |
+|---|---|---|---|
+| INTAKE-01 | «Open Barn», Quaternius | https://poly.pizza/m/ZIdWHxYsUv | перекрашен в бирюзу АК45, общая палитра, сжат по глубине |
+| SHOP-01 | «General Store», Grab3D | https://grab3d.com/models/buildings/general-store/ | 37 266 → 8 955 треугольников, текстуры 2048 → 512, масштаб 0,5 |
+| WOOL-01 | «Bag», Quaternius | https://poly.pizza/m/VRfAODZ0Xk | масштаб, общая палитра |
+| DOG-01 | «Shiba Inu», Quaternius | https://poly.pizza/m/y4wdQpg767 | масштаб 0,25, общая палитра; из 12 движений взяты Idle, Idle_2, Walk, Gallop и Eating |
+| TREE-birch | «Birch Tree» (лёгкий вариант), Grab3D | https://grab3d.com/models/nature/birch-tree/ | 11 456 → 2 997 треугольников, текстура 512 |
+| TREE-oak | «Oak Tree» (лёгкий вариант), Grab3D | https://grab3d.com/models/nature/oak-tree/ | 10 489 → 1 600 треугольников, текстура 512 |
+| PEN-C-fence | «Wooden Fence», Grab3D | https://grab3d.com/models/props/wooden-fence/ | 2 144 → 410 треугольников, текстура 512 |
+| PEN-C-gate | «Farm Gate», Grab3D | https://grab3d.com/models/props/farm-gate/ | 4 292 → 1 144 треугольника, текстуры 512 |
+| GATE-01 | «Harvest Hearth Cross Braced Field Gate», 3DAssets.dev | https://3dassets.dev/assets/harvest-hearth-cross-braced-field-gate | столбы отделены от створки, створка подогнана под проём |
+| SIGN-arrow | «Arrow Sign», Quaternius | https://poly.pizza/m/dwmvPHHCdq | масштаб, надпись из игры |
+| SIGN-post | «Signpost», Kenney | https://poly.pizza/m/3U2lj1gpeH | масштаб |
+| SIGN-plate | «Sign», Quaternius | https://poly.pizza/m/4MSsNFk5fc | масштаб |
+| GROUND-cobblestone | «Grassy Cobblestone», Dario Barresi, Poly Haven | https://polyhaven.com/a/grassy_cobblestone | взята только карта цвета 1k, осветлена под палитру двора, 512 точек |
+
+Собственные построения кода (силосы, цистерна, завод, фонари, клумбы, сено, статуя) сторонних прав не имеют. Их расстановка временная.

@@ -1,5 +1,5 @@
 // Собственные проверки Web-сборки: node web_herd.js <webDir> <outDir> [chrome|edge] [headed|headless] 5 60 250 gold crew auto plans
-// Число — нагрузка стада: игра с ?smoke=1&herd=N сама обходит четыре вида и пишет SMOKE_HERD; gold, crew и auto — золото с собакой, работники и автоцех, итог SMOKE_GOLD и SMOKE_CREW.
+// Число — нагрузка стада: игра с ?smoke=1&herd=N сама обходит четыре вида и пишет SMOKE_HERD; gold, crew, auto, plans, look — золото с собакой, работники, автоцех, планы и шесть видов фермы, итог SMOKE_GOLD, SMOKE_CREW и так далее.
 // Скрипт собирает строки и снимок. Окно держит кадр не чаще частоты экрана,
 // поэтому запас виден по main_ms, а не по fps.
 const { spawn, execFileSync } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');

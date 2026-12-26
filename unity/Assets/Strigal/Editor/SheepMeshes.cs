@@ -84,6 +84,51 @@ namespace Strigal.EditorTools
             return Math.Abs(sum) > 2 * Math.PI;
         }
 
+        /// <summary>
+        /// Шуба «пушистее»: та же шуба чуть толще и сверху завитки. Первые вершины — обычная шуба в том же порядке, дальше завитки;
+        /// под кожей каждый завиток сходится в одну точку, по ней же он приписан к участку среза. Правила среза прежние.
+        /// У морды и у краёв штанин завитки мельче, чтобы не закрыть глаза и ноги.
+        /// </summary>
+        public static (Mesh Outer, Mesh Inner) Curly(Mesh coat, Mesh skin, string name, float spacing, float radius, bool simple)
+        {
+            Vector3[] v = coat.vertices, n = coat.normals, inner = skin.vertices;
+            var smooth = new Dictionary<Vector3Int, Vector3>();
+            Vector3Int Key(Vector3 p) => Vector3Int.RoundToInt(p * 10000);
+            for (var i = 0; i < v.Length; i++) { smooth.TryGetValue(Key(v[i]), out var sum); smooth[Key(v[i])] = sum + n[i]; }
+            float Open(Vector3 p) => Mathf.Lerp(1, 0.15f, Mathf.InverseLerp(0.42f, 0.56f, p.z)) * Mathf.Lerp(1, 0.3f, Mathf.InverseLerp(-0.22f, -0.35f, p.y));
+            var outer = v.Select(p => p + smooth[Key(p)].normalized * (0.018f * Open(p))).ToList();
+            var hidden = inner.ToList();
+            var ball = (simple ? LowPolyMeshes.Octahedron() : LowPolyMeshes.Icosahedron()).vertices;
+            var random = new System.Random(45);
+            var anchors = new List<Vector3>();
+            // точки по всей шубе с вероятностью по площади, не ближе spacing друг к другу
+            var area = new float[v.Length / 3];
+            var total = 0f;
+            for (var i = 0; i < area.Length; i++) area[i] = total += Vector3.Cross(v[i * 3 + 1] - v[i * 3], v[i * 3 + 2] - v[i * 3]).magnitude;
+            for (var tries = 0; tries < 9000; tries++)
+            {
+                var f = Array.BinarySearch(area, (float)random.NextDouble() * total);
+                f = Mathf.Min(f < 0 ? ~f : f, area.Length - 1) * 3;
+                float a = (float)random.NextDouble(), b = (float)random.NextDouble();
+                if (a + b > 1) { a = 1 - a; b = 1 - b; }
+                Vector3 On(Vector3[] m) => m[f] + (m[f + 1] - m[f]) * a + (m[f + 2] - m[f]) * b;
+                var p = On(v);
+                var open = Open(p);
+                if (open < 0.2f || anchors.Any(q => (q - p).sqrMagnitude < spacing * spacing * open * open)) continue;
+                anchors.Add(p);
+                var turn = Quaternion.LookRotation(n[f]) * Quaternion.Euler(0, 0, (float)random.NextDouble() * 360);
+                var size = 2 * radius * open * (0.85f + 0.3f * (float)random.NextDouble());
+                var under = On(inner) - n[f] * 0.004f;
+                foreach (var x in ball)
+                {
+                    outer.Add(p + n[f] * (0.012f * open) + turn * Vector3.Scale(x, new Vector3(size, size, size * 0.8f)));
+                    hidden.Add(under);
+                }
+            }
+            Debug.Log("CURLY " + name + " curls=" + anchors.Count + " vertices=" + outer.Count);
+            return (Flat(name, outer), Flat(name + "_skin", hidden));
+        }
+
         /// <summary>Тело под шубой: те же вершины в том же порядке, сдвинутые внутрь. У морды, у краёв штанин и на хвосте шуба тоньше.</summary>
         public static Mesh Skin(Mesh coat, string name)
         {

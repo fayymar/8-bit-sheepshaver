@@ -24,6 +24,7 @@ namespace Strigal.UI
         public ShopScreen shop;
         public Herd herd;
         public ShearController shear;
+        public Strigal.World.FarmLook look;
         public Transform[] viewpoints;
         string last;
 
@@ -64,6 +65,7 @@ namespace Strigal.UI
             else if (root.GoldTest) yield return Gold(dir);
             else if (root.CrewTest) yield return Crew(dir);
             else if (root.PlansTest) yield return Plans(dir);
+            else if (root.LookTest) yield return Look(dir);
             else if (!web && root.ToolTest) yield return Tools(dir);
             else if (!web) { yield return Shoot(dir); yield return Cycle(dir); }
             Debug.Log("SMOKE_OK frames=" + Time.frameCount);
@@ -181,6 +183,76 @@ namespace Strigal.UI
             bot.Dispose();
             foreach (var line in bot.Log) Debug.Log("SMOKE_BOT " + line);
             Debug.Log(bot.Error == null ? "SMOKE_PLANS PASS" : "SMOKE_PLANS FAIL " + bot.Error);
+        }
+
+        /// <summary>Шесть видов фермы: снимки с одних и тех же мест и проверка, что все точки взаимодействия достижимы.</summary>
+        IEnumerator Look(string dir)
+        {
+            if (dir != null) Directory.CreateDirectory(dir);
+            session.CursorLock = new AlwaysLocked();
+            session.RequestPlay();
+            var bad = 0;
+            for (var stage = 0; stage < Strigal.World.FarmLook.Stages; stage++)
+            {
+                root.ShowStage(stage);
+                yield return new WaitForSecondsRealtime(1.5f);
+                if (look.Stage != stage) bad++;
+                foreach (var (name, pos, yaw, pitch) in new[]
+                {
+                    ("entry", new Vector3(0, 0.05f, -11), 4f, 0f), ("intake", new Vector3(6.2f, 0.05f, 3.4f), 32f, 2f), ("shop", new Vector3(3.2f, 0.05f, -5.6f), 62f, 0f),
+                    ("pen", new Vector3(-3.4f, 0.05f, -3), -28f, 2f), ("west", new Vector3(-24, 0.05f, -10.5f), 62f, 0f), ("deliver", new Vector3(9, 0.05f, 4.8f), 0f, 6f),
+                })
+                {
+                    player.Teleport(pos, yaw, pitch);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    if (dir != null) yield return Capture(Path.Combine(dir, "look" + (stage + 1) + "_" + name + ".png"));
+                }
+                foreach (var (id, pos, aim) in new[]
+                {
+                    (Strigal.Core.StationIds.Pen, new Vector3(-3.4f, 0.05f, 4), new Vector3(-5, 0.9f, 4)), (Strigal.Core.StationIds.Table, new Vector3(0, 0.1f, 5.6f), new Vector3(0, 0.7f, 7)),
+                    (Strigal.Core.StationIds.Intake, new Vector3(9, 0.05f, 4.8f), new Vector3(9, 1, 7)), (Strigal.Core.StationIds.Shop, new Vector3(5.4f, 0.05f, -3), new Vector3(7.5f, 1, -3)),
+                    (Strigal.Core.StationIds.Door, new Vector3(9.6f, 0.05f, -9.5f), new Vector3(12.5f, 1.2f, -9.5f)),
+                })
+                {
+                    var d = aim - (pos + Vector3.up * 1.65f);
+                    player.Teleport(pos, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+                    // калитку может как раз проходить овца: точка должна вернуться сама
+                    var hit = "-";
+                    for (var t = 0f; t < 12 && hit != id; t += 0.25f) { yield return new WaitForSecondsRealtime(0.25f); hit = interactor.Target != null ? interactor.Target.stationId : "-"; }
+                    if (hit != id) { bad++; Debug.Log("SMOKE_LOOK_MISS stage=" + (stage + 1) + " want=" + id + " got=" + hit); }
+                }
+                if (stage == 1) yield return Portraits(dir);
+                Debug.Log("SMOKE_LOOK stage=" + (stage + 1) + " sheep=" + root.Data.Sheep.Count + " pieces=" + System.Linq.Enumerable.Count(look.pieces, x => x.thing.activeSelf));
+            }
+            Debug.Log(bad == 0 ? "SMOKE_LOOK PASS" : "SMOKE_LOOK FAIL " + bad);
+        }
+
+        /// <summary>Крупно: нетронутая овца, наполовину остриженная, остриженная и собака.</summary>
+        IEnumerator Portraits(string dir)
+        {
+            var three = System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Take(System.Linq.Enumerable.Where(herd.Agents, a => Mathf.Abs(a.Position.z - 4) < 2.2f && a.Record.State == SheepState.ReadyNormal), 3));
+            for (var i = 0; i < 35; i++) three[1].Record.Wool[i * 2] = 0;
+            for (var i = 0; i < 70; i++) three[2].Record.Wool[i] = 0;
+            for (var i = 0; i < 3 && dir != null; i++)
+            {
+                var at = three[i].Position;
+                var from = new Vector3(at.x + 0.9f, 0.05f, 4 + (at.z > 4 ? -0.4f : 0.4f));
+                var d = at + Vector3.up * 0.65f - (from + Vector3.up * 1.65f);
+                player.Teleport(from, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg);
+                yield return new WaitForSecondsRealtime(0.4f);
+                yield return Capture(Path.Combine(dir, "sheep_" + (root.CurlyWool ? "curly_" : "plain_") + new[] { "full", "half", "shorn" }[i] + ".png"));
+            }
+            player.Teleport(new Vector3(0, 0.05f, -9), 0, 25);
+            for (var i = 0; i < 4 && dir != null; i++)
+            {
+                yield return new WaitForSecondsRealtime(i == 0 ? 0.7f : 1.6f);
+                var d = herd.dog.transform.position + Vector3.up * 0.4f - (player.transform.position + Vector3.up * 1.65f);
+                player.Teleport(player.transform.position, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, Mathf.Min(60, -Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg));
+                if (i == 3) { herd.dog.Use(player); yield return new WaitForSecondsRealtime(0.3f); }
+                yield return null;
+                Debug.Log("SMOKE_DOG clip=" + herd.dog.Clip + " distance=" + new Vector2(d.x, d.z).magnitude.ToString("F1"));
+                yield return Capture(Path.Combine(dir, "dog_" + i + "_" + herd.dog.Clip + ".png"));
+            }
         }
 
         /// <summary>Работа всех станций две минуты: снимки, выпуск за минуту и что его сдерживает.</summary>
