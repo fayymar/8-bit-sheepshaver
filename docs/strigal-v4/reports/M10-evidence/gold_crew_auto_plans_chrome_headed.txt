@@ -1,0 +1,37 @@
+browser=chrome mode=headed
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_BOT dog_delivery_s=2.5
+SMOKE_BOT gold_sheep_s=28.3 grams=20000 coins=200
+SMOKE_GOLD PASS
+BROWSER_MEMORY sheep=gold working_set_mb=789
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_CREW sec=15 sheep_per_min=0 grams_per_min=0 limit=Feed fact=0 coins=0 cargo=3267
+SMOKE_CREW sec=30 sheep_per_min=0 grams_per_min=0 limit=Feed fact=0 coins=0 cargo=10776
+SMOKE_CREW sec=45 sheep_per_min=6 grams_per_min=0 limit=Shearing fact=0 coins=0 cargo=16982
+SMOKE_CREW sec=60 sheep_per_min=10 grams_per_min=0 limit=Shearing fact=0 coins=0 cargo=24686
+SMOKE_CREW sec=75 sheep_per_min=12 grams_per_min=20292 limit=Shearing fact=20292 coins=202 cargo=10418
+SMOKE_CREW sec=90 sheep_per_min=10 grams_per_min=20292 limit=Shearing fact=20292 coins=202 cargo=17896
+SMOKE_CREW sec=105 sheep_per_min=16 grams_per_min=30643 limit=Shearing fact=30643 coins=306 cargo=14467
+SMOKE_CREW sec=120 sheep_per_min=10 grams_per_min=10351 limit=Shearing fact=30643 coins=306 cargo=21010
+SMOKE_CREW PASS
+BROWSER_MEMORY sheep=crew working_set_mb=840
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_CREW sec=15 sheep_per_min=45 grams_per_min=87893 limit=Feed fact=87893 coins=878 cargo=15396
+SMOKE_CREW sec=30 sheep_per_min=132 grams_per_min=255550 limit=Shearing fact=255550 coins=2555 cargo=22369
+SMOKE_CREW sec=45 sheep_per_min=221 grams_per_min=434628 limit=Shearing fact=434628 coins=4346 cargo=19347
+SMOKE_CREW sec=60 sheep_per_min=307 grams_per_min=609939 limit=Shearing fact=609939 coins=6099 cargo=18052
+SMOKE_CREW sec=75 sheep_per_min=307 grams_per_min=609697 limit=Shearing fact=769495 coins=7694 cargo=18014
+SMOKE_CREW sec=90 sheep_per_min=331 grams_per_min=654561 limit=Shearing fact=933908 coins=9339 cargo=18320
+SMOKE_CREW sec=105 sheep_per_min=300 grams_per_min=594448 limit=Shearing fact=1112210 coins=11122 cargo=19692
+SMOKE_CREW sec=120 sheep_per_min=329 grams_per_min=647520 limit=Shearing fact=1279758 coins=12797 cargo=19915
+SMOKE_CREW PASS
+BROWSER_MEMORY sheep=auto working_set_mb=864
+SMOKE_START unity=6000.3.30f1 platform=WebGLPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=OpenGLES3 gpu=ANGLE (NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11)
+SMOKE_BOT plan=1 credited_t=0 events=1
+SMOKE_BOT plan=2 credited_t=2 events=2
+SMOKE_BOT plan=3 credited_t=60 events=3
+SMOKE_BOT plan=4 credited_t=1200 events=4
+SMOKE_BOT plan=5 credited_t=15001 events=5
+SMOKE_BOT plan=6 credited_t=100001 events=7
+SMOKE_PLANS PASS
+BROWSER_MEMORY sheep=plans working_set_mb=792

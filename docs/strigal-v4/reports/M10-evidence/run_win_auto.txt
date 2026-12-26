@@ -1,0 +1,11 @@
+SMOKE_START unity=6000.3.30f1 platform=WindowsPlayer pipeline=UniversalRenderPipelineAsset version=0.10.0-m10 api=Direct3D12 gpu=NVIDIA GeForce GTX 1660 SUPER
+SMOKE_CREW sec=15 sheep_per_min=49 grams_per_min=100097 limit=Feed fact=100097 coins=1000 cargo=11796
+SMOKE_CREW sec=30 sheep_per_min=141 grams_per_min=279066 limit=Shearing fact=279066 coins=2790 cargo=17544
+SMOKE_CREW sec=45 sheep_per_min=233 grams_per_min=458730 limit=Shearing fact=458730 coins=4587 cargo=21458
+SMOKE_CREW sec=60 sheep_per_min=303 grams_per_min=604256 limit=Shearing fact=644243 coins=6442 cargo=12728
+SMOKE_CREW sec=75 sheep_per_min=325 grams_per_min=642467 limit=Shearing fact=802355 coins=8023 cargo=19776
+SMOKE_CREW sec=90 sheep_per_min=292 grams_per_min=583189 limit=Shearing fact=982088 coins=9820 cargo=13227
+SMOKE_CREW sec=105 sheep_per_min=325 grams_per_min=643398 limit=Shearing fact=1161255 coins=11612 cargo=18146
+SMOKE_CREW sec=120 sheep_per_min=299 grams_per_min=586855 limit=Shearing fact=1326419 coins=13264 cargo=21084
+SMOKE_CREW PASS
+SMOKE_OK frames=7436
